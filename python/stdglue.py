@@ -1,7 +1,7 @@
 #NOTE:
-#     *selected_pocket* and *current_pocket* are the pocket numbers the tool
-#     table ([EMCIO]TOOL_TABLE) or tooldata database ([EMCIO]DB_PROGRAM) gives
-#     the tools - the same values as #<_selected_pocket> and #<_current_pocket>.
+#     The legacy names *selected_pocket* and *current_pocket* actually reference
+#     a sequential tooldata index for tool items loaded from a tool
+#     table ([EMCIO]TOOL_TABLE) or via a tooldata database ([EMCIO]DB_PROGRAM)
 
 # stdglue - canned prolog and epilog functions for the remappable builtin codes (T,M6,M61,S,F)
 #
@@ -33,8 +33,8 @@ def build_hal(self):
     import hal
     try:
         h=hal.component('remapStat')
-        h.newpin("tool", hal.Type.SINT, hal.Dir.OUT)
-        h.newpin("wear", hal.Type.SINT, hal.Dir.OUT)
+        h.newpin("tool", hal.HAL_S32, hal.HAL_OUT)
+        h.newpin("wear", hal.HAL_S32, hal.HAL_OUT)
         h.ready()
         self.hal_tool_comp = h
     except Exception as e:
@@ -121,13 +121,13 @@ def prepare_prolog(self,**words):
             self.set_errormsg("T requires a tool number")
             return INTERP_ERROR
         tool  = cblock.t_number
-        # As the builtin T does: a non-random changer's T0 - tool unload - is
-        # pocket 0, and on a random changer tool 0 is a tool like any other,
-        # which has to be in the tool table.
-        (status, pocket) = self.find_tool_pocket(tool)
-        if status != INTERP_OK:
-            self.set_errormsg("T%d: pocket not found" % (tool))
-            return status
+        if tool:
+            (status, pocket) = self.find_tool_pocket(tool)
+            if status != INTERP_OK:
+                self.set_errormsg("T%d: pocket not found" % (tool))
+                return status
+        else:
+            pocket = -1 # this is a T0 - tool unload
         self.params["tool"] = tool
         self.params["pocket"] = pocket
         return INTERP_OK
@@ -167,6 +167,13 @@ def prepare_epilog(self, **words):
 
 def change_prolog(self, **words):
     try:
+        # this is relevant only when using iocontrol-v2.
+        if self.params[5600] > 0.0:
+            if self.params[5601] < 0.0:
+                self.set_errormsg("Toolchanger hard fault %d" % (int(self.params[5601])))
+                return INTERP_ERROR
+            print("change_prolog: Toolchanger soft fault %d" % int(self.params[5601]))
+
         if self.selected_pocket < 0:
             self.set_errormsg("M6: no tool prepared")
             return INTERP_ERROR
@@ -189,6 +196,12 @@ def change_epilog(self, **words):
             self.set_errormsg("the %s remap procedure %s did not return a value"
                              % (r.name,r.remap_ngc if r.remap_ngc else r.remap_py))
             yield INTERP_ERROR
+        # this is relevant only when using iocontrol-v2.
+        if self.params[5600] > 0.0:
+            if self.params[5601] < 0.0:
+                self.set_errormsg("Toolchanger hard fault %d" % (int(self.params[5601])))
+                yield INTERP_ERROR
+            print("change_epilog: Toolchanger soft fault %d" % int(self.params[5601]))
 
         if self.blocks[self.remap_level].builtin_used:
             #print "---------- M6 builtin recursion, nothing to do"
@@ -197,8 +210,7 @@ def change_epilog(self, **words):
             if self.return_value > 0.0:
                 # commit change
                 self.selected_pocket =  int(self.params["selected_pocket"])
-                emccanon.CHANGE_TOOL()
-                self.current_tool = self.selected_tool
+                emccanon.CHANGE_TOOL(self.selected_pocket)
                 self.current_pocket = self.selected_pocket
                 self.selected_pocket = -1
                 self.selected_tool = -1
@@ -254,9 +266,9 @@ def settool_epilog(self,**words):
             if self.return_value > 0.0:
                 self.current_tool = int(self.params["tool"])
                 self.current_pocket = int(self.params["pocket"])
-                emccanon.CHANGE_TOOL_NUMBER(self.current_tool)
+                emccanon.CHANGE_TOOL_NUMBER(self.current_pocket)
                 # cause a sync()
-                self.toolchange_flag = True
+                self.tool_change_flag = True
                 self.set_tool_parameters()
             else:
                 self.set_errormsg("M61 aborted (return code %.1f)" % (self.return_value))
@@ -283,11 +295,11 @@ def set_tool_number(self, **words):
             self.set_errormsg("M61 failed: requested tool %d not in table" % (toolno))
             return status
         if words['q'] > -TOLERANCE_EQUAL: # 'greater equal 0 within interp's precision'
-            self.current_tool = toolno
             self.current_pocket = pocket
-            emccanon.CHANGE_TOOL_NUMBER(toolno)
+            self.current_tool = toolno
+            emccanon.CHANGE_TOOL_NUMBER(pocket)
             # cause a sync()
-            self.toolchange_flag = True
+            self.tool_change_flag = True
             self.set_tool_parameters()
             return INTERP_OK
         else:
@@ -435,9 +447,6 @@ def index_lathe_tool_with_wear(self,**words):
                 self.set_errormsg("T%d: tool entry not found" % (tool))
                 yield status
         else:
-            # T0 is refused below: this remap changes the tool right away,
-            # and a turret has no "no tool" to change to. That is unlike
-            # prepare_prolog, where T0 unloads on a non-random changer.
             tool = -1
             pocket = -1
             wear = -1
@@ -467,8 +476,7 @@ def index_lathe_tool_with_wear(self,**words):
         # change tool
         try:
             self.selected_pocket =  int(self.params["selected_pocket"])
-            emccanon.CHANGE_TOOL()
-            self.current_tool = self.selected_tool
+            emccanon.CHANGE_TOOL(self.selected_pocket)
             self.current_pocket = self.selected_pocket
             self.selected_pocket = -1
             self.selected_tool = -1
@@ -533,26 +541,6 @@ def tool_probe_m6(self, **words):
     if not self.task:
         yield INTERP_OK
 
-    # run from line: this M6 sits on a line before the start line. Task
-    # discards everything a skipped line queues (issue #246), so the probe
-    # below would hand back a stale #5070 and abort the run. Do the tool
-    # bookkeeping and nothing else: no unit switch, no G49, no motion. (The
-    # tool table reload at the end of the skip then sets the current tool to
-    # the one actually in the spindle, not the program's.)
-    if self.params["_task_skipping"]:
-        try:
-            emccanon.CHANGE_TOOL()
-            self.current_pocket = self.selected_pocket
-            self.selected_pocket = -1
-            self.selected_tool = -1
-            # cause a sync()
-            self.set_tool_parameters()
-            self.toolchange_flag = True
-        except InterpreterException as e:
-            self.set_errormsg("tool_probe_m6 remap error: %s" % (e))
-            yield INTERP_ERROR
-        yield INTERP_OK
-
     IMPERIAL_BASED = not(bool(self.params['_metric_machine']))
 
     try:
@@ -584,8 +572,7 @@ def tool_probe_m6(self, **words):
 
         try:
             self.selected_pocket =  int(self.params["selected_pocket"])
-            emccanon.CHANGE_TOOL()
-            self.current_tool = self.selected_tool
+            emccanon.CHANGE_TOOL(self.selected_pocket)
             self.current_pocket = self.selected_pocket
             self.selected_pocket = -1
             self.selected_tool = -1

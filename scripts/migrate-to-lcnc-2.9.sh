@@ -1,23 +1,20 @@
 #!/usr/bin/env bash
 # =====================================================================================
-#  groot EtherCAT mill - system migration to LinuxCNC 2.10 + current Probe Basic +
-#  current IgH EtherCAT master / linuxcnc-ethercat
+#  groot EtherCAT mill - bring the controller to the current STABLE stack:
+#  LinuxCNC 2.9.x (2.9.10 as of Dec 2026) + current Probe Basic + current IgH EtherCAT
+#  master / linuxcnc-ethercat
 #
 #  Run from a checkout of this repository on the machine controller:
 #
-#      sudo ./scripts/migrate-to-lcnc-2.10.sh --dry-run      # show what would happen
-#      sudo ./scripts/migrate-to-lcnc-2.10.sh                # do it (asks before each phase)
+#      sudo ./scripts/migrate-to-lcnc-2.9.sh --dry-run      # show what would happen
+#      sudo ./scripts/migrate-to-lcnc-2.9.sh                # do it (asks before each phase)
 #
 #  Options
-#      --linuxcnc 2.10|2.9   2.10 (default): LinuxCNC master packages from the LinuxCNC buildbot
-#                            (2.10 is a PRE-RELEASE as of Dec 2026, see docs/MIGRATION-2.10-REPORT.md).
-#                            2.9: latest stable 2.9.x from linuxcnc.org - use the "main" branch config
-#                            with it, this branch's HAL files need 2.10 (conv_* component names).
 #      --config-dir DIR      LinuxCNC config to migrate (default: the repository this script is in)
 #      --user NAME           desktop user that runs LinuxCNC (default: $SUDO_USER)
 #      --skip-linuxcnc | --skip-ethercat | --skip-probe-basic | --skip-config
-#      --lcec-from-source    build linuxcnc-ethercat from source against the installed LinuxCNC
-#                            instead of the apt package (use if the apt build does not load)
+#      --lcec-from-source    build linuxcnc-ethercat from its latest release tag against the
+#                            installed LinuxCNC instead of using the apt package
 #      --remove-pip-installs remove pip/dev installs of qtpyvcp / probe_basic that shadow the apt packages
 #      --yes                 do not ask for confirmation between phases
 #      --dry-run             print the commands, change nothing
@@ -25,7 +22,7 @@
 #  What it does (each phase asks first unless --yes):
 #      0. pre-flight checks (Debian release, RT kernel, LinuxCNC not running, network, tool table)
 #      1. backup of apt sources, EtherCAT config, the LinuxCNC config and package state
-#      2. LinuxCNC 2.10 (or 2.9) packages incl. -dev (needed for halcompile)
+#      2. LinuxCNC 2.9.x from linuxcnc.org incl. -dev (needed for halcompile)
 #      3. EtherCAT master + linuxcnc-ethercat from the linuxcnc-ethercat apt repository,
 #         keeping /etc/ethercat.conf
 #      4. QtPyVCP + Probe Basic from the official repository.qtpyvcp.com apt repository
@@ -34,12 +31,12 @@
 #      6. smoke test: EtherCAT bus, HAL components load
 #
 #  Everything is logged to /var/log/grootec-migration-<timestamp>.log
-#  Rollback: see the "Rollback" section of docs/MIGRATION-2.10-REPORT.md and the backup dir printed below.
+#  Rollback: see the "Rollback" section of docs/MIGRATION-2.9-REPORT.md and the backup dir printed below.
 # =====================================================================================
 set -Eeuo pipefail
 
 # ------------------------------------------------------------------ defaults
-LCNC_CHANNEL="2.10"
+LCNC_MIN_VERSION="2.9.10"     # oldest acceptable linuxcnc-uspace version
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 RUN_USER="${SUDO_USER:-}"
@@ -51,8 +48,6 @@ DRY_RUN=0
 EXPECTED_EC_SLAVES=16          # must match lib/ethercat-conf.xml and groot-error.ec-slaves in lib/estop.hal
 
 # Package sources (verified Dec 2026, see report for references)
-LCNC_BUILDBOT_URL="http://buildbot2.highlab.com/debian/"
-LCNC_BUILDBOT_KEY_URL="http://buildbot2.highlab.com/buildbot-archive-key.gpg"
 LCNC_ORG_INSTALLER_URL="https://www.linuxcnc.org/linuxcnc-install.sh"
 LCEC_APT_URL="https://linuxcnc-ethercat.github.io/apt/"
 LCEC_APT_KEY_URL="https://linuxcnc-ethercat.github.io/apt/linuxcnc-ethercat-apt.gpg"
@@ -98,7 +93,6 @@ trap 'echo "${c_red}Aborted at line $LINENO (exit $?). Log: $LOG${c_off}" >&2' E
 # ------------------------------------------------------------------ args
 while (( $# )); do
     case "$1" in
-        --linuxcnc)            LCNC_CHANNEL="${2:?}"; shift ;;
         --config-dir)          CONFIG_DIR="$(cd "${2:?}" && pwd)"; shift ;;
         --user)                RUN_USER="${2:?}"; shift ;;
         --skip-linuxcnc)       DO_LCNC=0 ;;
@@ -114,7 +108,7 @@ while (( $# )); do
     esac
     shift
 done
-[[ "$LCNC_CHANNEL" == "2.10" || "$LCNC_CHANNEL" == "2.9" ]] || die "--linuxcnc must be 2.10 or 2.9"
+ver_ge() { dpkg --compare-versions "$1" ge "$2"; }   # ver_ge A B: A >= B (Debian version rules)
 
 # log everything (not in dry-run, which may run without root)
 if (( ! DRY_RUN )); then
@@ -128,7 +122,7 @@ INI="$(ls "$CONFIG_DIR"/*.ini 2>/dev/null | head -1)"
 [[ -f "$INI" ]] || die "no .ini in $CONFIG_DIR"
 BACKUP_DIR="$RUN_HOME/grootec-migration-backup-$TS"
 
-log "groot migration -> LinuxCNC $LCNC_CHANNEL | config: $CONFIG_DIR | user: $RUN_USER | dry-run: $DRY_RUN"
+log "groot migration -> LinuxCNC 2.9 (>= $LCNC_MIN_VERSION) | config: $CONFIG_DIR | user: $RUN_USER | dry-run: $DRY_RUN"
 
 # =====================================================================================
 # 0. PRE-FLIGHT
@@ -161,13 +155,22 @@ ok "LinuxCNC not running"
 curl -fsS --connect-timeout 10 -o /dev/null https://deb.debian.org/ || die "no internet connection"
 ok "network"
 
-# tool table: LinuxCNC 2.10 keeps only the first line per tool number and drops the rest on the next save
+# tool table: with duplicate tool numbers LinuxCNC only ever uses the first line of each
 TT="$CONFIG_DIR/$(sed -n 's/^\s*TOOL_TABLE\s*=\s*//p' "$INI" | head -1)"
 if [[ -f "$TT" ]]; then
     dups="$(awk '/^[ \t]*T[0-9]+/{print $1}' "$TT" | sort | uniq -d | tr '\n' ' ')"
     if [[ -n "$dups" ]]; then
-        warn "duplicate tool numbers in $(basename "$TT"): $dups- LinuxCNC 2.10 keeps the FIRST line of each and deletes the others when it next writes the table. Fix before running the machine."
+        warn "duplicate tool numbers in $(basename "$TT"): $dups- LinuxCNC uses only the FIRST line of each (offsets of the others are silently ignored). Fix before running the machine."
     else ok "tool table has no duplicate tool numbers"; fi
+fi
+
+# a LinuxCNC master/2.10 package or the buildbot source would have to be downgraded first
+LCNC_NOW="$(pkg_version linuxcnc-uspace)"
+if [[ -n "$LCNC_NOW" && "$LCNC_NOW" == *2.10* ]]; then
+    die "linuxcnc-uspace $LCNC_NOW (2.10/master) is installed. This config targets 2.9. Remove it ('apt-get remove linuxcnc-uspace linuxcnc-uspace-dev') and the buildbot apt source, then re-run."
+fi
+if grep -rqs 'buildbot2\?\.highlab\.com\|master-uspace' /etc/apt/sources.list /etc/apt/sources.list.d/; then
+    warn "a LinuxCNC buildbot/master apt source is configured - Phase 2 disables it so 2.9 packages are used"
 fi
 
 echo "  installed before migration:"
@@ -222,46 +225,31 @@ fi
 # =====================================================================================
 # 2. LINUXCNC
 # =====================================================================================
-if (( DO_LCNC )) && confirm "Phase 2: install LinuxCNC $LCNC_CHANNEL?"; then
-    log "Phase 2: LinuxCNC $LCNC_CHANNEL"
+if (( DO_LCNC )) && confirm "Phase 2: install/update LinuxCNC 2.9 (stable)?"; then
+    log "Phase 2: LinuxCNC 2.9"
     run mkdir -p "$BACKUP_DIR/apt-disabled"
-    if [[ "$LCNC_CHANNEL" == "2.10" ]]; then
-        # disable the 2.9 linuxcnc.org sources and the pinning file of the 2.9 ISO
-        for f in /etc/apt/sources.list.d/*linuxcnc*.list /etc/apt/sources.list.d/*linuxcnc*.sources /etc/apt/preferences.d/*linuxcnc*; do
-            [[ -e "$f" ]] || continue
-            [[ "$f" == *linuxcnc-ethercat* ]] && continue
-            run mv "$f" "$BACKUP_DIR/apt-disabled/"
-        done
-        if grep -qs 'linuxcnc.org' /etc/apt/sources.list; then
-            run sed -i.grootec-bak 's|^\(deb.*linuxcnc\.org.*\)$|# disabled by grootec migration: \1|' /etc/apt/sources.list
-        fi
-        # buildbot key: download, show fingerprint, ask (the server is plain http - verify the fingerprint!)
-        tmpkey="$(mktemp)"; fetch "$LCNC_BUILDBOT_KEY_URL" "$tmpkey"
-        echo "  LinuxCNC buildbot key:"; gpg --show-keys --with-fingerprint "$tmpkey" 2>/dev/null | sed 's/^/    /' || (( DRY_RUN )) || die "downloaded key is not a valid OpenPGP key"
-        echo "  Compare this fingerprint with the one quoted on the LinuxCNC forum/wiki before you continue."
-        confirm "Trust this key for http://buildbot2.highlab.com (LinuxCNC master packages)?" || die "key not trusted"
-        if grep -q 'BEGIN PGP' "$tmpkey"; then
-            run_sh "gpg --dearmor < '$tmpkey' > /usr/share/keyrings/linuxcnc-buildbot.gpg"
-        else
-            run install -m 0644 "$tmpkey" /usr/share/keyrings/linuxcnc-buildbot.gpg
-        fi
-        run_sh "echo 'deb [signed-by=/usr/share/keyrings/linuxcnc-buildbot.gpg] $LCNC_BUILDBOT_URL $CODENAME master-uspace' > /etc/apt/sources.list.d/linuxcnc-buildbot.list"
-        # Debian trixie ships linuxcnc 1:2.9.4 itself - make sure the buildbot packages win.
-        run_sh "printf 'Package: linuxcnc*\\nPin: origin buildbot2.highlab.com\\nPin-Priority: 1001\\n' > /etc/apt/preferences.d/90-linuxcnc-buildbot.pref"
-    else
-        if ! grep -rqs 'linuxcnc.org' /etc/apt/sources.list /etc/apt/sources.list.d/; then
-            log "no linuxcnc.org apt source found - running the official installer to add it"
-            tmpinst="$(mktemp)"; fetch "$LCNC_ORG_INSTALLER_URL" "$tmpinst"
-            run bash "$tmpinst"
-        fi
+    # buildbot (master/2.10) sources must not win over the stable 2.9 repository
+    for f in /etc/apt/sources.list.d/*buildbot* /etc/apt/preferences.d/*buildbot*; do
+        if [[ -e "$f" ]]; then run mv "$f" "$BACKUP_DIR/apt-disabled/"; fi
+    done
+    if ! grep -rqs 'linuxcnc.org' /etc/apt/sources.list /etc/apt/sources.list.d/; then
+        # The 2.9 ISO already has 'deb https://www.linuxcnc.org/ <codename> base 2.9-uspace'.
+        # Otherwise use the official installer, which adds that source and its key.
+        log "no linuxcnc.org apt source found - running the official installer to add it"
+        tmpinst="$(mktemp)"; fetch "$LCNC_ORG_INSTALLER_URL" "$tmpinst"
+        echo "  $LCNC_ORG_INSTALLER_URL downloaded to $tmpinst ($(wc -l < "$tmpinst") lines) - review it if you like."
+        confirm "Run the LinuxCNC installer now?" || die "stopped before LinuxCNC installer"
+        run bash "$tmpinst"
     fi
     run apt-get update
     apt_install "linux-headers-$(uname -r)" build-essential git
     apt_install linuxcnc-uspace linuxcnc-uspace-dev
     LCNC_VER="$(pkg_version linuxcnc-uspace)"
     ok "linuxcnc-uspace $LCNC_VER"
-    if [[ "$LCNC_CHANNEL" == "2.10" && "$LCNC_VER" != *2.10* && $DRY_RUN -eq 0 ]]; then
-        die "expected LinuxCNC 2.10, got '$LCNC_VER' - check apt pinning (apt-cache policy linuxcnc-uspace)"
+    if (( ! DRY_RUN )); then
+        [[ "$LCNC_VER" == *2.9.* ]] || die "expected LinuxCNC 2.9.x, got '$LCNC_VER' - check 'apt-cache policy linuxcnc-uspace'"
+        # Debian trixie's own archive carries an older 2.9 (2.9.4); the linuxcnc.org build must win.
+        ver_ge "${LCNC_VER#*:}" "$LCNC_MIN_VERSION" || warn "linuxcnc-uspace $LCNC_VER is older than $LCNC_MIN_VERSION - probably the Debian archive build. Check 'apt-cache policy linuxcnc-uspace' and install the linuxcnc.org version."
     fi
 fi
 
@@ -297,9 +285,9 @@ if (( DO_EC )) && confirm "Phase 3: update EtherCAT master and linuxcnc-ethercat
         apt_install linuxcnc-ethercat
         v="$(pkg_version linuxcnc-ethercat)"
         ok "linuxcnc-ethercat $v"
-        # LinuxCNC 2.10.0~pre2 changed the HAL ABI. The repo ships a "+getset" build for it.
-        if [[ "$LCNC_CHANNEL" == "2.10" && "$v" != *getset* && $DRY_RUN -eq 0 ]]; then
-            warn "linuxcnc-ethercat '$v' is not the '+getset' (2.10 HAL API) build - lcec will probably not load. Re-run with --skip-linuxcnc --lcec-from-source."
+        # The repo also ships a "+getset" build for LinuxCNC 2.10 (new HAL API). It does not load on 2.9.
+        if [[ "$v" == *getset* && $DRY_RUN -eq 0 ]]; then
+            warn "linuxcnc-ethercat '$v' is the 2.10 (+getset) build - it will not load on 2.9. Install the plain build ('apt-cache policy linuxcnc-ethercat') or re-run with --skip-linuxcnc --lcec-from-source."
         fi
     fi
 
@@ -351,7 +339,7 @@ fi
 # =====================================================================================
 if (( DO_CFG )) && confirm "Phase 5: update config files in $CONFIG_DIR and build groot_error.comp?"; then
     log "Phase 5: config"
-    # 5a stdglue.py must match the installed LinuxCNC (2.10 changed CHANGE_TOOL() and pocket semantics)
+    # 5a stdglue.py should match the installed LinuxCNC (the repo carries the v2.9.10 copy)
     SG="$(find /usr/share/linuxcnc /usr/share/doc/linuxcnc* -path '*python-stdglue/stdglue.py' 2>/dev/null | head -1 || true)"
     if [[ -n "$SG" ]]; then
         if ! cmp -s "$SG" "$CONFIG_DIR/python/stdglue.py"; then
@@ -360,12 +348,12 @@ if (( DO_CFG )) && confirm "Phase 5: update config files in $CONFIG_DIR and buil
             ok "python/stdglue.py replaced by the copy shipped with LinuxCNC ($SG)"
         else ok "python/stdglue.py already matches $SG"; fi
     else
-        warn "stdglue.py of the installed LinuxCNC not found - keeping the copy from the repository (taken from LinuxCNC master, Dec 2026)"
+        warn "stdglue.py of the installed LinuxCNC not found - keeping the copy from the repository (LinuxCNC v2.9.10)"
     fi
 
     # 5b custom realtime component
     command -v halcompile >/dev/null || (( DRY_RUN )) || die "halcompile not found - linuxcnc-uspace-dev missing"
-    # (components/carousel.comp is not built: the carousel is disabled on this machine)
+    # (the carousel component is archived in archive/components/ and not built)
     run halcompile --install "$CONFIG_DIR/components/groot_error.comp"
 
     # 5c user M-codes must be executable
@@ -376,9 +364,11 @@ if (( DO_CFG )) && confirm "Phase 5: update config files in $CONFIG_DIR and buil
     for k in OWORD_NARGS NO_DOWNCASE_OWORD ATC_TAB_DISPLAY AXES; do
         grep -q "^\s*$k\s*=" "$INI" && ok "INI has $k" || warn "INI lacks $k (needed by Probe Basic) - are you on the migrated branch?"
     done
-    grep -q '^\s*FEATURES' "$INI" && warn "INI still has FEATURES= (ignored since 2.8)"
-    grep -q 'conv_bit_float\s\+names\|loadrt\s\+conv_bit_float' "$CONFIG_DIR"/lib/*.hal && \
-        warn "lib/*.hal still loads conv_bit_float etc. - these components do not exist in 2.10 (use this branch's HAL files)"
+    if grep -q '^\s*FEATURES' "$INI"; then warn "INI still has FEATURES= (ignored since 2.8)"; fi
+    if grep -qE 'loadrt\s+conv_(bool|real|sint|uint)_' "$CONFIG_DIR"/lib/*.hal; then
+        warn "lib/*.hal loads 2.10 converter names (conv_bool_real etc.) - these do not exist in 2.9 (use this branch's HAL files)"
+    fi
+    if grep -qs '^\s*HOME_SEARCH_DIST' "$INI"; then warn "INI has HOME_SEARCH_DIST - a 2.10-only key, ignored by 2.9"; fi
 fi
 
 # =====================================================================================
@@ -391,15 +381,14 @@ if command -v ethercat >/dev/null && (( ! DRY_RUN )); then
     else warn "EtherCAT: $n slaves found, $EXPECTED_EC_SLAVES expected (is the cabinet powered?)"; fi
     ethercat slaves 2>/dev/null | sed 's/^/    /' || true
 fi
-if (( ! DRY_RUN )) && [[ "$LCNC_CHANNEL" == "2.10" ]] && command -v halrun >/dev/null; then
+if (( ! DRY_RUN )) && command -v halrun >/dev/null; then
     smoke="$(mktemp --suffix=.hal)"
     cat > "$smoke" <<'HAL'
 loadrt groot_error
-loadrt conv_bool_real names=t.cbr
-loadrt conv_real_uint names=t.cru
-loadrt conv_uint_bool names=t.cub
-loadrt conv_real_sint names=t.crs
-loadrt conv_sint_real names=t.csr
+loadrt conv_bit_float names=t.cbf
+loadrt conv_float_u32 names=t.cfu
+loadrt conv_u32_bit names=t.cub
+loadrt conv_s32_float names=t.csf
 loadrt lcec
 HAL
     chmod 0644 "$smoke"
@@ -426,5 +415,5 @@ Next steps (by hand, machine powered, E-stop in reach):
   1. Reboot if a kernel or the ethercat DKMS module was installed.
   2. 'ethercat slaves' must list $EXPECTED_EC_SLAVES slaves in PREOP/OP.
   3. Start: linuxcnc $INI   - watch the terminal for HAL errors.
-  4. Commissioning checklist in docs/MIGRATION-2.10-REPORT.md (homing, E-stop chain, spindle, probe, tool change).
+  4. Commissioning checklist in docs/MIGRATION-2.9-REPORT.md (homing, E-stop chain, spindle, probe, tool change).
 EOF

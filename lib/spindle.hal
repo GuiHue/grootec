@@ -45,7 +45,8 @@ net      spindle-is-running                    or.spindlebusy.out
 net      vfd-current                           lcec.0.spindle.act-current
 net      vfd-temp                              lcec.0.spindle.drive-temp
 net      vfd-error                             lcec.0.spindle.stat-fault
-net      estop-soft-trigger                    lcec.0.spindle.quick-stop
+# lcec.0.spindle.quick-stop is not wired: the DeMS300 driver (linuxcnc-ethercat 1.49) ignores that pin
+# and derives the CiA402 quick-stop bit from fault-reset instead.
 net      vfd-error-code                        lcec.0.spindle.error-code
 net      spindle-warn-code                     <= lcec.0.spindle.warn-code
 net      spindle-fb-rpm                        <= lcec.0.spindle.vel-fb-rpm
@@ -82,5 +83,6 @@ net      ntc-voltage-drop                      offset.ntc.fb-out                
 net      AI-SYS-fieldvoltage                   scale.refvoltage.in        
 setp     scale.refvoltage.gain                 [NTC]VDIV_REFSCALE 
 net      RefFieldvoltage                       scale.refvoltage.out                 thermistor.0.v-total
-net      SPINDLE-temp                          thermistor.0.temperature-c          
+net      SPINDLE-temp                          thermistor.0.temperature-c          comp.temp.in1
+# comp.temp.out is computed but NOT yet routed to the error chain (see lib/estop.hal, spindle-temp-err).
 

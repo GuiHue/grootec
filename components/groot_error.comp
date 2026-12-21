@@ -42,9 +42,9 @@ function _;
 
 #define VFD_ERROR_STO  76
 
-/* LinuxCNC 2.10 HAL API: output pins are written with the generated name_set(v) macro, plain
- * assignment no longer compiles. LinuxCNC 2.9 halcompile has no _set macros, so provide them
- * there. The pin macros are defined before this code in both versions, so #ifndef works. */
+/* Outputs are written through name_set(v). On LinuxCNC 2.9 these macros are defined right here
+ * as plain assignments. LinuxCNC 2.10 generates them itself (and forbids plain assignment), so
+ * the same file keeps compiling after a later upgrade without edits. */
 #ifndef emc_enable_out_set
 #define emc_enable_out_set(v) (emc_enable_out = (v))
 #endif
