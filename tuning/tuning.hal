@@ -121,8 +121,8 @@ net     a-torque-pct    lcec.0.a-axis.actual-torque-pct
 
 # ---------- home switches (only the tuned joint uses its switch, see tune-*.ini) ----------
 net     DI-CNC-min-home-x       lcec.0.DI1.din-0-not => joint.0.home-sw-in joint.0.neg-lim-sw-in
-net     DI-CNC-min-home-y1      lcec.0.DI1.din-2-not => joint.1.home-sw-in joint.1.neg-lim-sw-in
-net     DI-CNC-min-home-y2      lcec.0.DI1.din-3-not => joint.2.home-sw-in joint.2.neg-lim-sw-in
+net     DI-CNC-min-home-y1      lcec.0.DI1.din-3-not => joint.1.home-sw-in joint.1.neg-lim-sw-in
+net     DI-CNC-min-home-y2      lcec.0.DI1.din-2-not => joint.2.home-sw-in joint.2.neg-lim-sw-in
 net     DI-CNC-min-home-z       lcec.0.DI1.din-4-not => joint.3.home-sw-in joint.3.neg-lim-sw-in
 net     DI-CNC-min-home-a       lcec.0.DI1.din-1-not => joint.4.home-sw-in
 

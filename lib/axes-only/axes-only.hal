@@ -22,8 +22,8 @@ addf    lcec.write-all          servo-thread
 
 # ---------- home switches (= negative limits, see lib/axis.hal) ----------
 net     DI-CNC-min-home-x       <= lcec.0.DI1.din-0-not
-net     DI-CNC-min-home-y1      <= lcec.0.DI1.din-2-not
-net     DI-CNC-min-home-y2      <= lcec.0.DI1.din-3-not
+net     DI-CNC-min-home-y1      <= lcec.0.DI1.din-3-not
+net     DI-CNC-min-home-y2      <= lcec.0.DI1.din-2-not
 net     DI-CNC-min-home-z       <= lcec.0.DI1.din-4-not
 net     DI-CNC-min-home-a       <= lcec.0.DI1.din-1-not
 
