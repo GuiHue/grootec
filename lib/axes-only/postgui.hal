@@ -1,0 +1,22 @@
+# =====================================================================================
+#  groot - AXES-ONLY postgui HAL: drive alarm panel (lib/axes-only/panel.xml)
+# =====================================================================================
+
+# Alarm LEDs
+net     x-alarm         => pyvcp.alarm-x
+net     y1-alarm        => pyvcp.alarm-y1
+net     y2-alarm        => pyvcp.alarm-y2
+net     z-alarm         => pyvcp.alarm-z
+net     a-alarm         => pyvcp.alarm-a
+
+# Drive fault reset = machine-is-on OR the panel button.
+# lib/axis.hal links the reset pins straight to machine-is-on; re-route them through an or2.
+unlinkp lcec.0.x-axis.srv-fault-reset
+unlinkp lcec.0.y1-axis.srv-fault-reset
+unlinkp lcec.0.y2-axis.srv-fault-reset
+unlinkp lcec.0.z-axis.srv-fault-reset
+unlinkp lcec.0.a-axis.srv-fault-reset
+
+net     machine-is-on           => drive-reset-or.in0
+net     drive-alarm-reset-btn   pyvcp.alarm-reset => drive-reset-or.in1
+net     drive-fault-reset       drive-reset-or.out => lcec.0.x-axis.srv-fault-reset lcec.0.y1-axis.srv-fault-reset lcec.0.y2-axis.srv-fault-reset lcec.0.z-axis.srv-fault-reset lcec.0.a-axis.srv-fault-reset

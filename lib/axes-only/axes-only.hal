@@ -10,11 +10,14 @@ loadrt  [EMCMOT]EMCMOT servo_period_nsec=[EMCMOT]SERVO_PERIOD num_joints=[KINS]J
 loadusr -W lcec_conf lib/ethercat-conf.xml
 loadrt  lcec
 loadrt  groot_error
+# OR of machine-is-on and the AXIS panel "Alarm reset" button -> drive fault reset (see postgui.hal)
+loadrt  or2 names=drive-reset-or
 
 addf    lcec.read-all           servo-thread
 addf    motion-command-handler  servo-thread
 addf    motion-controller       servo-thread
 addf    groot-error             servo-thread
+addf    drive-reset-or          servo-thread
 addf    lcec.write-all          servo-thread
 
 # ---------- home switches (= negative limits, see lib/axis.hal) ----------
