@@ -1,0 +1,12 @@
+; Move to the manual tool change position from [MTC_POS] (pendant "w-home" button, halui MDI command 04).
+; This file was referenced by [HALUI]MDI_COMMAND but did not exist, so the button only raised an error.
+; Same move sequence as the manual pick-up branch of atc_tctemp.ngc: Z up first, then XY, then Z.
+o<go_to_mtc> sub
+
+G90
+G53 G0 Z0
+G53 G0 X[#<_ini[MTC_POS]X>] Y[#<_ini[MTC_POS]Y>]
+G53 G0 Z[#<_ini[MTC_POS]Z>]
+
+o<go_to_mtc> endsub
+M2

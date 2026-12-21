@@ -1,7 +1,7 @@
 # ---------- REALTIME COMPONENTS ----------
 # loads all required core RT components
 # all components are loaded by name to increase clarity
-# TWOPASS in use: All ladrt and addf calls are in place
+# Note: TWOPASS is NOT enabled in the INI. Every component is loaded exactly once, here, which is what makes that work.
 loadrt    [KINS]KINEMATICS
 loadrt  [EMCMOT]EMCMOT servo_period_nsec=[EMCMOT]SERVO_PERIOD num_joints=[KINS]JOINTS num_dio=20 num_aio=4
 loadusr     -W lcec_conf lib/ethercat-conf.xml
@@ -10,7 +10,7 @@ loadrt      groot_error
 # ---------- LOAD RT COMPONENTS ----------
 loadrt  pid                                 names=pid.x,pid.y1,pid.y2,pid.z,pid.a
 loadrt  offset                              names=offset.ntc,offset.feed,offset.spindle,offset.rapid
-loadrt  comp                                names=comp.temp
+loadrt  comp                                names=comp.temp,comp.spindlemoving
 loadrt  toggle2nist                         names=toggle2nist.machineon,toggle2nist.externalprogram
 loadrt  toggle                              names=toggle.machineon,toggle.toolchange,toggle.externalprogram,toggle.probe3d,toggle.probetls,toggle.pdntestop,toggle.mql
 loadrt  lowpass                             names=lowpass.feed,lowpass.spindle
@@ -22,12 +22,16 @@ loadrt  mux4                                names=mux4.ledgreen,mux4.mql
 loadrt  mux8                                names=mux8.atcstatusled
 loadrt  not                                 names=not.atcledslow,not.atcledfast,not.spindleinhibit,not.ledgreen,not.estoplight,not.estop,not.pdntestop,not.pbtime
 loadrt  and2                                names=and.atcledslow,and.atcledfast,and.atcdb,and.pauseresume1,and.pauseresume2,and.runstep1,and.runstep2,and.ledgreen,and.tlsactivation,and.3Dprobeactivation
-loadrt  or2                                 names=or.externalprogram,or.program-run,or.program-pause,or.probe,or.auto,or.program-stop,or.program-resume,or.spindle-auto-drawbar,or.spindle-auto-cone-clean,or.floodin,or.mistflood
-loadrt  conv_bit_float                      names=conv_bit_float.spindleinhibit,conv_bit_float.atcstatusled-slow,conv_bit_float.atcstatusled-fast,conv_bit_float.spindleinhibitnot,conv_bit_float.runon,conv_bit_float.ledgreen,conv_bit_float.estopsignal,conv_bit_float.warningsignal
-loadrt  conv_float_u32                      names=conv_flu32.atcstatusledout,conv_flu32.ledgreen
-loadrt  conv_float_s32                      names=conv-float-s32.feed,conv-float-s32.spindle
-loadrt  conv_s32_float                      names=conv-s32-float.atc-pocket
-loadrt  conv_u32_bit                        names=conv_u32b.atcstatusledout,conv_u32b.ledgreen
+loadrt  or2                                 names=or.externalprogram,or.program-run,or.program-pause,or.probe,or.auto,or.program-stop,or.program-resume,or.spindle-auto-drawbar,or.spindle-auto-cone-clean,or.floodin,or.mistflood,or.spindlebusy
+# LinuxCNC 2.10: the conv_<a>_<b> converters were renamed to the new HAL type names
+#   conv_bit_float -> conv_bool_real, conv_float_u32 -> conv_real_uint, conv_float_s32 -> conv_real_sint,
+#   conv_s32_float -> conv_sint_real, conv_u32_bit -> conv_uint_bool
+# Instance names are unchanged, so no other HAL file needs to change.
+loadrt  conv_bool_real                      names=conv_bit_float.spindleinhibit,conv_bit_float.atcstatusled-slow,conv_bit_float.atcstatusled-fast,conv_bit_float.spindleinhibitnot,conv_bit_float.runon,conv_bit_float.ledgreen,conv_bit_float.estopsignal,conv_bit_float.warningsignal
+loadrt  conv_real_uint                      names=conv_flu32.atcstatusledout,conv_flu32.ledgreen
+loadrt  conv_real_sint                      names=conv-float-s32.feed,conv-float-s32.spindle
+loadrt  conv_sint_real                      names=conv-s32-float.atc-pocket
+loadrt  conv_uint_bool                      names=conv_u32b.atcstatusledout,conv_u32b.ledgreen
 loadrt  message                             names=m_lowpressure,m_tempwarn messages="WARNING: Air Pressure Low, WARNING: Spindle Temperature over Treshold" 
 #loadrt  carousel                            pockets=[ATC]POCKETS encoding=index num_sense=2 dir=2
 loadrt  limit2                              names=limit2.mql
@@ -65,6 +69,8 @@ addf    or.floodin                          servo-thread
 addf    or.mistflood                        servo-thread
 addf    offset.ntc.update-feedback          servo-thread
 addf    comp.temp                           servo-thread
+addf    comp.spindlemoving                  servo-thread
+addf    or.spindlebusy                      servo-thread
 addf    toggle.machineon                    servo-thread
 addf    toggle.toolchange                   servo-thread
 addf    toggle.externalprogram              servo-thread

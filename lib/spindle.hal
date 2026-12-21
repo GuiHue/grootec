@@ -32,7 +32,16 @@ net      spindle-enable                        spindle.0.on                     
 net      spindle-rpm                           spindle.0.speed-out                 limit1.spindle.in 
 net      spindle-rpm-limited                   limit1.spindle.out                  lcec.0.spindle.vel-rpm-cmd
 net      spindle-at-speed                      lcec.0.spindle.stat-at-speed        spindle.0.at-speed
-net      spindle-is-running                    lcec.0.spindle.stat-op-enabled 
+# spindle-is-running gates the manual drawbar button (atc.hal) and the spindle status light.
+# It used to be the VFD "operation enabled" bit only. That bit drops as soon as spindle.0.on goes low,
+# while the spindle still coasts down (RAMP_DOWN = 8 s), so the drawbar could be opened on a turning spindle.
+# Now it is: VFD operation enabled OR actual speed above 30 rpm.
+net      spindle-op-enabled                    lcec.0.spindle.stat-op-enabled      or.spindlebusy.in0
+setp     comp.spindlemoving.in0                30
+setp     comp.spindlemoving.hyst               5
+net      spindle-fb-rpm-abs                    comp.spindlemoving.in1
+net      spindle-moving                        comp.spindlemoving.out              or.spindlebusy.in1
+net      spindle-is-running                    or.spindlebusy.out
 net      vfd-current                           lcec.0.spindle.act-current
 net      vfd-temp                              lcec.0.spindle.drive-temp
 net      vfd-error                             lcec.0.spindle.stat-fault

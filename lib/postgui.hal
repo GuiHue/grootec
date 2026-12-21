@@ -29,6 +29,9 @@ net tool-number             =>  qtpyvcp_manualtoolchange.number
 net probe-in  =>  qtpyvcp.probe-in.out
 net probe-in  <=  qtpyvcp.probe-led.on
 
+# Spindle RPM readout (same pin the Probe Basic sim config feeds). Actual speed from the MS300.
+net spindle-fb-rpm-abs      =>  qtpyvcp.spindle-encoder-rpm.in
+
 
 
 # # Spindle Interface Bottom Right

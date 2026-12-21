@@ -10,7 +10,7 @@ _Status_: This is a work in progress, expect substantial changes over time. In o
     * ATC spindle Jianken JGL110 (4.2 kW, BT30) driven by VFD Delta MS300 with CMM-EC02 EtherCAT Interface
     * All drives Delta A3 Series (Driver Delta ASDA-A3 0421 and Motors EMCA0604 series (A2)) in CSP mode
     * Drive for A axis Delta A2 series 750W
-    * Control based on linuxCNC 2.9.2 
+    * Control based on LinuxCNC 2.10 (pre-release; see docs/MIGRATION-2.10-REPORT.md)
     * IO based on EtherCAT with Etherlab Master and linuxcnc-ethercat: https://github.com/linuxcnc-ethercat/linuxcnc-ethercat
     * ATC Setup using a carousel style tool change based on probe_basic and carousel.comp (currently disabled)
     * tool lenght sensor and 3D wireless touch probe
@@ -19,9 +19,12 @@ _Status_: This is a work in progress, expect substantial changes over time. In o
     * Custom EtherCAT Slaves for Siemens HMI panel, see https://github.com/GuiHue/EtherCAT-CNC-HMI
 
 ## About the config
-* LinuxCNC 2.9 pre (following master)
-* Debian 12 Bookworm with Preempt-rt kernel 
-* GUI: QtPyVCP based Probe_basic (python3) 
+* LinuxCNC 2.10 (buildbot master-uspace packages). The HAL files need 2.10: the conv_* components were renamed and
+  components/groot_error.comp uses the 2.10 `_set()` pin API (with a fallback so it still compiles on 2.9).
+* Debian 12 Bookworm with Preempt-rt kernel
+* EtherCAT: IgH master + linuxcnc-ethercat from https://linuxcnc-ethercat.github.io/apt/
+* GUI: QtPyVCP based Probe Basic from the repository.qtpyvcp.com apt repository
+* System migration: `sudo ./scripts/migrate-to-lcnc-2.10.sh --dry-run`, then without `--dry-run`
 
 ## Useful Links 
 * General LinuxCNC items:

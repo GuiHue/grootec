@@ -1,0 +1,8 @@
+# Generated files
+__pycache__/
+*.pyc
+# Probe Basic log (lib/grootec.log), rewritten on every run
+*.log
+# NOTE: .vcp_persistent_data.pickle (Probe Basic settings incl. probe calibration), linuxcnc.var,
+# position.txt and tool.tbl stay tracked on purpose: they are machine state worth backing up.
+# Untracking them would make git delete them from the working tree on the next pull.
