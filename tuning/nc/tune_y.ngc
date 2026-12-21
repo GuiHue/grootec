@@ -1,0 +1,19 @@
+( Servo tuning test move for Y: back and forth between two points with a dwell. )
+( Edit the values below. Home first. Watch lcec.0.<axis>.following-error in halscope. )
+#<p1>   = 50      ( start position, G53 machine coordinates )
+#<p2>   = 250      ( end position )
+#<feed> = 2000      ( feed, units/min - start low )
+#<dwell> = 0.5    ( s at each end, lets the drive settle for step-response viewing )
+#<cycles> = 10
+
+G21 G90 G94
+G53 G0 Y#<p1>
+#<n> = 0
+o100 while [#<n> LT #<cycles>]
+  G53 G1 Y#<p2> F#<feed>
+  G4 P#<dwell>
+  G53 G1 Y#<p1> F#<feed>
+  G4 P#<dwell>
+  #<n> = [#<n> + 1]
+o100 endwhile
+M2

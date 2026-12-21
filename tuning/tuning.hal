@@ -1,0 +1,149 @@
+# =====================================================================================
+#  groot - SERVO TUNING HAL (all tune-*.ini use this file)
+#  Motion + EtherCAT (generic CiA 402 mapping, see ethercat-tuning.xml) + cia402 state machine
+#  + home switches + external E-stop + EtherCAT watchdog. Nothing else.
+#
+#  Measurement pins per drive (lcec.0.<x|y1|y2|z|a>-axis.):
+#    following-error      drive following error 0x60F4, machine units (mm / deg)
+#    actual-velocity-rpm  0x606C, motor rpm
+#    actual-torque-pct    0x6077, % of rated torque
+#  Plus signals <j>-pos-cmd / <j>-pos-fb (machine units) and joint.N.f-error (LinuxCNC's view,
+#  1-2 cycles late in CSP: tune against following-error, not f-error).
+# =====================================================================================
+
+loadrt  [KINS]KINEMATICS
+loadrt  [EMCMOT]EMCMOT servo_period_nsec=[EMCMOT]SERVO_PERIOD num_joints=[KINS]JOINTS
+loadusr -W lcec_conf ethercat-tuning.xml
+loadrt  lcec
+loadrt  cia402 count=5
+loadrt  groot_error
+
+addf    lcec.read-all           servo-thread
+addf    cia402.0.read-all       servo-thread
+addf    cia402.1.read-all       servo-thread
+addf    cia402.2.read-all       servo-thread
+addf    cia402.3.read-all       servo-thread
+addf    cia402.4.read-all       servo-thread
+addf    motion-command-handler  servo-thread
+addf    motion-controller       servo-thread
+addf    cia402.0.write-all      servo-thread
+addf    cia402.1.write-all      servo-thread
+addf    cia402.2.write-all      servo-thread
+addf    cia402.3.write-all      servo-thread
+addf    cia402.4.write-all      servo-thread
+addf    groot-error             servo-thread
+addf    lcec.write-all          servo-thread
+
+# ---------- joint 0 (x) ----------
+setp    cia402.0.pos-scale            [TUNE]COUNTS_J0
+setp    cia402.0.csp-mode             1
+net     x-statusword    lcec.0.x-axis.cia-statusword   => cia402.0.statusword
+net     x-opmode-disp   lcec.0.x-axis.opmode-display   => cia402.0.opmode-display
+net     x-drv-act-pos   lcec.0.x-axis.actual-position  => cia402.0.drv-actual-position
+net     x-controlword   cia402.0.controlword        => lcec.0.x-axis.cia-controlword
+net     x-opmode        cia402.0.opmode             => lcec.0.x-axis.opmode
+net     x-drv-tgt-pos   cia402.0.drv-target-position => lcec.0.x-axis.target-position
+net     x-enable        joint.0.amp-enable-out => cia402.0.enable
+net     x-pos-cmd       joint.0.motor-pos-cmd  => cia402.0.pos-cmd
+net     x-pos-fb        cia402.0.pos-fb        => joint.0.motor-pos-fb
+net     x-alarm         cia402.0.drv-fault     => joint.0.amp-fault-in
+net     x-ferr-drive    lcec.0.x-axis.following-error
+net     x-vel-rpm       lcec.0.x-axis.actual-velocity-rpm
+net     x-torque-pct    lcec.0.x-axis.actual-torque-pct
+
+# ---------- joint 1 (y1) ----------
+setp    cia402.1.pos-scale            [TUNE]COUNTS_J1
+setp    cia402.1.csp-mode             1
+net     y1-statusword    lcec.0.y1-axis.cia-statusword   => cia402.1.statusword
+net     y1-opmode-disp   lcec.0.y1-axis.opmode-display   => cia402.1.opmode-display
+net     y1-drv-act-pos   lcec.0.y1-axis.actual-position  => cia402.1.drv-actual-position
+net     y1-controlword   cia402.1.controlword        => lcec.0.y1-axis.cia-controlword
+net     y1-opmode        cia402.1.opmode             => lcec.0.y1-axis.opmode
+net     y1-drv-tgt-pos   cia402.1.drv-target-position => lcec.0.y1-axis.target-position
+net     y1-enable        joint.1.amp-enable-out => cia402.1.enable
+net     y1-pos-cmd       joint.1.motor-pos-cmd  => cia402.1.pos-cmd
+net     y1-pos-fb        cia402.1.pos-fb        => joint.1.motor-pos-fb
+net     y1-alarm         cia402.1.drv-fault     => joint.1.amp-fault-in
+net     y1-ferr-drive    lcec.0.y1-axis.following-error
+net     y1-vel-rpm       lcec.0.y1-axis.actual-velocity-rpm
+net     y1-torque-pct    lcec.0.y1-axis.actual-torque-pct
+
+# ---------- joint 2 (y2) ----------
+setp    cia402.2.pos-scale            [TUNE]COUNTS_J2
+setp    cia402.2.csp-mode             1
+net     y2-statusword    lcec.0.y2-axis.cia-statusword   => cia402.2.statusword
+net     y2-opmode-disp   lcec.0.y2-axis.opmode-display   => cia402.2.opmode-display
+net     y2-drv-act-pos   lcec.0.y2-axis.actual-position  => cia402.2.drv-actual-position
+net     y2-controlword   cia402.2.controlword        => lcec.0.y2-axis.cia-controlword
+net     y2-opmode        cia402.2.opmode             => lcec.0.y2-axis.opmode
+net     y2-drv-tgt-pos   cia402.2.drv-target-position => lcec.0.y2-axis.target-position
+net     y2-enable        joint.2.amp-enable-out => cia402.2.enable
+net     y2-pos-cmd       joint.2.motor-pos-cmd  => cia402.2.pos-cmd
+net     y2-pos-fb        cia402.2.pos-fb        => joint.2.motor-pos-fb
+net     y2-alarm         cia402.2.drv-fault     => joint.2.amp-fault-in
+net     y2-ferr-drive    lcec.0.y2-axis.following-error
+net     y2-vel-rpm       lcec.0.y2-axis.actual-velocity-rpm
+net     y2-torque-pct    lcec.0.y2-axis.actual-torque-pct
+
+# ---------- joint 3 (z) ----------
+setp    cia402.3.pos-scale            [TUNE]COUNTS_J3
+setp    cia402.3.csp-mode             1
+net     z-statusword    lcec.0.z-axis.cia-statusword   => cia402.3.statusword
+net     z-opmode-disp   lcec.0.z-axis.opmode-display   => cia402.3.opmode-display
+net     z-drv-act-pos   lcec.0.z-axis.actual-position  => cia402.3.drv-actual-position
+net     z-controlword   cia402.3.controlword        => lcec.0.z-axis.cia-controlword
+net     z-opmode        cia402.3.opmode             => lcec.0.z-axis.opmode
+net     z-drv-tgt-pos   cia402.3.drv-target-position => lcec.0.z-axis.target-position
+net     z-enable        joint.3.amp-enable-out => cia402.3.enable
+net     z-pos-cmd       joint.3.motor-pos-cmd  => cia402.3.pos-cmd
+net     z-pos-fb        cia402.3.pos-fb        => joint.3.motor-pos-fb
+net     z-alarm         cia402.3.drv-fault     => joint.3.amp-fault-in
+net     z-ferr-drive    lcec.0.z-axis.following-error
+net     z-vel-rpm       lcec.0.z-axis.actual-velocity-rpm
+net     z-torque-pct    lcec.0.z-axis.actual-torque-pct
+
+# ---------- joint 4 (a) ----------
+setp    cia402.4.pos-scale            [TUNE]COUNTS_J4
+setp    cia402.4.csp-mode             1
+net     a-statusword    lcec.0.a-axis.cia-statusword   => cia402.4.statusword
+net     a-opmode-disp   lcec.0.a-axis.opmode-display   => cia402.4.opmode-display
+net     a-drv-act-pos   lcec.0.a-axis.actual-position  => cia402.4.drv-actual-position
+net     a-controlword   cia402.4.controlword        => lcec.0.a-axis.cia-controlword
+net     a-opmode        cia402.4.opmode             => lcec.0.a-axis.opmode
+net     a-drv-tgt-pos   cia402.4.drv-target-position => lcec.0.a-axis.target-position
+net     a-enable        joint.4.amp-enable-out => cia402.4.enable
+net     a-pos-cmd       joint.4.motor-pos-cmd  => cia402.4.pos-cmd
+net     a-pos-fb        cia402.4.pos-fb        => joint.4.motor-pos-fb
+net     a-alarm         cia402.4.drv-fault     => joint.4.amp-fault-in
+net     a-ferr-drive    lcec.0.a-axis.following-error
+net     a-vel-rpm       lcec.0.a-axis.actual-velocity-rpm
+net     a-torque-pct    lcec.0.a-axis.actual-torque-pct
+
+# ---------- home switches (only the tuned joint uses its switch, see tune-*.ini) ----------
+net     DI-CNC-min-home-x       lcec.0.DI1.din-0-not => joint.0.home-sw-in joint.0.neg-lim-sw-in
+net     DI-CNC-min-home-y1      lcec.0.DI1.din-2-not => joint.1.home-sw-in joint.1.neg-lim-sw-in
+net     DI-CNC-min-home-y2      lcec.0.DI1.din-3-not => joint.2.home-sw-in joint.2.neg-lim-sw-in
+net     DI-CNC-min-home-z       lcec.0.DI1.din-4-not => joint.3.home-sw-in joint.3.neg-lim-sw-in
+net     DI-CNC-min-home-a       lcec.0.DI1.din-1-not => joint.4.home-sw-in
+
+# ---------- machine on ----------
+net     machine-is-on           halui.machine.is-on   => groot-error.emc-on
+
+# ---------- E-stop: external PILZ contact + EtherCAT watchdog ----------
+net     DI-ESTOP-ext            lcec.0.DI2.din-2      => groot-error.estop-external groot-error.emc-enable-in
+net     emc-enable              groot-error.emc-enable-out => iocontrol.0.emc-enable-in
+setp    groot-error.ec-slaves   16
+net     ec-slaves-responding    lcec.slaves-responding => groot-error.ec-slaves-responding
+net     ec-link-up              lcec.link-up          => groot-error.ec-link-up
+net     ec-all-op               lcec.all-op           => groot-error.ec-all-op
+setp    groot-error.estop-pendant    1
+setp    groot-error.air-ok           1
+setp    groot-error.tls-overtravel   1
+setp    groot-error.vfd-err          0
+setp    groot-error.spindle-temp-err 0
+setp    groot-error.emc-auto         0
+setp    groot-error.spindle-enable-in 0
+
+# ---------- no tool changer ----------
+net     tool-prepare-loopback   iocontrol.0.tool-prepare => iocontrol.0.tool-prepared
+net     tool-change-loopback    iocontrol.0.tool-change  => iocontrol.0.tool-changed
