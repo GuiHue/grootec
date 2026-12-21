@@ -96,7 +96,7 @@ Status: **Fixed** on the branch · **Open** = needs your decision or the machine
 | F6 | `atc_tctemp.ngc` used `O10 return` / `endsub` + `M2` inside an IF. | Certain | **Fixed**. |
 | F7 | `JOINT_3 SRV_PPREV = 872415323`; 16777216 × 52 = **872415232** (digit swap). | Certain | **Fixed**. |
 | F8 | README says X/Y/Z motors are **EMCA0604 (A2 series)** on A3 drives; lcec docs give 1,280,000 counts/rev for that pairing, but `SRV_PPREV` uses 16,777,216. | Guessing | **Open**: measure a 100 mm move with a dial indicator. |
-| F9 | Duplicate tool numbers **T253, T260, T269** in `tool.tbl`. LinuxCNC only ever uses the first line of each. | Certain | **Open**: renumbering touches your CAM library. Script warns. |
+| F9 | Duplicate tool numbers **T253, T260, T269** in `tool.tbl`. LinuxCNC only ever uses the first line of each. | Certain | **Fixed**: second lines deleted (EMRW 50 mm face mill, 2nd 3.3 mm drill, 6 mm drill). Tool table to be rebuilt anyway. |
 | F10 | `[KINS] kinstype = both`, `[TRAJ]MAX_VELOCITY`, `[EMCIO]EMCIO`/`CYCLE_TIME`, `[RS274NGC]PROGRAM_PREFIX` are not read; `MDI_COMMAND=… # comment` put the comment into the MDI text. | Certain | Cleaned up. |
 | F11 | Spindle RPM widget in PB was not connected. | Certain | **Fixed**. |
 | F12 | `[SPINDLE_0]` limits added (24000 fwd / 300 rev), mirroring `limit1.spindle`. | Certain | Done. |
@@ -190,7 +190,7 @@ Not verified: running HAL, the GUI, anything on the machine.
 8. Probe macros: one X- probe on a block; then probe with no part → must abort.
 9. Abort a running program in G55 → still G55 afterwards.
 10. Pendant: w-home → MTC position; Z/A homed LEDs correct.
-11. Fix tool numbers T253/T260/T269.
+11. Rebuild the tool table.
 12. Then do the Probe Basic customizing.
 
 ## 8. Rollback
