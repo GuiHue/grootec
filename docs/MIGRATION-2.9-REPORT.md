@@ -97,7 +97,7 @@ Status: **Fixed** on the branch · **Open** = needs your decision or the machine
 | F7 | `JOINT_3 SRV_PPREV = 872415323`; 16777216 × 52 = **872415232** (digit swap). | Certain | **Fixed**. |
 | F8 | README says X/Y/Z motors are **EMCA0604 (A2 series)** on A3 drives; lcec docs give 1,280,000 counts/rev for that pairing, but `SRV_PPREV` uses 16,777,216. | Guessing | **Open**: measure a 100 mm move with a dial indicator. |
 | F9 | Duplicate tool numbers **T253, T260, T269** in `tool.tbl`. LinuxCNC only ever uses the first line of each. | Certain | **Fixed**: second lines deleted (EMRW 50 mm face mill, 2nd 3.3 mm drill, 6 mm drill). Tool table to be rebuilt anyway. |
-| F10 | `[KINS] kinstype = both`, `[TRAJ]MAX_VELOCITY`, `[EMCIO]EMCIO`/`CYCLE_TIME`, `[RS274NGC]PROGRAM_PREFIX` are not read; `MDI_COMMAND=… # comment` put the comment into the MDI text. | Certain | Cleaned up. |
+| F10 | `[KINS] kinstype = both` (as INI key), `[TRAJ]MAX_VELOCITY`, `[EMCIO]EMCIO`, `[RS274NGC]PROGRAM_PREFIX` are not read; `MDI_COMMAND=… # comment` put the comment into the MDI text. | Certain | Cleaned up. `kinstype=both` is now passed on the KINEMATICS line (needed for single-joint homing with duplicate Y). `[EMCIO]CYCLE_TIME` kept: 2.9 still reads it (first machine start warned). |
 | F11 | Spindle RPM widget in PB was not connected. | Certain | **Fixed**. |
 | F12 | `[SPINDLE_0]` limits added (24000 fwd / 300 rev), mirroring `limit1.spindle`. | Certain | Done. |
 | F13 | `lcec.0.spindle.quick-stop` was netted to `estop-soft-trigger`, which nothing drives; the DeMS300 driver ignores that pin anyway (quick-stop bit follows `fault-reset`). | Certain | Dead net removed, comment added. |

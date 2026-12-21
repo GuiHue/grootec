@@ -127,6 +127,7 @@ HALFILE = tuning.hal
 [HALUI]
 
 [EMCIO]
+CYCLE_TIME = 0.100
 TOOL_TABLE = tool.tbl
 
 [TUNE]
