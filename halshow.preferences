@@ -1,0 +1,27 @@
+# Halshow settings
+# This file is generated automatically.
+wm geometry . 1126x717+784+198
+placeFrames 0.3
+set ::ratio 0.3
+set ::old_w_leftf 160
+set ::watchlist {
+    sig+DI-CNC-min-home-a
+    sig+DI-CNC-min-home-x
+    sig+DI-CNC-min-home-y1
+    sig+DI-CNC-min-home-y2
+    sig+DI-CNC-min-home-z
+    sig+DI-CNC-pressure-alarm
+    sig+DI-CNC-probe
+    sig+DI-CNC-tls
+    sig+DI-CNC-tls-ot-not
+    sig+DI-CNC-tls-ot
+    sig+DI-ESTOP-ext
+    sig+DI-ESTOP-ext-not
+}
+set ::workmode watchhal
+set ::watchInterval 100
+set ::col1_width 100
+set ::ffmts 
+set ::ifmts 
+set ::alwaysOnTop 0
+set ::autoSaveWatchlist 1

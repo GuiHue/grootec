@@ -1,10 +1,15 @@
 # Changes
 
+- Ai Field voltage --> too low (7.5)
 
 
 
 
+Y2 lim ist links
 
+
+
+U30/U40 wer ist was?
 
 
 
