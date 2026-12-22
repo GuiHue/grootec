@@ -80,6 +80,8 @@ A plan without a run (setup, mode change) prints `./write_params.py --plan ... -
 **The guard has switched the machine off** (oscillation, torque, following error): it is entered already, the next step takes the change back. Tell the
 user which axis and why. After F2 or E-stop by the user because of noise or shaking: `guide/tune.py abort --reason "..."`. Stopped for another reason: plan again.
 
+**Gains at 0 after the change to manual mode** are expected on this machine: `guide/tune.py read`, then `plan` puts the old values back in one step. The machine stays off until then.
+
 **The writer refuses a value** (more than 25 % up, out of its range): show its message. The user can enter the value in ASDA-Soft, then `guide/tune.py read`.
 
 ## System Analysis screenshot (X only)

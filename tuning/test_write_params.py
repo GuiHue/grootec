@@ -149,6 +149,77 @@ class Script(Case):
         self.assertEqual(code, 0, text)
         self.assertEqual([self.value("14", i) for i in ("0x2204", "0x2200", "0x2259")], [200, 50, 37])
 
+    def session(self, *reads, source="ethercat"):
+        """A tuning session in which `guide/tune.py read` found these values, one after the other. Returns a plan maker."""
+        code = ("import sys, json; sys.path.insert(0, 'guide'); import tune, engine\n"
+                "for f in ('init', *json.loads(sys.argv[1])):\n"
+                "    s = tune.Session('t'); s.dir.mkdir(parents=True, exist_ok=True)\n"
+                "    evs = s.raw() if s.path.exists() else []\n"
+                "    ev = {'type': 'init'} if f == 'init' else {'type': 'params', 'drives': f, 'source': sys.argv[2]}\n"
+                "    ev |= {'n': len(evs) + 1, 'prev': s.prev if evs else tune.FIRST}\n"
+                "    ev['hash'] = tune.sha(tune.canonical(ev))\n"
+                "    s.path.open('a').write(tune.canonical(ev) + chr(10))\n")
+        self.env["TUNE_SESSIONS"] = str(self.dir / "sessions")
+        subprocess.run([sys.executable, "-c", code, json.dumps(reads), source], cwd=HERE, env=self.env, check=True)
+
+        def plan(*changes):
+            path = self.dir / "plan.json"
+            path.write_text(json.dumps({"reason": "back", "session": "t", "changes": changes}))
+            return f"--plan {path} --write"
+        return plan
+
+    X = {"P1.037": 38.2, "P2.000": 64, "P2.004": 257, "P2.006": 41, "P2.089": 75}
+
+    def cleared(self):
+        self.drive("14", x2220=0, x2125=0, x2200=0, x2204=0, x2206=0, x2259=0)
+
+    def test_from_0_back_to_the_value_before(self):
+        plan = self.session({"x": self.X}, {"x": {p: 0 for p in self.X}})
+        self.cleared()
+        code, text = self.run_script(plan("x:P1.037=0:38.2", "x:P2.000=0:64", "x:P2.004=0:257", "x:P2.006=0:41", "x:P2.089=0:75"))
+        self.assertEqual(code, 0, text)
+        self.assertNotIn("WARNING", text)
+        self.assertEqual([self.value("14", i) for i in ("0x2125", "0x2200", "0x2204", "0x2206", "0x2259")], [382, 64, 257, 41, 75])
+        self.put(log=[])
+        self.refused("x:P2.004=257:322 --write", "at most 321")       # the usual step limit holds again
+
+    def test_from_0_not_above_the_value_before(self):
+        plan = self.session({"x": {**self.X, "P2.004": 300}}, {"x": self.X}, {"x": {p: 0 for p in self.X}})
+        self.cleared()
+        self.refused(plan("x:P2.004=0:258"), "at most 257")
+        self.refused(plan("x:P1.037=0:38.3"), "at most 38.2")
+
+    def test_from_0_without_a_known_value(self):
+        self.cleared()
+        self.env["TUNE_SESSIONS"] = str(self.dir / "sessions")
+        self.refused("x:P2.004=0:20 --write", "no session")
+        plan = self.session({"y1": self.X})
+        self.refused(plan("x:P2.004=0:20"), "no earlier value")
+
+    def test_from_0_typed_values_dont_count(self):
+        plan = self.session({"x": self.X}, source="typed")
+        self.cleared()
+        self.refused(plan("x:P2.004=0:20"), "no earlier value")
+
+    def test_from_0_edited_session(self):
+        plan = self.session({"x": self.X})
+        f = self.dir / "sessions" / "t" / "events.jsonl"
+        f.write_text(f.read_text().replace("257", "900"))
+        self.cleared()
+        self.refused(plan("x:P2.004=0:800"), "verändert")
+
+    def test_from_0_absolute_range(self):
+        plan = self.session({"x": {**self.X, "P2.089": 200}})
+        self.cleared()
+        self.refused(plan("x:P2.089=0:200"), "outside")
+
+    def test_partly_back_warns(self):
+        plan = self.session({"x": self.X})
+        self.cleared()
+        code, text = self.run_script(plan("x:P2.004=0:257"))
+        self.assertEqual(code, 0, text)
+        self.assertIn("P2.000, P2.089 = 0", text)
+
     def test_standstill(self):
         self.put(active="yes")
         self.refused(f"{self.pair} --write", "LinuxCNC")

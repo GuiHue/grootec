@@ -64,6 +64,8 @@ NOTCHES = (("P2.023", "P2.024"), ("P2.043", "P2.044"), ("P2.045", "P2.046"), ("P
 # What the drive calculates itself while P2.032 is not 0 [table 7.2.15]. P2.089 only in mode 2.
 AUTO = ("P2.000", "P2.004", "P2.006", "P2.025", "P2.049") + tuple(p for pair in NOTCHES for p in pair)
 TWO_DOF = 0x1000
+NOT_WRITABLE = ("P1.063", "P2.090", "P2.094", "P3.018")      # ../write_params.py changes none or only single bits of these
+NEVER_ZERO = ("P2.000", "P2.004", "P2.089")      # with one of these at 0 an axis doesn't hold its position
 # What shapes the speed open loop: a System Analysis of ASDA-Soft is valid as long as these stay the same.
 LOOP = ("P1.037", "P2.004", "P2.006", "P2.025", "P2.049") + tuple(p for pair in NOTCHES for p in pair)
 MARGINS = {"gm": (-60, 100), "pm": (-180, 180), "fc": (0.1, 5000), "fp": (0.1, 5000)}      # dB, deg, Hz, Hz
@@ -171,6 +173,11 @@ def check_value(name, v):
     return int(v)
 
 
+def check_read(name, v):
+    """A value found in a drive. The drive clears gains when it changes to manual mode, so 0 occurs below the range too."""
+    return 0 if name in PARAMS and not isinstance(v, bool) and v == 0 else check_value(name, v)
+
+
 def bw(kvp):
     """Speed loop bandwidth in Hz, real only while P1.037 is right [5.6]."""
     return kvp / (2 * math.pi)
@@ -233,7 +240,7 @@ def apply(state, ev, n):
         for d, vals in raw.items():
             if d not in GROUPS and d not in DRIVES:
                 raise StateError(f"Antrieb '{d}' gibt es hier nicht (x, y, y1, y2).")
-            vals = {k: check_value(k, v) for k, v in vals.items()}
+            vals = {k: check_read(k, v) for k, v in vals.items()}
             if not vals:
                 raise StateError("Keine Werte angegeben.")
             given.update({q: dict(vals) for q in GROUPS.get(d, (d,))})
@@ -658,7 +665,18 @@ class Run:
 
     # ---- requests
 
+    def no_zeros(self, stage):
+        while rows := [f"{NAME[d]} {p}" for d in DRIVES for p in NEVER_ZERO if self.cur[d][p] == 0]:
+            e = self.pull(make_step(stage, "STOP", "Halt: Verstärkung steht auf 0", ", ".join(rows) + ". So hält die Achse ihre Position nicht.",
+                                    checks=["Maschine AUS lassen.", "Schaltschrank aus- und wieder einschalten: Die Antriebe laden dann ihre gespeicherten Werte. "
+                                            "Danach: guide/tune.py read"]))
+            if e["k"] == "params":
+                self.absorb(e)
+            elif e["k"] == "goal":
+                self.goal(e)
+
     def record(self, stage, program, title, reason, safe=False):
+        self.no_zeros(stage)
         step = make_step(stage, "RECORD", title, reason, record=program)
         while True:
             e = next((r for r in self.pool if r["program"] == program), None)
@@ -995,16 +1013,18 @@ class Run:
         if not any(modes.values()):
             return
         base = [r["m"] for r in self.recs if r["program"] == g][-2:]
-        names = AUTO + ("P2.089",)
+        # Beyond what the manual lists, the A3 of this machine clears further values. P2.031 has no effect in mode 0 and can't be written there.
+        names = tuple(p for p in PARAMS if p not in ("P2.032", "P2.047", "P2.031") + NOT_WRITABLE)
         old = {d: {p: self.cur[d][p] for p in names} for d in on}
+        level = {d: {"P2.031": self.cur[d]["P2.031"]} for d in on}
         self.set(s, f"{NAME[g]}: Verstärkungsmodus auf 0 (manuell)", "Im jetzigen Modus berechnet der Antrieb die Verstärkungen selbst. Für gezielte "
                  "Einzeländerungen müssen sie fest eingetragen sein. 2DOF bleibt ein [5.7.5.3]. P2.047 auf 0, damit der "
                  "Antrieb seine Notch-Filter nicht selbst verstellt.",
-                 {d: {"P2.032": 0, "P2.047": self.cur[d]["P2.047"] & ~15} for d in on}, loose=names)
+                 {d: {"P2.032": 0, "P2.047": self.cur[d]["P2.047"] & ~15} for d in on}, loose=names + ("P2.031",))
         self.read(s, "Verstärkungen erneut auslesen", "Prüft, ob der Antrieb beim Moduswechsel Werte geändert hat.", names,
                   [d for d in on if modes[d]])
-        self.set(s, "Verstärkungen auf die alten Werte zurückstellen", "Der Moduswechsel hat Werte verändert. Mit den alten Werten bleibt "
-                 "das Verhalten gleich.", old)
+        self.set(s, "Verstärkungen auf die alten Werte zurückstellen", "Der Moduswechsel hat Werte verändert oder auf 0 gesetzt. Mit den alten "
+                 "Werten bleibt das Verhalten gleich.", old)
         for p in ("P2.047",) + tuple(p for pair in NOTCHES for p in pair):
             if g == "y" and self.cur["y1"][p] != self.cur["y2"][p]:
                 self.set(s, f"{p} an Y1 und Y2 gleich", "Beide Seiten des Portals müssen gleich eingestellt sein.",
@@ -1012,7 +1032,9 @@ class Run:
         r = self.record(s, g, "Kontrolle nach dem Moduswechsel", "Die Maschine muss sich genauso verhalten wie vorher.")
         if r["trouble"]:
             self.set(s, "Verstärkungsmodus zurückstellen", "; ".join(r["trouble"]) + f" (Aufnahme {r['n']}).",
-                     {d: {"P2.032": m} for d, m in modes.items()}, loose=names)
+                     {d: {"P2.032": m} for d, m in modes.items()}, loose=names + ("P2.031",))
+            self.set(s, "Übrige Werte zurückstellen", "Der Moduswechsel hatte sie verändert. Die Verstärkungen berechnet der Antrieb wieder selbst.",
+                     {d: {p: v for p, v in old[d].items() if p not in AUTO} | level[d] for d in on}, loose=AUTO)
             self.stop(s, "Halt: manueller Modus läuft nicht sauber", "Mit denselben Verstärkungen tritt im manuellen Modus auf: "
                       + "; ".join(r["trouble"]) + ". Der alte Modus ist wieder eingestellt.",
                       ["Alle Werte im Antrieb mit der gesicherten Parameterdatei vergleichen."])
