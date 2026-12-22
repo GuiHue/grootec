@@ -28,7 +28,7 @@ Mit anderen Antriebswerten ist ein Check „nicht vergleichbar“, kein Fehler.
 
 ## Was gemessen wird
 
-Das Programm pendelt kurz in der Mitte, fährt die Achse dann etwa 2 Minuten warm (X 10-mal, Y 5-mal hin und zurück mit 6 m/min), und danach folgt genau die Messung von
+Das Programm pendelt kurz in der Mitte, fährt die Achse dann etwa 2 Minuten warm (27-mal X 236 bis 436 oder Y 527 bis 727 und zurück mit 6 m/min), und danach folgt genau die Messung von
 `guide_x.ngc` / `guide_y.ngc`. Fehlt das Warmfahren oder war der Override verstellt, wird die Aufnahme abgelehnt.
 Ausgewertet wird mit `guide/metrics.py`: Reibung, bewegte Masse, Nachlauf, Überschwingen, Schwingen, Spitzenmoment, dazu Y1 gegen Y2.
 

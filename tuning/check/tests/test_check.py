@@ -25,16 +25,16 @@ STAMP = "20261222-120000"
 def record(folder, axis="x", strokes=None, feed=6000, hold=0, stamp=STAMP, plant=None):
     """What record.sh writes when nc/check_<axis>.ngc runs on the simulated mill."""
     measured = sim._single
-    n, length, _ = check.WARMUP[axis]
+    n, lo, hi, _ = check.WARMUP[axis]
 
     def with_warmup(p, y_axis):
         def go(q):
             p.line(*((336.0, q) if y_axis else (q, 627.0)), feed)
         p.line(336.0, 627.0, 3000)
-        go(50.0)
+        go(lo)
         for i in range((n if strokes is None else strokes) // 2):
-            go(50.0 + length)
-            go(50.0)
+            go(hi)
+            go(lo)
             p.dwell(hold if i == 2 else 0)
         measured(p, y_axis)
     csv = Path(folder) / f"rec-{axis}-check-{stamp}.csv"
@@ -91,12 +91,12 @@ class Programs(unittest.TestCase):
             a, b = text.index("( --- warm-up"), text.index("( --- end of warm-up --- )\n")
             warm = text[a:b]
             self.assertEqual(text[:a] + text[b + len("( --- end of warm-up --- )\n"):], guide)
-            strokes, length, feed = check.WARMUP[axis]
+            strokes, lo, hi, feed = check.WARMUP[axis]
             self.assertIn(f"\nF{feed * 60}\n", warm)
             self.assertIn(f"LT {strokes // 2}]", warm)
             self.assertTrue(warm.endswith("F3000\n"))
-            lo, hi = (float(text.split(f"#<{k}>   = ")[1].split()[0]) for k in ("lo", "hi"))
-            self.assertEqual(hi - lo, length)
+            for q in (lo, hi):
+                self.assertIn(f"\n  G53 G1 {axis.upper()}{q}\n", warm)
 
 
 class Record(unittest.TestCase):

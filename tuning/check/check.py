@@ -41,8 +41,8 @@ RUNS = Path(os.environ.get("CHECK_RUNS") or HERE / "runs")
 CONFIG = Path.home() / ".config" / "groot" / "toolcrib.json"      # the guided tuning uses the same file
 MACHINE = "groot"
 NUMBER = {"x": 1, "y": 2}
-# warm-up of nc/check_*.ngc: strokes, mm per stroke, mm/s
-WARMUP = {"x": (20, 570, 100), "y": (10, 1150, 100)}
+# warm-up of nc/check_*.ngc: strokes, from, to (machine coordinates), mm/s
+WARMUP = {"x": (54, 236, 436, 100), "y": (54, 527, 727, 100)}
 PAUSE = 3               # s the axis may stand still during the warm-up (feed hold)
 
 AXES = {"x": "X", "y1": "Y1", "y2": "Y2", "gantry": "Portal"}
@@ -111,9 +111,10 @@ def check_warmup(csv, axis):
     pos = pos[:int(np.argmax(seg != 0))]
     speed = np.abs(np.diff(pos)) / 0.001
     fast = np.where(speed > 1)[0]
-    strokes, length, feed = WARMUP[axis]
+    strokes, lo, hi, feed = WARMUP[axis]
+    length = hi - lo
     way = np.abs(np.diff(pos))[speed > feed * 0.6].sum()        # the way to the start is driven at half the speed
-    if way < 0.97 * strokes * length:
+    if way < 0.93 * strokes * length:       # up to 4 % of each stroke is speeding up and slowing down
         raise Failed(f"Das Warmfahren fehlt oder lief zu langsam ({way:.0f} statt {strokes * length} mm mit vollem Vorschub).")
     first, last = np.where(speed > feed * 0.6)[0][[0, -1]]
     top = float(np.median(speed[first:last][speed[first:last] > feed * 0.6]))
