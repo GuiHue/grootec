@@ -28,7 +28,7 @@ MAX_STEPS = 400
 
 def drive_params(x=None, y=None):
     base = {p: 0 for p in PARAMS}
-    base |= {"P1.063": 100, "P2.031": 19, "P2.032": 3, "P2.090": 850, "P2.091": 1000, "P2.092": 1000, "P2.094": 0x1090,
+    base |= {"P1.063": 100, "P2.031": 19, "P2.032": 3, "P2.090": 850, "P2.091": 1000, "P2.092": 1000, "P2.047": 1, "P2.094": 0x1090,
              "P3.018": 0x2000, **{hz: 1000 for hz, _ in NOTCHES}}
     x = {**base, "P1.037": 37.7, "P2.000": 56, "P2.004": 226, "P2.006": 36, "P2.089": 56, "P2.025": 3.4, "P2.049": 3.4,
          **(x or {})}
@@ -591,6 +591,50 @@ class Abort(unittest.TestCase):
         self.assertIn("keine Aufnahme", engine.admissible(Session().state, {"type": "abort", "program": "x", "reason": "laut"}))
 
 
+class ReviewFindings(unittest.TestCase):
+    def test_machine_stays_off_until_the_gains_are_read_again(self):
+        s = Session()
+        s.run(stage("MANUAL"))
+        t = s.step()
+        self.assertEqual(t["set"]["x"]["P2.047"], [1, 0])
+        self.assertIsNone(t["record"])                          # no program follows directly: tune.py must not say "on"
+
+    def test_auto_notch_is_switched_off_in_manual_mode(self):
+        s = Session(drive_params(x={"P2.032": 0}, y={"P2.032": 0}))
+        s.once()
+        t = s.step()
+        self.assertEqual((t["stage"], [c for c in t["set"]["y1"]]), ("SETUP", ["P2.047"]))
+        s.once()
+        self.assertEqual(s.step()["kind"], "READ")
+
+    def test_2dof_is_not_switched_on_with_a_wild_response_gain(self):
+        s = Session(drive_params(x={"P2.032": 0, "P2.047": 0, "P2.094": 0x90, "P2.089": 400}, y={"P2.032": 0, "P2.047": 0}))
+        s.run(stage("BASELINE"))
+        self.assertEqual(s.p["x"]["P2.089"], 56)
+
+    def test_known_limit_of_p2089_holds_in_position(self):
+        s = Session()
+        s.run(stage("POSITION"))
+        run = engine.Run(s.state)
+        run.cur, run.caps = copy.deepcopy(s.p), {"x": {"P2.089": 78}, "y": {}}
+        got = []
+        run.try_change = lambda st, ti, re, ch, pr, **kw: (got.append(ch), [run.cur[d].update(c) for d, c in ch.items()])
+        run.position()
+        self.assertTrue(got)
+        self.assertLess(max(c["P2.089"] for ch in got for c in ch.values()), 78)
+        self.assertEqual({run.cur[d]["P2.000"] for d in DRIVES}, {78})
+
+    def test_words_of_the_abort_reason_do_not_matter(self):
+        out = []
+        for why in ("Lautes Rütteln", "Rütteln, starkes Überschwingen"):
+            s = Session()
+            s.run(lambda t: t["stage"] == "CHECK" and t["kind"] == "RECORD")
+            s.add({"type": "abort", "program": s.step()["record"], "reason": why})
+            out.append(s.step()["set"])
+        self.assertEqual(out[0], out[1])
+        self.assertIn("P2.000", out[0]["x"])
+
+
 class Random(unittest.TestCase):
     """Thousands of steps on random machines: ranges, step limits, Y1 = Y2, nothing twice, always an end."""
 
@@ -763,6 +807,34 @@ class Cli(unittest.TestCase):
         html = (self.dir / "sessions/a/report.html").read_text(encoding="utf-8")
         self.assertNotRegex(html, r"(src|href)=[\"']?(http|//)")
 
+    def reader(self, change=None):
+        """Stand-in for ../read_params.py with the values of self.p, in its units."""
+        drives = {d: {p: f"0x{v:X}" if engine.PARAMS[p][2].startswith("hex") else v / 10 if p in ("P2.091", "P2.092") else v * 10
+                      if p == "P1.008" else v for p, v in {**self.p[d], **(change or {}).get(d, {})}.items()} for d in DRIVES}
+        f = self.dir / "reader.py"
+        f.write_text("import sys\nopen(sys.argv[sys.argv.index('--json') + 1], 'w').write(" + repr(json.dumps({"drives": drives})) + ")\n")
+        os.environ["TUNE_READER"] = str(f)
+
+    def test_read_from_the_drives(self):
+        self.cli("new", "a")
+        self.reader({"y2": {"P1.037": 4.0, "P2.031": 25}})                       # as found on the mill on Dec 22
+        self.assertIn("Y1 UND Y2 SIND VERSCHIEDEN", self.cli("read"))
+        step = json.loads(self.cli("next", "--json"))
+        self.assertEqual((step["kind"], step["set"]["y2"]), ("SET", {"P1.037": [4.0, 3.2], "P2.031": [25, 19]}))
+        self.assertIn("P1.037", self.cli("read", "--check", code=3))
+        self.reader()
+        self.assertIn("darf eingeschaltet", self.cli("read"))
+        self.assertEqual(json.loads(self.cli("next", "--json"))["kind"], "RECORD")   # everything was read again at once
+        self.assertIn("wie im Protokoll", self.cli("read", "--check"))
+        self.assertIn("Unverändert", self.cli("read"))
+        self.cli("replay")
+        # a recording made with other values than the ledger is refused
+        f = self.recording("x")
+        f.with_suffix(".params.json").write_text(json.dumps({"drives": {d: {"P2.089": 99} for d in DRIVES}}))
+        self.assertIn("andere Werte", self.cli("add", f, "--noise", "no", code=1))
+        os.environ["TUNE_READER"] = str(self.dir / "missing.py")
+        self.cli("read", code=4)
+
     def test_abort_and_parameter_file(self):
         self.cli("new", "a")
         for d in DRIVES:
@@ -860,7 +932,7 @@ class Cli(unittest.TestCase):
         while json.loads(self.cli("next", "--json"))["kind"] != "SET":
             self.follow(1)
         text = self.cli("next")
-        order = [text.index(w) for w in ("Maschine AUS", "eintragen", "zurücklesen", "./tune.py params", "Y1 UND Y2", "Maschine EIN")]
+        order = [text.index(w) for w in ("Maschine AUS", "eintragen", "zurücklesen", "guide/tune.py read", "guide/tune.py params", "Y1 UND Y2", "Maschine bleibt AUS. Es folgt")]
         self.assertEqual(order, sorted(order))
 
 

@@ -45,6 +45,7 @@ PARAMS = {
     "P2.044": (0, 40, "int", "Notch 2 Dämpfung (-dB)"),
     "P2.045": (50, 5000, "int", "Notch 3 Frequenz (Hz)"),
     "P2.046": (0, 40, "int", "Notch 3 Dämpfung (-dB)"),
+    "P2.047": (0, 0x01F2, "hex4", "Automatische Resonanzunterdrückung"),
     "P2.049": (0, 100, "dec", "Drehzahlfilter (ms)"),
     "P2.053": (0, 1023, "int", "Lageregler Integral"),
     "P2.089": (1, 2000, "int", "Befehlsantwort (2DOF)"),
@@ -203,13 +204,17 @@ def apply(state, ev, n):
     s = {**state, "log": list(state["log"]), "n": n}
     log = s["log"]
     if t == "params":
-        if ev["drive"] not in GROUPS and ev["drive"] not in DRIVES:
-            raise StateError(f"Antrieb '{ev['drive']}' gibt es hier nicht (x, y, y1, y2).")
-        vals = {k: check_value(k, v) for k, v in ev["values"].items()}
-        if not vals:
-            raise StateError("Keine Werte angegeben.")
+        # "drives": all drives read at once over EtherCAT; otherwise typed in for one drive or for y = both sides
+        raw = ev["drives"] if "drives" in ev else {ev["drive"]: ev["values"]}
+        given = {}
+        for d, vals in raw.items():
+            if d not in GROUPS and d not in DRIVES:
+                raise StateError(f"Antrieb '{d}' gibt es hier nicht (x, y, y1, y2).")
+            vals = {k: check_value(k, v) for k, v in vals.items()}
+            if not vals:
+                raise StateError("Keine Werte angegeben.")
+            given.update({q: dict(vals) for q in GROUPS.get(d, (d,))})
         s["params"] = {d: dict(v) for d, v in state["params"].items()}
-        given = {d: dict(vals) for d in GROUPS.get(ev["drive"], (ev["drive"],))}
         changed = any(s["params"][d].get(k) != v for d in given for k, v in given[d].items())
         for d in given:
             s["params"][d].update(given[d])
@@ -430,7 +435,7 @@ class Run:
     def wait_values(self, stage, rows):
         return make_step(stage, "WAIT", "Eingetragene Werte weichen vom Vorschlag ab",
                          self.listing(rows) + ". Entweder den vorgesehenen Wert in den Antrieb eintragen und erneut mit "
-                         "'params' melden, oder die Abweichung mit --note \"Grund\" bestätigen. Dann beginnt die Messung mit den "
+                         "'guide/tune.py read' einlesen, oder die Abweichung mit 'guide/tune.py read --note \"Grund\"' bestätigen. Dann beginnt die Messung mit den "
                          "neuen Werten von vorn.", checks=["Maschine aus lassen, bis die Werte stimmen."])
 
     def read(self, stage, title, reason, names, drives=DRIVES):
@@ -515,13 +520,13 @@ class Run:
                 if e["version"] != PROGRAM_VERSION:
                     raise Pending(make_step(stage, "WAIT", "Aufnahme von einer anderen Programmversion",
                                             f"Aufnahme {e['n']} stammt von Programmversion {e['version']}, gültig ist {PROGRAM_VERSION}. "
-                                            f"Bitte mit 'void {e['n']} --reason ...' ungültig machen und neu aufnehmen."))
+                                            f"Bitte mit 'guide/tune.py void {e['n']} --reason \"...\"' ungültig machen und neu aufnehmen."))
                 if e["program"] != program:
                     self.pool.append(e)
                     continue
             bad = [f"Lauf abgebrochen: {e['abort']}"] if e.get("abort") else []
             r = {"n": e["n"], "program": program, "m": e["metrics"], "values": snap(self.cur),
-                 "trouble": bad + trouble(e["metrics"], e["noise"], self.L, {} if stage == "CHECK" else self.overshoot(stage, program))}
+                 "abort": bool(bad), "trouble": bad + trouble(e["metrics"], e["noise"], self.L, {} if stage == "CHECK" else self.overshoot(stage, program))}
             self.recs.append(r)
             self.timeline.append({"type": "record", "stage": stage, "n": e["n"], "program": program, "metrics": e["metrics"],
                                   "noise": e["noise"], "trouble": r["trouble"], "goals": self.goals,
@@ -565,8 +570,8 @@ class Run:
                       "Die letzte Änderung ist schon zurückgenommen, sie war also nicht die Ursache. " if taken_back else
                       "Es wurde vorher nichts geändert, das man zurücknehmen könnte. ") + "Die Ursache liegt in der Mechanik oder in einem fehlenden Notch-Filter und wird nicht mit den Reglerwerten gelöst.",
                   ["Kupplungen, Riemen, Spindellager, Führungen und Schrauben prüfen.",
-                   f"Danach: 'void {r['n']} --reason \"...\"' und dieselbe Aufnahme wiederholen.",
-                   "Wer selbst einen Notch-Filter setzt: Werte mit 'params ... --note \"...\"' melden, die Messung beginnt dann von vorn."])
+                   f"Danach: 'guide/tune.py void {r['n']} --reason \"...\"' und dieselbe Aufnahme wiederholen.",
+                   "Wer selbst einen Notch-Filter setzt: danach 'guide/tune.py read --note \"...\"', die Messung beginnt dann von vorn."])
 
     def gate(self, stage, name, choices, title, reason, checks=()):
         while True:
@@ -677,6 +682,8 @@ class Run:
                      self.everywhere({"P2.032": 0}), loose=AUTO + ("P1.037", "P2.089"))
             self.read(s, "Verstärkungen erneut auslesen", "Beim Moduswechsel kann der Antrieb Werte geändert haben.",
                       AUTO + ("P1.037", "P2.089"))
+        if not self.auto():
+            self.no_auto_notch(s)
         for _ in range(4):
             diff = [p for p in PARAMS if self.cur["y1"][p] != self.cur["y2"][p]]
             if not diff:
@@ -684,6 +691,10 @@ class Run:
             a, b = self.cur["y1"], self.cur["y2"]
             mode = 0 if a["P2.032"] != b["P2.032"] else a["P2.032"]
             auto = () if mode == 0 else AUTO + (("P2.089",) if mode == 2 else ())
+            if mode:                              # goes to manual with P2.032 later, see manual()
+                diff = [p for p in diff if p != "P2.047"]
+                if not diff:
+                    break
             typed = [p for p in diff if p not in auto]
             if not typed:                         # only calculated values differ: they can't be typed in this mode
                 typed, mode, auto = diff + ["P2.032"], 0, ()
@@ -707,12 +718,17 @@ class Run:
         else:
             self.stop(s, "Halt: Y1 und Y2 lassen sich nicht angleichen", "Nach vier Versuchen stehen noch verschiedene Werte in den "
                       "Antrieben.", ["Prüfen, ob beide Antriebe denselben Typ und dieselbe Firmware haben."])
+        if not self.auto():                       # the mode may have changed just now
+            self.no_auto_notch(s)
         auto = self.auto()
         self.set(s, "P3.018 Stelle B auf 0", "Nur dann zeigt 0x60F4 den ganzen Schleppfehler gegen den Sollwert (Handbuch 7-86). Die "
                  "Stelle B ist die dritte der acht Hex-Stellen von links.",
                  {d: {"P3.018": self.cur[d]["P3.018"] & ~(15 << 20)} for d in DRIVES}, loose=auto)
         if self.set(s, "P2.094 Bit 12 = 1 (2DOF ein)", "Die Bahnsteuerung braucht auf allen Achsen dieselbe Einstellung [5.8.3]; "
-                    "das Verfahren beginnt mit 2DOF.", {d: {"P2.094": self.cur[d]["P2.094"] | TWO_DOF} for d in DRIVES}, loose=auto) and auto:
+                    "das Verfahren beginnt mit 2DOF.", {d: {"P2.094": self.cur[d]["P2.094"] | TWO_DOF}
+                     | ({"P2.089": max(1, min(self.cur[d]["P2.089"], self.cur[d]["P2.000"]))}      # had no effect until now
+                        if self.cur[d]["P2.032"] in (0, 3) and not self.cur[d]["P2.094"] & TWO_DOF else {}) for d in DRIVES},
+                    loose=auto) and auto:
             self.read(s, "Verstärkungen erneut auslesen", "Mit 2DOF kann der Antrieb andere Werte berechnet haben.", AUTO)
         for p in ("P1.008", "P1.036", "P1.068", "P2.002", "P2.091", "P2.092"):
             v = [self.cur[d][p] for d in DRIVES]
@@ -723,6 +739,14 @@ class Run:
                      self.everywhere({p: v[0] if len(set(v)) == 1 else 1000 if p in ("P2.091", "P2.092") else min(v)}), loose=auto)
         self.set(s, "P2.053 auf 0", "Ein Integralanteil im Lageregler führt zu Überschwingen und verdeckt den Schleppfehler.",
                  self.everywhere({"P2.053": 0}), loose=auto)
+
+    def no_auto_notch(self, s):
+        """P2.047 digit X = 0: otherwise each drive looks for resonances and changes its own notch filters [p. 7-58]."""
+        notch = tuple(p for pair in NOTCHES for p in pair)
+        if self.set(s, "P2.047 letzte Stelle auf 0", "Sonst sucht jeder Antrieb selbst nach Resonanzen und verstellt seine Notch-Filter, "
+                    "während gemessen wird. Schon gefundene Filter bleiben erhalten (Handbuch 7-58).",
+                    {d: {"P2.047": self.cur[d]["P2.047"] & ~15} for d in DRIVES}, loose=notch):
+            self.read(s, "Notch-Filter erneut auslesen", "Beim Abschalten speichert der Antrieb die gefundenen Filter.", notch)
 
     def same(self, stage, a, b):
         """STOP if two runs with the same values disagree."""
@@ -744,7 +768,7 @@ class Run:
                       f"Aufnahme {a['n']} und {b['n']}: " + "; ".join(out[:4]) + (f"; und {len(out) - 4} weitere" if len(out) > 4 else "")
                       + ". So lässt sich nicht erkennen, ob eine Änderung etwas bewirkt.",
                       ["Lose Teile, Spiel, Schmierung, Kabelschlepp und Temperatur prüfen.",
-                       f"Danach die falsche der beiden ungültig machen ('void {a['n']}' oder 'void {b['n']}' mit --reason) und neu aufnehmen."])
+                       f"Danach die falsche der beiden ungültig machen ('guide/tune.py void {a['n']} --reason \"...\"' oder dasselbe mit {b['n']}) und neu aufnehmen."])
 
     def baseline(self):
         for p in ("x", "y", "xy"):
@@ -762,12 +786,17 @@ class Run:
         names = AUTO + ("P2.089",)
         old = {d: {p: self.cur[d][p] for p in names} for d in DRIVES}
         self.set(s, "Verstärkungsmodus auf 0 (manuell)", "Im jetzigen Modus berechnet der Antrieb die Verstärkungen selbst. Für gezielte "
-                 "Einzeländerungen müssen sie fest eingetragen sein. 2DOF bleibt ein [5.7.5.3].",
-                 self.everywhere({"P2.032": 0}), loose=names)
+                 "Einzeländerungen müssen sie fest eingetragen sein. 2DOF bleibt ein [5.7.5.3]. P2.047 auf 0, damit der "
+                 "Antrieb seine Notch-Filter nicht selbst verstellt.",
+                 {d: {"P2.032": 0, "P2.047": self.cur[d]["P2.047"] & ~15} for d in DRIVES}, loose=names)
         self.read(s, "Verstärkungen erneut auslesen", "Prüft, ob der Antrieb beim Moduswechsel Werte geändert hat.", names,
                   [d for d in DRIVES if modes[d]])
         self.set(s, "Verstärkungen auf die alten Werte zurückstellen", "Der Moduswechsel hat Werte verändert. Mit den alten Werten bleibt "
                  "das Verhalten gleich.", old)
+        for p in ("P2.047",) + tuple(p for pair in NOTCHES for p in pair):
+            if self.cur["y1"][p] != self.cur["y2"][p]:
+                self.set(s, f"{p} an Y1 und Y2 gleich", "Beide Seiten des Portals müssen gleich eingestellt sein.",
+                         {"y2": {p: self.cur["y1"][p]}})
         r = self.record(s, "xy", "Kontrolle nach dem Moduswechsel", "Die Maschine muss sich genauso verhalten wie vorher.")
         if r["trouble"]:
             self.set(s, "Verstärkungsmodus zurückstellen", "; ".join(r["trouble"]) + f" (Aufnahme {r['n']}).",
@@ -782,7 +811,7 @@ class Run:
                           f"Nachlauf {NAME[d]} vorher {de(was, 2)} ms, jetzt {de(now, 2)} ms (erlaubt {de(100 * self.L['mode_change_lag_dev'], 0)} % "
                           "Unterschied). Dann rechnet der Antrieb mit anderen Werten als angezeigt.",
                           ["Alle Verstärkungen in den drei Antrieben noch einmal ablesen und vergleichen.",
-                           "Steht etwas anderes im Antrieb als eingetragen: richtig melden mit 'params ... --note \"Ablesefehler\"'."])
+                           "Steht etwas anderes im Antrieb als eingetragen: richtig melden mit 'guide/tune.py read --note \"Ablesefehler\"'."])
 
     def inertia(self, g):
         s, L, failed = "INERTIA", self.L, 0
@@ -867,14 +896,17 @@ class Run:
         lim = min(self.caps[g].get("P2.000", math.inf) for g in GROUPS)
         if lim < math.inf:
             target = min(target, max(1, down(lim / L["position_step"])))
+        # P2.089 has its own limit after trouble; the same for all axes, MATCH does the rest
+        crg_top = max(1, min(target, *(self.caps[g].get("P2.089", math.inf) - 1 for g in GROUPS)))
+        want = {"P2.000": target, "P2.089": crg_top}
         step = L["position_step"]
         for _ in range(60):
             new = {}
             for g in GROUPS:
                 kpp, crg = self.v(g, "P2.000"), self.v(g, "P2.089")
                 k = min(target, max(kpp + 1, down(kpp * step)))
-                new[g] = {"P2.000": k, "P2.089": min(k, max(crg + 1, down(crg * step)))}
-            if all(self.v(g, p) == target for g in GROUPS for p in ("P2.000", "P2.089")):
+                new[g] = {"P2.000": k, "P2.089": min(k, crg_top, max(crg + 1, down(crg * step)))}
+            if all(self.v(g, p) == w for g in GROUPS for p, w in want.items()):
                 return
             old = {g: {p: self.v(g, p) for p in new[g]} for g in GROUPS}
 
@@ -1046,7 +1078,7 @@ class Run:
                 return
             may_raise = False
             # overshoot alone is a matter of the command response; everything else also of the position loop
-            both = any("Überschwingen" not in t for t in r["trouble"])
+            both = r["abort"] or any("Überschwingen" not in t for t in r["trouble"])
             ch = {}
             for g in GROUPS:
                 self.cap(g, "P2.089", self.v(g, "P2.089"))
@@ -1120,7 +1152,7 @@ class Run:
                     ["accept: Ergebnis so behalten und an drei Stellen der Maschine prüfen.",
                      "try-ff: 2DOF ausschalten und die Vorsteuerung P2.002 stufenweise erhöhen. Weniger Nachlauf, aber mehr Neigung zum "
                      "Überschwingen. Ist es schlechter, kommt alles zurück.",
-                     "Oder das Ziel ändern: goal --um ... --feed ..."])
+                     "Oder das Ziel ändern: guide/tune.py goal --um ... --feed ..."])
             if choice == "try-ff" and self.feedforward():
                 self.friction()
             sc, item = self.score()
@@ -1132,7 +1164,7 @@ class Run:
     def gate_goal(self, stage, sc, item):
         self.gate(stage, "goal", ["accept"], "Entscheidung: Ziel nicht erreicht",
                   f"Alle Mittel dieses Verfahrens sind ausgeschöpft. Größter Fehler: {self.worst(item)}.",
-                  ["accept: Ergebnis so behalten.", "Oder das Ziel ändern: goal --um ... --feed ..."])
+                  ["accept: Ergebnis so behalten.", "Oder das Ziel ändern: guide/tune.py goal --um ... --feed ..."])
 
     def validate(self):
         s = "VALIDATE"
@@ -1144,16 +1176,15 @@ class Run:
             place = {1: "(150, 250)", 2: "(336, 627)", 3: "(520, 1000)"}.get(item["seg"] // 1000, "?")
             self.gate(s, "goal", ["accept"], "Entscheidung: Ziel bei der Abnahme nicht erreicht",
                       f"Größter Fehler an der Stelle X/Y {place}: {self.worst(item)}. In der Mitte war es besser, das deutet auf die Mechanik "
-                      "an dieser Stelle hin.", ["accept: Ergebnis so behalten.", "Oder das Ziel ändern: goal --um ... --feed ...",
-                                               f"Oder nach einer Reparatur 'void {a['n']}' und 'void {b['n']}' mit --reason und neu aufnehmen."])
+                      "an dieser Stelle hin.", ["accept: Ergebnis so behalten.", "Oder das Ziel ändern: guide/tune.py goal --um ... --feed ...",
+                                               f"Oder nach einer Reparatur beide Aufnahmen ungültig machen (guide/tune.py void {a['n']} --reason \"...\", dann {b['n']}) und neu aufnehmen."])
         step = make_step(
             s, "DONE", "Fertig" if sc <= 1 else "Fertig, Ziel nicht erreicht",
             f"Größter Fehler bei der Abnahme: {self.worst(item)}." + (" Das Ziel ist an allen drei Stellen erreicht." if sc <= 1 else
                                                                        " Das Ergebnis wurde so angenommen."),
             checks=["In der Antriebssoftware die Parameter von X, Y1 und Y2 jeweils in eine Datei sichern.",
                     "Zum Schluss ein echtes Teil fräsen und nachmessen: Last beim Zerspanen, Riemendehnung und Umkehrspiel sind in diesen "
-                    "Messungen nicht enthalten.",
-                    "Zur Information kann dabei aufgezeichnet werden. Abstand zur Sollbahn: guide/metrics.py <Datei> --free"])
+                    "Messungen nicht enthalten."])
         while True:
             self.idle(step, safe=True)
 

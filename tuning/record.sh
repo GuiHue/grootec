@@ -46,6 +46,15 @@ if halcmd show comp 2>/dev/null | grep -qw sampler; then
     exit 1
 fi
 
+# --- are the right values in the drives? (read only, over EtherCAT) ---------------------------------------------------
+values=$(mktemp)
+rc=0; python3 guide/tune.py read --check --save "$values" || rc=$?
+case $rc in
+    0) ;;
+    3) rm -f "$values"; die "No recording: the drives don't hold the values of the ledger, or Y1 and Y2 differ. MACHINE OFF first." ;;
+    *) echo "WARNING: drive values not checked (see above). Make sure that Y1 and Y2 are identical." >&2 ;;
+esac
+
 # --- recording ------------------------------------------------------------------------------------------------------
 pid=""; tmpsigs=""
 cleanup() {
@@ -78,6 +87,8 @@ done
 for s in $sigs; do halcmd net "$s" "sampler.0.pin.$i"; i=$((i + 1)); done
 
 out="rec-$prog-$label-$(date +%Y%m%d-%H%M%S).csv"
+[ -s "$values" ] && cp "$values" "${out%.csv}.params.json"
+rm -f "$values"
 echo "sample prog ver seg$(echo "$sigs" | tr - _)" > "$out"
 halcmd addf sampler.0 servo-thread
 halsampler -c 0 -t >> "$out" &

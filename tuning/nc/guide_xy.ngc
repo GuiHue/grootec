@@ -1,7 +1,7 @@
 ( Guided XY tuning, program 3 "xy", version 1 )
 ( WHAT MOVES: X and Y together, lines, circles and a square around X336 Y600. )
 ( Nothing goes beyond X 286..386 and Y 550..650 in machine coordinates, apart from the way there. )
-( BEFORE: start run-xy.sh, Z raised all the way before homing, everything homed. The whole table must be clear: )
+( BEFORE: start run-xy.sh, Home All - Z goes up first -, check that Z is up. The whole table must be clear: )
 (         no workpiece, clamps or tools anywhere X and Y can reach. Hand on the E-stop. )
 ( FIRST TIME: run it once at 10 to 20 % feed override without recording and watch it to the end. )
 ( MEASURING: ./record.sh xy  in a second terminal, then this program at exactly 100 % feed override. )

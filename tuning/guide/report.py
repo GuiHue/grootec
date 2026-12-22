@@ -221,16 +221,16 @@ def step_section(step):
         y = any(d in step["set"] for d in ("y1", "y2"))
         o.append('<p class="warn">Zuerst: Maschine AUS.' + (" Sie bleibt aus, bis Y1 UND Y2 beide fertig sind." if y else "") + "</p>"
                  + set_table(step["set"], big=True)
-                 + "<ol><li>Werte eintragen.</li><li>Jeden Wert im Antrieb zurücklesen und mit <code>tune.py params</code> melden.</li>"
-                 "<li>Erst wenn keine Abweichung angezeigt wird: Maschine EIN.</li>"
-                 + (f"<li>Aufnahme mit Programm <b>{h(step['record'])}</b>.</li>" if step["record"] else "") + "</ol>")
+                 + "<ol><li>Werte eintragen.</li><li>Maschine bleibt aus, Werte zurücklesen: <code>guide/tune.py read</code>.</li>"
+                 + (f"<li>Erst wenn keine Abweichung angezeigt wird: Maschine EIN.</li><li>Aufnahme mit Programm <b>{h(step['record'])}</b>.</li>"
+                    if step["record"] else "<li>Maschine bleibt AUS, es folgt noch ein Schritt.</li>") + "</ol>")
     elif k == "RECORD":
         o.append(f"<p>Aufzeichnung: <code>./record.sh {h(step['record'])}</code>, dann <code>nc/guide_{h(step['record'])}.ngc</code> mit "
                  "Vorschub-Override 100 % starten.</p>")
     if step["checks"]:
         o.append("<ul>" + "".join(f"<li>{h(c)}</li>" for c in step["checks"]) + "</ul>")
     if step.get("gate"):
-        o.append("<p>Entscheiden mit: " + " oder ".join(f"<code>tune.py approve {h(step['gate']['name'])} {h(c)}</code>"
+        o.append("<p>Entscheiden mit: " + " oder ".join(f"<code>guide/tune.py approve {h(step['gate']['name'])} {h(c)}</code>"
                                                          for c in step["gate"]["choices"]) + "</p>")
     return "".join(o) + "</section>"
 

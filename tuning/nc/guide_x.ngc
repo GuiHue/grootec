@@ -1,6 +1,6 @@
 ( Guided XY tuning, program 1 "x", version 1 )
 ( WHAT MOVES: first X to 336 and Y to 627 - the middle -, then only X between 50 and 620. Machine coordinates. )
-( BEFORE: start run-xy.sh, Z raised all the way before homing, everything homed. The whole table must be clear: )
+( BEFORE: start run-xy.sh, Home All - Z goes up first -, check that Z is up. The whole table must be clear: )
 (         no workpiece, clamps or tools anywhere X and Y can reach. Hand on the E-stop. )
 ( FIRST TIME: run it once at 10 to 20 % feed override without recording and watch it to the end. )
 ( MEASURING: ./record.sh x  in a second terminal, then this program at exactly 100 % feed override. )

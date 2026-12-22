@@ -18,7 +18,7 @@ order command model with lag LAG_K / P2.089 (fits lag and settling of the X base
 without 2DOF feedforward P2.002/P2.007 and the disturbance observer P2.026 -> position P (P2.000) -> speed PI (P2.004,
 P2.006) scaled with 1 + P1.037, speed detection filter P2.049 -> friction compensation P1.062/P1.063 -> notches ->
 torque filter P2.025 -> torque limit -> 0.75 ms delay -> two masses with a spring, presliding + Coulomb + Stribeck + viscous friction.
-Ignored: P2.031, P2.032 (the drive doesn't recalculate gains here), P2.053, P2.090, P1.036.
+Ignored: P2.031, P2.032 (the drive doesn't recalculate gains here), P2.047, P2.053, P2.090, P1.036.
 """
 import argparse
 import copy
@@ -52,7 +52,7 @@ def default_params():
     """The present machine. Values not known from it are the defaults of the manual."""
     rest = {"P1.008": 0, "P1.036": 0, "P1.062": 0, "P1.063": 100, "P1.068": 0, "P2.002": 0, "P2.007": 0, "P2.026": 0,
             "P2.031": 19, "P2.032": 3, "P2.053": 0, "P2.090": 850, "P2.091": 1000, "P2.092": 1000,
-            "P2.094": 0x1090, "P3.018": 0,
+            "P2.047": 0x0001, "P2.094": 0x1090, "P3.018": 0,
             "P2.023": 1000, "P2.024": 0, "P2.043": 1000, "P2.044": 0, "P2.045": 1000, "P2.046": 0,
             "P2.098": 1000, "P2.099": 0, "P2.101": 1000, "P2.102": 0}
     x = {**rest, "P1.037": 37.7, "P2.000": 56, "P2.004": 226, "P2.006": 36, "P2.089": 56, "P2.025": 3.4, "P2.049": 3.4,
