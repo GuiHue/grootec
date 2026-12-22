@@ -175,6 +175,7 @@ Order: SETUP, then BASELINE to SPEED for X alone, GATE `squared` (gantry squared
 2. BASELINE. The program of the group (later xy) twice, nothing changed. The two runs must agree within repeat_lag_ms and, per line and circle, within repeat_contour_um or min_gain_percent
    of the value, whichever is larger; else STOP: tuning against noise is pointless.
 3. MANUAL. P2.032 = 0 and P2.047 digit X = 0 (no notches changed by the drive itself, p. 7-58) in the drives of the group, 2DOF stays on (P2.094 bit 12 = 1) [5.7.5.3 describes this combination]. Then read back and enter every gain; values that changed are typed back to the old value.
+   On groot the drive clears them to 0 (Dec 22, 2026). From 0 the writer allows one step back up to the last value other than 0 that `read` stored in this session for this drive, not above. No recording is asked for while P2.000, P2.004 or P2.089 is 0.
    Program of the group: lag of each axis within mode_change_lag_dev of the baseline, else STOP. Trouble: back to the old mode, then STOP. Skipped if they are already in mode 0.
 4. INERTIA per group, X first. If the measured ratio (Y: mean of both) differs by more than inertia_dev * (1 + P1.037): set P1.037 to it, but change (1 + P1.037) by at most the factor inertia_step per round,
    because in manual mode this scales the real gain. If raising it would push the real bandwidth above speed_bw_target_hz (or above speed_backoff * a known limit), P2.004 is lowered in the

@@ -268,6 +268,36 @@ class Manual(unittest.TestCase):
         self.assertEqual(s.p["x"]["P2.004"], 226)
         self.assertEqual(s.sets("MANUAL")[-1]["set"], {"x": {"P2.004": [200, 226]}})
 
+    def test_cleared_gains_are_typed_back(self):
+        """The A3 of groot clears values when it changes to manual mode (Dec 22, 2026)."""
+        for g, on in (("x", ("x",)), ("y", ("y1", "y2"))):
+            s, before = Session(), {}
+
+            def drive(me):
+                for d in on:
+                    if me.steps[-1]["stage"] == "MANUAL" and "P2.032" in me.steps[-1]["set"].get(d, {}):
+                        before[d] = dict(me.p[d])
+                        me.p[d].update({p: 0 for p in engine.PARAMS if p not in ("P2.032", "P2.047") + engine.NOT_WRITABLE})
+                if "P2.032" in str(me.steps[-1]["set"]):
+                    me.add({"type": "params", "drives": {q: dict(me.p[q]) for q in DRIVES}})
+            s.after_set = drive
+            end = s.run(lambda t: t["kind"] == "RECORD" and t["stage"] == "MANUAL" and t["record"] == g)
+            self.assertEqual(end["kind"], "RECORD", end["reason"])
+            for d in on:
+                self.assertEqual({**s.p[d], "P2.031": 0}, {**before[d], "P2.031": 0})
+                self.assertGreater(s.sets("MANUAL")[-1]["set"][d]["P2.004"][1], 0)
+
+    def test_no_run_while_a_gain_is_0(self):
+        s = Session()
+        s.run(lambda t: t["kind"] == "RECORD")
+        good = dict(s.p["x"])
+        s.params("x", {"P2.000": 0, "P2.004": 0, "P2.089": 0}, note="so gelassen")
+        end = s.step()
+        self.assertEqual(end["kind"], "STOP")
+        self.assertIn("X P2.004", end["reason"])
+        s.params("x", good)
+        self.assertEqual(s.step()["kind"], "RECORD")
+
     def test_other_lag_stops(self):
         s = Session()
         s.after_set = lambda me: me.plant.k.update(x=900.0)
@@ -279,6 +309,17 @@ class Manual(unittest.TestCase):
         s = Session()
         s.plant.noise = lambda prog, p: p["x"]["P2.032"] == 0
         self.assertEqual((s.run()["kind"], s.p["x"]["P2.032"], s.p["y2"]["P2.032"]), ("STOP", 3, 3))
+
+    def test_back_to_the_old_mode_restores_the_level(self):
+        s = Session()
+        level = s.p["x"]["P2.031"]
+        s.plant.noise = lambda prog, p: p["x"]["P2.032"] == 0
+
+        def drive(me):
+            if "P2.032" in me.steps[-1]["set"].get("x", {}):
+                me.params("x", {"P2.031": 1})
+        s.after_set = drive
+        self.assertEqual((s.run()["kind"], s.p["x"]["P2.032"], s.p["x"]["P2.031"]), ("STOP", 3, level))
 
 
 class NoMotion(unittest.TestCase):

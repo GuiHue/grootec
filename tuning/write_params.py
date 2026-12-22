@@ -19,6 +19,9 @@ them. Reads back every value; if that fails, it puts the old values back.
 
 Changes are temporary: P2.030 = 5 keeps them out of the EEPROM (Delta requires this for repeated writes),
 so a power cycle restores the last saved values. That also holds for changes made in ASDA-Soft meanwhile.
+
+A gain that reads 0 (the drive clears gains when P2.032 goes to manual) has no step to measure from. It may go
+back at once, up to the last value other than 0 that the current tuning session read from this drive, not above it.
 """
 import argparse
 import datetime
@@ -69,6 +72,10 @@ AUTO_IN_MODE_3 = {"P2.000", "P2.004", "P2.006", "P2.025", "P2.049"} | {
     p for p in LIMITS if re.fullmatch(r"P2\.(02[34]|04[3-6]|09[89]|10[12])", p)}
 
 CHANGE = re.compile(r"(x|y1|y2|z):(P\d\.\d{3})=([0-9.]+|0x[0-9A-Fa-f]+):([0-9.]+|0x[0-9A-Fa-f]+)")
+
+
+# With one of these at 0 an axis doesn't hold its position
+NEVER_ZERO = ("P2.000", "P2.004", "P2.089")
 
 
 class Refused(Exception):
@@ -188,6 +195,45 @@ def parse(texts):
     return changes
 
 
+def references(plan, zeros):
+    """{(axis, param): raw}: the last value other than 0 that `guide/tune.py read` found in each of these. From the
+    ledger of the session the plan belongs to, else of the current one; its hash chain is checked."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "guide"))
+    import tune
+    try:
+        if plan:
+            session = tune.Session(tune.check_name(json.loads(Path(plan).read_text())["session"]))
+        else:
+            session = tune.current()
+        events = session.raw()
+    except (tune.Refused, OSError, KeyError, TypeError, ValueError) as err:
+        raise Refused(f"{', '.join(f'{a} {p}' for a, p in zeros)} is 0 and there is no session with the value from "
+                      f"before: {err}") from None
+    found = {}
+    for event in events:
+        if event["type"] == "params" and event.get("source") == "ethercat":
+            for axis, param in zeros:
+                value = event["drives"].get(axis, {}).get(param)
+                if value:
+                    found[axis, param] = number(param, f"{value:g}")
+    return found
+
+
+def check_steps(changes, plan):
+    zeros = [(a, p) for a, p, old, new in changes if old == 0 and new > 0 and rp.PARAMS[p][0] != "hex" and LIMITS[p][2]]
+    known = references(plan, zeros) if zeros else {}
+    for axis, param, old, new in changes:
+        if (axis, param) in zeros:
+            if (axis, param) not in known:
+                raise Refused(f"{axis} {param} is 0 and the session knows no earlier value of this drive")
+            check_limits(param, max(old, new), new)  # the absolute range still holds
+            if new > known[axis, param]:
+                raise Refused(f"{axis} {param} is 0, it may only go back to at most {shown(param, known[axis, param])}, "
+                              "the last value read before")
+        else:
+            check_limits(param, old, new)
+
+
 def check_limits(param, old, new):
     if rp.PARAMS[param][0] == "hex":
         allowed, mask = LIMITS[param]
@@ -262,8 +308,7 @@ def write_all(changes, pos, sizes):
 
 def change(args, pos):
     changes = parse(args.what)
-    for _, param, old, new in changes:
-        check_limits(param, old, new)
+    check_steps(changes, args.plan)
     check_drives(changes, pos)
     for axis, param, old, new in changes:
         print(f"  {axis:3} position {pos[axis]}  {param} {rp.PARAMS[param][2]:30} "
@@ -317,6 +362,10 @@ def save(args, pos):
 
 
 def report(args, axes, after):
+    for axis in axes:
+        zero = [p for p in NEVER_ZERO if after[axis][p] == 0]
+        if zero:
+            print(f"WARNING: {axis} still has {', '.join(zero)} = 0 and can't hold its position. Leave the machine off")
     if {"y1", "y2"} <= set(axes):
         differ = [p for p in LIMITS if after["y1"][p] != after["y2"][p]]
         if differ:

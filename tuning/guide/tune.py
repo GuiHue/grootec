@@ -511,7 +511,7 @@ def from_reader(doc):
                 v = int(v, 16)
             elif p in READER_UNIT:
                 v = round(v * READER_UNIT[p])
-            out[d][p] = engine.check_value(p, v)
+            out[d][p] = engine.check_read(p, v)
     return out, missing
 
 
