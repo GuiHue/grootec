@@ -193,8 +193,9 @@ def advise(p, L, I, S, V, F):
     if good_j and abs(jr - p.jratio) > 0.15 * (1 + p.jratio):
         rows.append(("P1.037", f"{p.jratio:.1f}", f"{jr:.1f}",
                      f"measured. Real speed bandwidth is {bw_eff:.0f} Hz, not the {bw:.0f} Hz the drive shows. "
-                     f"This alone changes the real gain by {100 * ((1 + jr) / (1 + p.jratio) - 1):+.0f} %"))
-        notes.append("Change P1.037 on its own first, then record again before touching the gains.")
+                     "Changing it changes the real gain"))
+        notes.append("Change P1.037 on its own first. In mode 3 the drive then recalculates its gains: "
+                     "read P2.000/P2.004/P2.006 again and pass the new values with the next recording.")
         return rows, notes, bw_eff
     if over > p.max_over:
         nxt = max(0, p.pfg - 20)
@@ -211,7 +212,7 @@ def advise(p, L, I, S, V, F):
         rows.append(("  = P2.004", f"{p.kvp:.0f}", f"{kvp:.0f}", "2*pi*bandwidth (drive sets it in mode 3)"))
         rows.append(("  = P2.000", f"{p.kpp:.0f}", f"{kvp / 4:.0f}", "P2.004 / 4 (drive sets it in mode 3)"))
         rows.append(("  = P2.006", f"{p.kvi:.0f}", f"{nb:.0f}", "bandwidth (drive sets it in mode 3)"))
-        rows.append(("P2.089", f"{p.p2089:.0f}", f"{1.5 * kvp / 4:.0f}", "1.5 x P2.000, limit is 2 x"))
+        rows.append(("P2.089", f"{p.p2089:.0f}", f"{kvp / 4:.0f}", "same as P2.000 (A3 manual 5.7.5.3), limit is 2 x"))
         return rows, notes, bw_eff
     if abs(lag_ms) > 1.5 and p.pfg < 100:
         if over > 0.8 * p.max_over:      # more feed forward would only bounce back over the limit
@@ -220,7 +221,7 @@ def advise(p, L, I, S, V, F):
             return rows, notes, bw_eff
         nxt = min(100, p.pfg + (50 if p.pfg < 50 else 20))
         rows.append(("P2.002", f"{p.pfg:.0f} %", f"{nxt:.0f} %",
-                     f"{lag_ms:.1f} ms lag left at constant speed; only feed forward removes that"))
+                     f"{lag_ms:.1f} ms lag left at constant speed; feed forward takes out the rest"))
         return rows, notes, bw_eff
     notes.append("Targets met. Stop here, or raise --target-bw if the machine needs more stiffness.")
     return rows, notes, bw_eff
@@ -323,12 +324,16 @@ def main():
 
     T = float(np.mean([L[a]["ms"] for a in AX]))
     ff = 1 - p.pfg / 100
+    bus = float(np.mean([L[a]["lcnc_ms"] for a in AX])) - T
+    if not 0 < bus < 4:
+        print(f"\nWARNING: LinuxCNC sees {bus:.1f} ms more lag than the drive reports, about 2 ms is normal. "
+              "Check P3.018 digit B = 0, otherwise 0x60F4 can leave out the lag of the command filter.")
     print(f"\nlag per speed: measured {T:.1f} ms; expected {1000 * ff / p.kpp:.1f} ms if P2.000 rules it, "
           f"{1000 * ff / p.p2089:.1f} ms if P2.089 rules it")
     rows, notes, bw_eff = advise(p, L, I, S, V, F)
     print("\nNEXT STEP (same values in both drives, both servos off while they differ)")
     for r in rows:
-        print(f"  {r[0]:<14}{r[1]:>8}  ->  {r[2]:<22}{r[3]}")
+        print(f"  {r[0]:<14}{r[1]:>8}  ->  {r[2]:<26}{r[3]}")
     for n in notes:
         print("  " + n)
     out = plot(p.csv, d, F)

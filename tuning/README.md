@@ -66,7 +66,9 @@ One round:
 4. Machine off. Enter the suggested step in Y1, move the cable, enter the same in Y2. Only then machine on.
 5. Repeat until it prints "Targets met".
 
-The script changes one thing per round: P1.037 first, then bandwidth, then feed forward (P2.002). It stops
+The script changes one thing per round: P1.037 first, then bandwidth, then feed forward (P2.002). After a
+P1.037 change mode 3 recalculates the gains, so read them again. P3.018 digit B must be 0 in both drives,
+otherwise 0x60F4 is measured against the filtered command and hides part of the lag. The script stops
 raising anything when it finds ringing. It suggests values, it writes nothing to the drives.
 
 Limits:
