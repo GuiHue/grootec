@@ -152,7 +152,7 @@ for ax, tuned in TUNE.items():
     AX = ax.upper()
     out = HEAD.format(AX=AX, COUNTS="\n".join(f"COUNTS_J{j} = {counts[j]:.6f}" for j in JOINTS))
     if ax == "xy":
-        out = HEAD_XY + out[out.index("[EMC]"):]
+        out = HEAD_XY + out[out.index("[EMC]"):].replace("HALFILE = tuning.hal\n", "HALFILE = tuning.hal\nHALFILE = guard.hal\n")
     out += "[KINS]\n" + sections["KINS"] + "\n"
     out += "[TRAJ]\n" + setkey(sections["TRAJ"], "POSITION_FILE", "tune-position.txt") + "\n"
     for letter, joints in (("X", [0]), ("Y", [1, 2]), ("Z", [3]), ("A", [4])):
@@ -165,7 +165,10 @@ for ax, tuned in TUNE.items():
         for j in joints:
             jb = sections[f"JOINT_{j}"]
             if ax == "xy" and j in tuned + [3]:
-                pass  # homing as in the main config: Z up, Y1+Y2 together, then X
+                # homing as in the main config: Z up, Y1+Y2 together, then X. LinuxCNC's own lag limit is a little wider,
+                # so that the guard (0.5 mm + 40 ms * speed) stops first and can say why.
+                if j in tuned:
+                    jb = setkey(setkey(jb, "FERROR", "12.0"), "MIN_FERROR", "2.0")
             elif j in tuned:
                 jb = setkey(jb, "HOME_SEQUENCE", "-1" if len(tuned) > 1 else "1")
             else:

@@ -13,11 +13,17 @@
     guide/tune.py observe --noise yes|no         correct the noise answer of the newest recording
     guide/tune.py goal --um 20 --feed 1500       contour goal for 1500, 6000 or 8000 mm/min
     guide/tune.py approve <gate> <choice>        guide/tune.py void <n> --reason "..."
+    guide/tune.py plan                           write the plan file for the next step and show the command that needs the user's yes
+    guide/tune.py step PLAN.json --write         after that yes: values into the drives, wait for homing, ONE test run, recording
+    guide/tune.py analysis x --image shot.png --gm 18.7 --pm 67.1 --fc 35.4 --fp 151.9 --shown P2.004=226 P2.006=36 P1.037=37.7
+                                                 System Analysis of ASDA-Soft (or: analysis x --skip "reason")
+    guide/tune.py upload                         send stored rounds to toolcrib (only if configured)
     guide/tune.py report                         write sessions/<name>/report.html
     guide/tune.py replay                         recompute everything from the files, exit 1 on any difference
     guide/tune.py repair                         put a half-written last line of the ledger aside
 
---json prints the result for machines. Never touches the drives, HAL or LinuxCNC.
+--json prints the result for machines. Only `step PLAN --write` changes drives or starts motion, and only with the user's approval of
+exactly that plan (tuning/approval.py). Everything else leaves the drives, HAL and LinuxCNC alone.
 Exit code: 0 = done, 1 = refused or difference found, 2 = recording not usable, 3 = stored, but values deviate.
 """
 import argparse
@@ -39,7 +45,7 @@ from engine import DRIVES, NAME, PARAMS, StateError, canonical, de, show      # 
 
 HERE = Path(__file__).resolve().parent
 SESSIONS = Path(os.environ.get("TUNE_SESSIONS") or HERE / "sessions")
-IGNORE = "# which session is current is a matter of this computer; reports are generated\n.current\n*/report.html\n*/.lock\n"
+IGNORE = "# which session is current is a matter of this computer; reports are generated\n.current\n*/report.html\n*/.lock\n*/rounds/*.sent\n"
 FIRST = "0" * 64
 
 
@@ -217,6 +223,8 @@ def params_command(change):
 def step_text(step):
     k = step["kind"]
     out = [f"{step['title']}   [{step['stage']}]", "", "Grund: " + step["reason"], ""]
+    if k in ("SET", "RECORD"):
+        out += ["Mit Claude: guide/tune.py plan  (zeigt Werte, Fahrbereich und den Befehl zur Freigabe)", "", "Von Hand:"]
     if k == "SET":
         change = step["set"]
         y = any(d in change for d in ("y1", "y2"))
@@ -241,10 +249,19 @@ def step_text(step):
                 f"2. In LinuxCNC (gestartet mit ./run-xy.sh) nc/guide_{p}.ngc laden und starten. Vorschub-Override 100 %. Hand am Not-Aus.",
                 "3. Hinhören: Pfeift oder brummt etwas? Bei lautem Pfeifen oder Rütteln Not-Aus, dann: guide/tune.py abort --reason \"...\"", "4. Nach dem Programmende auswerten:", "",
                 "     guide/tune.py add <Datei> --noise yes|no"]
+    elif k == "ANALYSIS":
+        out += ["1. LinuxCNC schließen. Not-Aus in Reichweite: Die Analyse regt den Motor kurz selbst an, X muss frei stehen, nahe der Mitte.",
+                "2. ASDA-Soft mit dem Antrieb X verbinden, System Analysis öffnen.",
+                "3. Analysis Type '[1]: Speed Open-loop', Haken bei 'Enable Low Frequency Analysis', Rated Current 50 %, dann Run.",
+                "4. Screenshot vom ganzen Fenster: links die Parameter (A-Line), rechts beide Kurven, unten Gain Margin und Phase Margin.",
+                "5. Einmalig sinnvoll, nicht nötig: Screenshot der 'Inertia (Weight) Estimation' von X (JL/JM), als Gegenprobe zur Aufnahme.", "",
+                "     guide/tune.py analysis x --image <Bild> --gm <dB> --pm <Grad> --fc <Hz> --fp <Hz> --shown P2.004=.. P2.006=.. P1.037=.. [--peak 2700:-15] [--inertia 38.3]",
+                "", "gm = Gain Margin, pm = Phase Margin, fc = Gain Crossover Frequency, fp = Phase Crossover Frequency.",
+                "Ohne Screenshot weiter: guide/tune.py analysis x --skip \"Grund\""]
     elif k == "READ":
         out += ["Maschine AUS lassen.", "", "     guide/tune.py read", "", "liest alle Antriebe über EtherCAT aus. Es fehlen:", ""]
         out += ["  " + c for c in step["checks"]]
-        out += ["", "Falls das nicht geht: in der Antriebssoftware ablesen und melden, zum Beispiel zum Beispiel: guide/tune.py params x P2.000=56 P2.004=226 P1.037=37.7 P2.094=0x1090",
+        out += ["", "Falls das nicht geht: in der Antriebssoftware ablesen und melden, zum Beispiel: guide/tune.py params x P2.000=56 P2.004=226 P1.037=37.7 P2.094=0x1090",
                 "y steht für Y1 und Y2 zusammen, aber nur, wenn beide Antriebe wirklich denselben Wert zeigen."]
     if k in ("STOP", "GATE", "DONE", "WAIT"):
         out += ["  - " + c for c in step["checks"]]
@@ -418,6 +435,9 @@ def cmd_params(o):
     return lines + ["Weiter mit: guide/tune.py next"], {"deviates": bad, "step": step}, 3 if bad else 0
 
 
+READER_UNIT = {"P2.091": 10, "P2.092": 10, "P2.090": 1000, "P1.008": 0.1}      # ledger = reader * this: %, %, -, ms there; raw steps here
+
+
 def from_reader(doc):
     """Output of ../read_params.py --json -> ledger values (raw drive units where the ledger uses them)."""
     out, missing = {}, []
@@ -429,12 +449,10 @@ def from_reader(doc):
             if v is None:
                 missing.append(f"{NAME[d]} {p}")
                 continue
-            if spec[2].startswith("hex"):
+            if isinstance(v, str):                # hex there, also P2.032, which is a plain number here
                 v = int(v, 16)
-            elif p in ("P2.091", "P2.092"):       # reader: %, ledger: 0.1 %
-                v = round(v * 10)
-            elif p == "P1.008":                   # reader: ms, ledger: 10 ms
-                v = round(v / 10)
+            elif p in READER_UNIT:
+                v = round(v * READER_UNIT[p])
             out[d][p] = engine.check_value(p, v)
     return out, missing
 
@@ -552,10 +570,223 @@ def cmd_add(o):
             raise Refused(no)
         write_file(s.dir / name, text)
         _, after = s.append(evs, ev)
+        (s.dir / "rounds").mkdir(exist_ok=True)
+        n = len(evs) + 1
+        write_file(s.dir / "rounds" / f"{n:03d}-{m['program']}.json", json.dumps(round_doc(s, s.events(), n), ensure_ascii=False, indent=1) + "\n")
+    sent = upload(s)
     goals = after["goals"]
     r = next(t for t in after["timeline"] if t["type"] == "record" and t["n"] == len(evs) + 1)
-    return [*record_text(r, goals), "", "Weiter mit: guide/tune.py next"], \
+    return [*record_text(r, goals), *([sent] if sent else []), "", "Weiter mit: guide/tune.py next"], \
         {"n": r["n"], "trouble": r["trouble"], "metrics": m, "step": after["step"]}, 0
+
+
+def reader_text(p, v):
+    """Ledger value the way read_params.py prints it and write_params.py takes it."""
+    if PARAMS[p][2].startswith("hex") or p == "P2.032":
+        return f"0x{v:04X}"
+    return f"{v / READER_UNIT.get(p, 1):g}"
+
+
+def make_plan(step):
+    """(changes, everything) for the open SET. The drive may recalculate gains with P2.032, so that one goes alone:
+    to manual mode before the others, to an automatic mode after them."""
+    todo = [(d, p, a, b) for d in DRIVES for p, (a, b) in step["set"].get(d, {}).items()]
+    mode = [t for t in todo if t[1] == "P2.032"]
+    rest = [t for t in todo if t[1] != "P2.032"]
+    now = todo if not mode or not rest else mode if all(t[3] == 0 for t in mode) else rest
+    names = {(d, p) for d, p, _, _ in now}
+    return now, len(now) == len(todo), [p for d, p in names if d in ("y1", "y2") and ({"y1": "y2", "y2": "y1"}[d], p) not in names]
+
+
+def cmd_plan(o):
+    import runner
+    s = current()
+    t = engine.trace(engine.fold(s.events()))
+    step = t["step"]
+    if step["kind"] not in ("SET", "RECORD"):
+        raise Refused(f"Jetzt gibt es nichts zu planen, sondern: {step['title']}. Siehe guide/tune.py next")
+    now, full, single = make_plan(step) if step["kind"] == "SET" else ([], True, [])
+    changes = [f"{d}:{p}={reader_text(p, a)}:{reader_text(p, b)}" for d, p, a, b in now]
+    for p in sorted(set(single)):                   # the writer wants both sides named, also where one is right already
+        d, other = next((d, {"y1": "y2", "y2": "y1"}[d]) for d, q, _, _ in now if q == p)
+        v = reader_text(p, t["params"][other][p])
+        changes.append(f"{other}:{p}={v}:{v}")
+    program = step["record"] if full else None
+    try:
+        run = runner.run_block(program) if program else None
+    except runner.Problem as e:
+        raise Refused(str(e)) from None
+    plan = {"reason": f"{step['title']}. {step['reason']}", "changes": changes, "session": s.name, "decision": sha(canonical(step))}
+    if run:
+        plan["run"] = run
+    n = len(s.raw())
+    path = s.dir / "plans" / f"{n:03d}.json"
+    path.parent.mkdir(exist_ok=True)
+    write_file(path, json.dumps(plan, indent=1, ensure_ascii=False) + "\n")
+    name = rel(path)
+    out = [step["title"], "", "Grund: " + step["reason"], ""]
+    out += table(set_rows({d: {p: [a, b] for q, p, a, b in now if q == d} for d in DRIVES}), ("Antrieb", "Parameter", "alt", "neu", "Bedeutung")) \
+        if now else ["Es wird kein Wert geändert."]
+    if run:
+        a = run["area_abs_mm"]
+        out += ["", f"Danach EIN Testlauf: {run['program']}, bewegt {run['axes']}, höchstens {run['max_feed']}.",
+                f"Erlaubter Bereich, Maschinenkoordinaten: X {a['x'][0]:g} bis {a['x'][1]:g}, Y {a['y'][0]:g} bis {a['y'][1]:g}, Z bleibt oben.",
+                f"Vorher: {run['before']}.", "",
+                *(["1. LinuxCNC schließen (sonst wird nichts geschrieben)."] if now else []),
+                f"{'2' if now else '1'}. Freigabe für diesen Befehl geben:"]
+        cmd = f"./guide/tune.py step {name} --write"
+    else:
+        out += ["", "Danach bleibt die Maschine AUS." + ("" if full else " Der Rest dieses Schritts folgt mit dem nächsten Plan."), "",
+                "1. LinuxCNC schließen.", "2. Freigabe für diesen Befehl geben:"]
+        cmd = f"./write_params.py --plan {name} --write"
+    out += ["", "     " + cmd, ""]
+    if run:
+        out += [f"3. {'Danach ' if now else ''}LinuxCNC mit ./run-xy.sh starten, F1, F2, Home All. {runner.COUNTDOWN} s später startet der Lauf von selbst."]
+    else:
+        out += ["3. guide/tune.py read"]
+    return out, {"plan": name, "command": cmd, "changes": changes, "run": run}, 0
+
+
+def cmd_step(o):
+    import runner
+    s, path = current(), Path(o.plan)
+    try:
+        plan = json.loads(path.read_text(encoding="utf-8"))
+        program = Path(plan["run"]["program"]).stem.removeprefix("guide_") if plan.get("run") else None
+        changes = plan["changes"]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise Refused(f"Der Plan {path} lässt sich nicht lesen: {e!r}") from None
+    if program not in runner.REACH:
+        raise Refused("Dieser Plan enthält keinen Testlauf. Nur Werte schreibt ./write_params.py --plan.")
+    evs = s.events()
+    step = engine.decide(engine.fold(evs))
+    if plan.get("session") != s.name or plan.get("decision") != sha(canonical(step)):
+        raise Refused("Der Plan passt nicht mehr zum offenen Schritt. Neu planen: guide/tune.py plan")
+
+    def say(text):
+        print(text, file=sys.stderr, flush=True)
+    try:
+        runner.check_run_block(program, plan["run"])
+        if changes and runner.Mill.running():
+            raise Refused("LinuxCNC läuft noch. Erst schließen, dann denselben Befehl noch einmal. Es wurde nichts geschrieben.")
+        if not o.write:
+            return ["Plan geprüft, er passt zum offenen Schritt. Es wurde nichts geschrieben und nichts bewegt."], {"ok": True}, 0
+        if not runner.approved(path):
+            raise Refused("Keine Freigabe. Den Befehl genau so und allein ausführen, Claude Code im Hauptordner des Repositorys gestartet.")
+        if changes:
+            out = path.with_suffix(".written.json")
+            say(runner.write_values(path, out))
+            lines, data, code = cmd_read(argparse.Namespace(save=None, check=False, note=None))
+            say("\n".join(lines[:-1]))
+            if code or data["step"]["kind"] != "RECORD" or data["step"]["record"] != program:
+                raise Refused("Nach dem Schreiben stehen nicht die geplanten Werte in den Antrieben. Kein Lauf. Weiter mit: guide/tune.py next", 3)
+    except runner.Problem as e:
+        raise Refused(str(e)) from None
+    base = {"type": "run", "plan": plan, "plan_sha256": file_sha(path), "program": program}
+
+    def note(**kw):
+        with s.lock():
+            s.append(s.events(), {**base, **kw})
+    try:
+        csv = runner.execute(program, plan["run"]["area_abs_mm"], s.name, say)
+    except runner.Problem as e:
+        note(ok=False, moved=e.moved, trip=e.trip, text=str(e))
+        if e.trip in (1, 2, 3):                     # the machine showed that these values don't work
+            with s.lock():
+                s.append(s.events(), {"type": "abort", "program": program, "reason": str(e)})
+            raise Refused(f"{e}\nDas zählt als Auffälligkeit und ist eingetragen. LinuxCNC schließen, dann: guide/tune.py next", 2) from None
+        raise Refused(f"{e}\nDie Werte bleiben, der Lauf muss neu freigegeben werden: guide/tune.py plan", 2) from None
+    note(ok=True, csv=rel(csv), csv_sha256=file_sha(csv))
+    return ["Lauf beendet, Aufnahme vollständig.", "Frage an dich: War ein Pfeifen oder Brummen zu hören? Danach:", "",
+            f"     guide/tune.py add {rel(csv)} --noise yes|no"], {"csv": rel(csv)}, 0
+
+
+def cmd_analysis(o):
+    s = current()
+    if o.skip:
+        return simple({"type": "analysis", "drive": o.drive, "values": None, "reason": o.skip}, "Ohne System Analysis weiter, eingetragen.")
+    if not o.image or None in (o.gm, o.pm, o.fc, o.fp) or not o.shown:
+        raise Refused("Es fehlen Angaben: --image, --gm, --pm, --fc, --fp und --shown (oder --skip \"Grund\").")
+    img = Path(o.image)
+    if not img.is_file() or img.suffix.lower() not in (".png", ".jpg", ".jpeg"):
+        raise Refused(f"{img} ist kein Bild (.png oder .jpg).")
+    shown = {}
+    for a in o.shown:
+        k, _, v = a.partition("=")
+        shown[k.upper()] = engine.parse_value(k.upper(), v)
+    for k in ("P2.004", "P2.006", "P1.037"):
+        if k not in shown:
+            raise Refused(f"--shown braucht mindestens P2.004, P2.006 und P1.037, wie im Screenshot angezeigt. Es fehlt {k}.")
+    peaks = []
+    for a in o.peak or []:
+        m = re.fullmatch(r"([\d.]+):(-?[\d.]+)", a)
+        if not m:
+            raise Refused("--peak bitte als Frequenz:dB, zum Beispiel 2700:-15")
+        peaks.append([float(m[1]), float(m[2])])
+    with s.lock():
+        evs = s.events()
+        now = engine.fold(evs)["params"][o.drive]
+        bad = [f"{k}: im Bild {show(k, v)}, im Protokoll {show(k, now.get(k))}" for k, v in shown.items() if now.get(k) != v]
+        if bad:
+            raise Refused("Der Screenshot gehört zu anderen Werten als den jetzigen: " + "; ".join(bad) + ". Bitte neu messen.")
+        name = f"analysis/{len(evs) + 1:03d}-{o.drive}{img.suffix.lower()}"
+        ev = {"type": "analysis", "drive": o.drive, "image": name, "image_sha256": file_sha(img), "shown": shown,
+              "values": {"gm": o.gm, "pm": o.pm, "fc": o.fc, "fp": o.fp, "peaks": peaks, "inertia": o.inertia}}
+        no = engine.admissible(engine.fold(evs), ev)
+        if no:
+            raise Refused(no)
+        (s.dir / "analysis").mkdir(exist_ok=True)
+        (s.dir / name).write_bytes(img.read_bytes())
+        _, after = s.append(evs, ev)
+    return ["System Analysis eingetragen und Bild gespeichert.", "Weiter mit: guide/tune.py next"], {"step": after["step"]}, 0
+
+
+# ------------------------------------------------------------------ rounds for toolcrib (schema 1)
+
+def round_doc(s, evs, n):
+    """Everything about recording n as one document. evs = the whole session with metrics."""
+    rec = evs[n - 1]
+    before = engine.trace(engine.fold(evs[:n]))
+    params = engine.fold(evs[:n - 1])["params"]
+    sets = [t for t in before["timeline"] if t["type"] in ("set", "record")]
+    last = sets[-2] if len(sets) > 1 and sets[-2]["type"] == "set" else None
+    run = next((e for e in reversed(evs[:n - 1]) if e["type"] == "run" and e.get("csv_sha256") == rec["sha256"]), None)
+    return {"schema": 1, "id": f"groot-{s.name}-{n:03d}-{rec['sha256'][:8]}", "machine": "groot", "kind": "tuning", "session": s.name, "at": rec["t"],
+            "program": {"name": rec["program"], "version": rec["version"], "sha256": run["plan"]["run"]["program_sha256"] if run else None},
+            "params": {d: {p: t if (t := reader_text(p, v)).startswith("0x") else float(t) for p, v in c.items()}
+                       for d, c in params.items()},
+            "metrics": rec["metrics"], "goals": before["goals"], "noise": rec["noise"],
+            "decision": last and {"stage": last["stage"], "title": last["title"], "reason": last["reason"], "changes": last["set"]},
+            "approval": run and {"by": "Bediener, Freigabe in Claude Code", "at": run["t"], "text": run["plan"]["reason"]},
+            "plots": None, "note": "; ".join(next(t for t in before["timeline"] if t["type"] == "record" and t["n"] == n)["trouble"])}
+
+
+def upload(s):
+    """Send rounds that toolcrib doesn't have yet. Never raises: the machine side must work without a network."""
+    import urllib.request
+    conf = Path(os.environ.get("TOOLCRIB_CONFIG") or Path.home() / ".config" / "groot" / "toolcrib.json")
+    if not conf.is_file():
+        return None
+    done = 0
+    try:
+        c = json.loads(conf.read_text(encoding="utf-8"))
+        for f in sorted((s.dir / "rounds").glob("*.json")):
+            mark = f.with_suffix(".sent")
+            if mark.exists():
+                continue
+            q = urllib.request.Request(c["url"].rstrip("/") + "/api/axis/runs", f.read_bytes(), method="POST",
+                                       headers={"Authorization": f"Bearer {c['token']}", "Content-Type": "application/json"})
+            with urllib.request.urlopen(q, timeout=5):
+                mark.touch()
+            done += 1
+        return f"toolcrib: {done} Runde(n) übertragen."
+    except Exception as e:                       # noqa: BLE001 - offline, wrong token, wrong file: only worth a line
+        return f"toolcrib: nicht übertragen ({e}). Liegt lokal bereit, später: guide/tune.py upload"
+
+
+def cmd_upload(o):
+    text = upload(current())
+    return [text or "toolcrib ist nicht eingerichtet (~/.config/groot/toolcrib.json mit url und token)."], {"result": text}, 0
 
 
 def simple(ev, text):
@@ -688,6 +919,20 @@ def main(argv=None):
     c = add("void", cmd_void)
     c.add_argument("n", type=int)
     c.add_argument("--reason", required=True)
+    add("plan", cmd_plan)
+    c = add("step", cmd_step)
+    c.add_argument("plan")
+    c.add_argument("--write", action="store_true", help="nach der Freigabe ausführen, sonst nur prüfen")
+    c = add("analysis", cmd_analysis)
+    c.add_argument("drive", choices=["x"], type=str.lower)
+    for k, h in (("gm", "Gain Margin (dB)"), ("pm", "Phase Margin (Grad)"), ("fc", "Gain Crossover Frequency (Hz)"),
+                 ("fp", "Phase Crossover Frequency (Hz)"), ("inertia", "JL/JM aus der Inertia Estimation")):
+        c.add_argument("--" + k, type=lambda t: float(t.replace(",", ".")), help=h)
+    c.add_argument("--image")
+    c.add_argument("--shown", nargs="+", metavar="P2.004=226", help="Parameter, wie sie im Screenshot stehen")
+    c.add_argument("--peak", nargs="+", metavar="2700:-15", help="Resonanzspitzen über 100 Hz")
+    c.add_argument("--skip", metavar="GRUND")
+    add("upload", cmd_upload)
     add("report", cmd_report)
     add("replay", cmd_replay)
     add("repair", cmd_repair)

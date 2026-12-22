@@ -1,6 +1,6 @@
 ( Guided XY tuning, program 4 "validate", version 1 )
 ( WHAT MOVES: X and Y together, lines and circles at three places of the table: )
-( X150 Y250, X336 Y627 and X520 Y1000, never more than 50 mm away from there. Machine coordinates. )
+( X150 Y250, X336 Y627 and X520 Y1000, never more than 50 mm away from there, starting in the middle. Machine coordinates. )
 ( BEFORE: start run-xy.sh, Home All - Z goes up first -, check that Z is up. The whole table must be clear: )
 (         no workpiece, clamps or tools anywhere X and Y can reach. Hand on the E-stop. )
 ( FIRST TIME: run it once at 10 to 20 % feed override without recording and watch it to the end. )
@@ -62,6 +62,23 @@ o10 endif
 M68 E0 Q0          ( segment 0 = not measured )
 M68 E2 Q1          ( program version )
 M68 E1 Q4          ( program number )
+
+F3000
+G53 G1 X336 Y627
+
+( --- not measured: small swings around the middle, getting wider and faster. If new gains ring, it shows here --- )
+G4 P0.5
+F600
+G53 G1 X334 Y625
+G53 G1 X338 Y629
+F1500
+G53 G1 X326 Y617
+G53 G1 X346 Y637
+F6000
+G53 G1 X306 Y657
+G53 G1 X366 Y597
+F3000
+G53 G1 X336 Y627
 
 o<guide_place> call [150] [250]  [1000]
 o<guide_place> call [336] [627]  [2000]

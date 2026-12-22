@@ -103,7 +103,7 @@ class Trajectory(unittest.TestCase):
     def test_circle(self):
         xy, m = sim.trajectory("xy")
         c = xy[m[:, 2] == 205]
-        self.assertLess(np.abs(np.hypot(*(c - [336, 600]).T) - 25).max(), 1e-9)
+        self.assertLess(np.abs(np.hypot(*(c - [336, 627]).T) - 25).max(), 1e-9)
         self.assertAlmostEqual(np.hypot(*np.diff(c, axis=0).T).max() / 1e-3, 100, delta=0.1)
 
 

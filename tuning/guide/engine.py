@@ -20,7 +20,7 @@ GROUPS = {"x": ("x",), "y": ("y1", "y2")}
 NAME = {"x": "X", "y": "Y1 und Y2", "y1": "Y1", "y2": "Y2"}
 PROGRAMS = {"x": 1, "y": 2, "xy": 3, "validate": 4}
 GOAL_FEEDS = (1500, 6000, 8000)
-KINDS = ("READ", "SET", "RECORD", "GATE", "STOP", "WAIT", "DONE")
+KINDS = ("READ", "SET", "RECORD", "ANALYSIS", "GATE", "STOP", "WAIT", "DONE")
 
 # name: (low, high, format, meaning). Ranges: manual chapter 7.
 PARAMS = {
@@ -37,7 +37,7 @@ PARAMS = {
     "P2.007": (0, 100, "int", "Drehzahl-Vorsteuerung (%)"),
     "P2.023": (50, 5000, "int", "Notch 1 Frequenz (Hz)"),
     "P2.024": (0, 40, "int", "Notch 1 Dämpfung (-dB)"),
-    "P2.025": (0, 100, "dec", "Tiefpass Resonanz (ms)"),
+    "P2.025": (0, 100, "dec", "Tiefpass Resonanz (1000/x Hz)"),
     "P2.026": (0, 1023, "int", "Störunterdrückung"),
     "P2.031": (1, 50, "int", "Bandbreitenstufe"),
     "P2.032": (0, 6, "int", "Verstärkungsmodus"),
@@ -46,7 +46,7 @@ PARAMS = {
     "P2.045": (50, 5000, "int", "Notch 3 Frequenz (Hz)"),
     "P2.046": (0, 40, "int", "Notch 3 Dämpfung (-dB)"),
     "P2.047": (0, 0x01F2, "hex4", "Automatische Resonanzunterdrückung"),
-    "P2.049": (0, 100, "dec", "Drehzahlfilter (ms)"),
+    "P2.049": (0, 100, "dec", "Drehzahlfilter (1000/x Hz)"),
     "P2.053": (0, 1023, "int", "Lageregler Integral"),
     "P2.089": (1, 2000, "int", "Befehlsantwort (2DOF)"),
     "P2.090": (500, 1999, "int", "Störunterdrückung (2DOF)"),
@@ -63,6 +63,9 @@ NOTCHES = (("P2.023", "P2.024"), ("P2.043", "P2.044"), ("P2.045", "P2.046"), ("P
 # What the drive calculates itself while P2.032 is not 0 [table 7.2.15]. P2.089 only in mode 2.
 AUTO = ("P2.000", "P2.004", "P2.006", "P2.025", "P2.049") + tuple(p for pair in NOTCHES for p in pair)
 TWO_DOF = 0x1000
+# What shapes the speed open loop: a System Analysis of ASDA-Soft is valid as long as these stay the same.
+LOOP = ("P1.037", "P2.004", "P2.006", "P2.025", "P2.049") + tuple(p for pair in NOTCHES for p in pair)
+MARGINS = {"gm": (-60, 100), "pm": (-180, 180), "fc": (0.1, 5000), "fp": (0.1, 5000)}      # dB, deg, Hz, Hz
 MIN_WINS = ("P1.008", "P1.036", "P1.037", "P1.062", "P1.068", "P2.000", "P2.002", "P2.004", "P2.006", "P2.007", "P2.026",
             "P2.031", "P2.032", "P2.053", "P2.089")
 
@@ -232,6 +235,28 @@ def apply(state, ev, n):
         log.append({"k": "record", "n": n, "program": ev["program"], "version": PROGRAM_VERSION, "noise": False,
                     "metrics": {"program": ev["program"], "axes": {}, "contour": None, "gantry": None, "notes": []},
                     "abort": ev["reason"]})
+    elif t == "analysis":
+        if ev["drive"] != "x":
+            raise StateError("Eine System Analysis gibt es in diesem Ablauf nur für X. An Y1/Y2 würde ein Motor allein gegen den anderen "
+                             "arbeiten, und das Handbuch sagt nichts zum Portal.")
+        v = ev.get("values")
+        if v is None:
+            if not str(ev.get("reason") or "").strip():
+                raise StateError("Zum Überspringen bitte einen Grund angeben.")
+        else:
+            for k, (lo, hi) in MARGINS.items():
+                x = v.get(k)
+                if isinstance(x, bool) or not isinstance(x, (int, float)) or not lo <= x <= hi:
+                    raise StateError(f"System Analysis: {k} fehlt oder liegt außerhalb von {lo} bis {hi}.")
+            jl = v.get("inertia")
+            if jl is not None and (isinstance(jl, bool) or not isinstance(jl, (int, float)) or not 0 <= jl <= 200):
+                raise StateError("Die Trägheit aus ASDA-Soft muss zwischen 0 und 200 liegen.")
+            for f, _db in v.get("peaks") or []:
+                if not 1 <= f <= 5000:
+                    raise StateError("System Analysis: Die Resonanzfrequenz muss zwischen 1 und 5000 Hz liegen.")
+        log.append({"k": "analysis", "n": n, "drive": ev["drive"], "values": v, "reason": ev.get("reason") or ""})
+    elif t == "run":
+        pass                             # what was approved and how the run ended: for the report, never for a decision
     elif t == "observe":
         i = _last_record(log)
         log[i] = {**log[i], "noise": bool(ev["noise"])}
@@ -299,6 +324,8 @@ def admissible(state, ev):
             return f"Es ist keine Entscheidung offen. Nächster Schritt: {step['title']}."
         if g["name"] != ev["gate"] or ev["choice"] not in g["choices"]:
             return f"Offen ist die Entscheidung '{g['name']}' mit der Auswahl: {', '.join(g['choices'])}."
+    elif t == "analysis" and step["kind"] in ("READ", "SET", "WAIT"):
+        return f"Erst den offenen Schritt abschließen: {step['title']}."
     elif t == "goal" and step["kind"] in ("SET", "WAIT"):
         return "Erst den offenen Schritt abschließen, dann das Ziel ändern."
     return None
@@ -400,6 +427,8 @@ class Run:
         self.given = {d: set() for d in DRIVES}
         self.caps = {"x": {}, "y": {}}           # values that caused trouble; survive a restart
         self.timeline = []
+        self.jl_noted = False
+        self.ana = None                          # newest System Analysis of X with the loop values it was made with
         self.reset()
 
     def reset(self):
@@ -414,7 +443,12 @@ class Run:
         if self.i >= len(self.log):
             raise Pending(step)
         self.i += 1
-        return self.log[self.i - 1]
+        e = self.log[self.i - 1]
+        if e["k"] == "analysis":
+            self.ana = {"loop": self.loop(), "v": e["values"], "gain": self.v("x", "P2.004") * (1 + self.v("x", "P1.037"))}
+            self.timeline.append({"type": "analysis", "stage": step["stage"], "n": e["n"], "drive": e["drive"], "values": e["values"],
+                                  "text": e["reason"]})
+        return e
 
     def absorb(self, e):
         for d, vals in e["given"].items():
@@ -573,6 +607,45 @@ class Run:
                    f"Danach: 'guide/tune.py void {r['n']} --reason \"...\"' und dieselbe Aufnahme wiederholen.",
                    "Wer selbst einen Notch-Filter setzt: danach 'guide/tune.py read --note \"...\"', die Messung beginnt dann von vorn."])
 
+    # ---- System Analysis of ASDA-Soft, X only
+
+    def loop(self):
+        return {p: self.cur["x"].get(p) for p in LOOP}
+
+    def analysis(self, stage, reason):
+        """The margins of the present speed loop, None if the user skipped it. Asks only if the loop has changed since the last one."""
+        while not self.ana or self.ana["loop"] != self.loop():
+            self.idle(make_step(stage, "ANALYSIS", "System Analysis von X, bitte als Screenshot", reason))
+        return self.ana["v"]
+
+    def gm_cap(self, group):
+        """Highest P2.004 * (1 + P1.037) that keeps the gain margin: the open loop moves up in proportion to it."""
+        if group != "x" or not self.ana or not self.ana["v"]:
+            return math.inf
+        return self.ana["gain"] * 10 ** ((self.ana["v"]["gm"] - self.L["gain_margin_db"]) / 20)
+
+    def margins(self):
+        """Enough distance to instability after the speed loop of X was changed? Otherwise a smaller gain, at most three times."""
+        s, L = "SPEED", self.L
+        for k in range(4):
+            v = self.analysis(s, "Der Drehzahlregler von X hat sich geändert. Die Analyse zeigt, wie weit er von der Instabilität entfernt ist; "
+                                 "das kann keine Aufnahme aus LinuxCNC zeigen.")
+            if not v or (v["gm"] >= L["gain_margin_db"] - 0.5 and v["pm"] >= L["phase_margin_deg"]):
+                return
+            why = (f"Amplitudenreserve {de(v['gm'])} dB (mindestens {de(L['gain_margin_db'], 0)}), Phasenreserve {de(v['pm'], 0)}° "
+                   f"(mindestens {de(L['phase_margin_deg'], 0)}).")
+            if k == 3:
+                break
+            kvp = self.v("x", "P2.004")
+            new = max(1, down(kvp * min(0.8, 10 ** ((v["gm"] - L["gain_margin_db"]) / 20))))
+            self.cap("x", "gain", kvp * (1 + self.v("x", "P1.037")))
+            if self.try_change(s, f"X: P2.004 = {new} für mehr Reserve", why, self.both("x", self.legal("x", {
+                    "P2.004": new, "P2.006": max(1, min(self.v("x", "P2.006"), half_up(bw(new))))})), "x") is None:
+                break
+        self.stop(s, "Halt: X hat zu wenig Reserve", why + " Kleinere Verstärkung hat nicht geholfen.",
+                  ["Resonanzspitze in der System Analysis ansehen: dort fehlt vermutlich ein Notch-Filter.",
+                   "Wer ihn setzt: danach 'guide/tune.py read --note \"...\"', die Messung beginnt dann von vorn."])
+
     def gate(self, stage, name, choices, title, reason, checks=()):
         while True:
             e = self.idle(make_step(stage, "GATE", title, reason, checks=checks, gate={"name": name, "choices": choices}), safe=True)
@@ -644,8 +717,9 @@ class Run:
         c[key] = min(value, c.get(key, math.inf))
 
     def filters(self, kvp, start):
-        """P2.025 <= 1000 / (6 bw) [5.6], P2.049 <= 1000 / (8 bw) [5.7.3.1], both in ms and never raised."""
-        return {"P2.025": min(start["P2.025"], max(0.1, down(1000 / (6 * bw(kvp)), 0.1))),       # 0 would switch it off
+        """P2.025 and P2.049 <= 1000 / (8 bw), never raised. Both are shown in ms, but the cutoff is 1000 / value Hz [5.7.2], so this
+        keeps it at 8 times the bandwidth, which is also what the drive picks itself in mode 3. The limit in [5.6] is 6 times."""
+        return {"P2.025": min(start["P2.025"], max(0.1, down(1000 / (8 * bw(kvp)), 0.1))),       # 0 would switch it off
                 "P2.049": min(start["P2.049"], max(0.1, down(1000 / (8 * bw(kvp)), 0.1)))}
 
     # ---- stages
@@ -657,12 +731,17 @@ class Run:
         while True:
             try:
                 self.setup()
-                self.baseline()
-                self.manual()
-                for g in GROUPS:
+                for g in GROUPS:                 # X alone, then Y1 + Y2, then both together
+                    self.baseline(g)
+                    if g == "x":
+                        self.analysis("BASELINE", "Ausgangszustand des Drehzahlreglers: Reserven und Resonanzen. Daraus folgt, wie weit P2.004 "
+                                                  "steigen darf, ohne nach jedem Schritt neu zu messen.")
+                    self.manual(g)
                     self.inertia(g)
-                for g in GROUPS:
                     self.speed(g)
+                    if g == "x":
+                        self.margins()
+                self.baseline("xy")
                 self.position()
                 self.goal_flag, self.in_contour = False, True
                 while True:
@@ -770,47 +849,46 @@ class Run:
                       ["Lose Teile, Spiel, Schmierung, Kabelschlepp und Temperatur prüfen.",
                        f"Danach die falsche der beiden ungültig machen ('guide/tune.py void {a['n']} --reason \"...\"' oder dasselbe mit {b['n']}) und neu aufnehmen."])
 
-    def baseline(self):
-        for p in ("x", "y", "xy"):
-            a, b = self.ensure("BASELINE", p, 2, f"Ausgangszustand, Programm {p}",
-                               "Jedes Programm läuft zweimal ohne Änderung. Das zeigt den jetzigen Stand und wie genau sich die Messung "
-                               "wiederholt.")
-            self.same("BASELINE", a, b)
+    def baseline(self, p):
+        a, b = self.ensure("BASELINE", p, 2, f"Ausgangszustand, Programm {p}",
+                           "Das Programm läuft zweimal ohne Änderung. Das zeigt den jetzigen Stand und wie genau sich die Messung "
+                           "wiederholt.")
+        self.same("BASELINE", a, b)
 
-    def manual(self):
-        s = "MANUAL"
-        modes = {d: self.cur[d]["P2.032"] for d in DRIVES}
+    def manual(self, g):
+        s, on = "MANUAL", GROUPS[g]
+        modes = {d: self.cur[d]["P2.032"] for d in on}
         if not any(modes.values()):
             return
-        base = [r["m"] for r in self.recs if r["program"] == "xy"][-2:]
+        base = [r["m"] for r in self.recs if r["program"] == g][-2:]
         names = AUTO + ("P2.089",)
-        old = {d: {p: self.cur[d][p] for p in names} for d in DRIVES}
-        self.set(s, "Verstärkungsmodus auf 0 (manuell)", "Im jetzigen Modus berechnet der Antrieb die Verstärkungen selbst. Für gezielte "
+        old = {d: {p: self.cur[d][p] for p in names} for d in on}
+        self.set(s, f"{NAME[g]}: Verstärkungsmodus auf 0 (manuell)", "Im jetzigen Modus berechnet der Antrieb die Verstärkungen selbst. Für gezielte "
                  "Einzeländerungen müssen sie fest eingetragen sein. 2DOF bleibt ein [5.7.5.3]. P2.047 auf 0, damit der "
                  "Antrieb seine Notch-Filter nicht selbst verstellt.",
-                 {d: {"P2.032": 0, "P2.047": self.cur[d]["P2.047"] & ~15} for d in DRIVES}, loose=names)
+                 {d: {"P2.032": 0, "P2.047": self.cur[d]["P2.047"] & ~15} for d in on}, loose=names)
         self.read(s, "Verstärkungen erneut auslesen", "Prüft, ob der Antrieb beim Moduswechsel Werte geändert hat.", names,
-                  [d for d in DRIVES if modes[d]])
+                  [d for d in on if modes[d]])
         self.set(s, "Verstärkungen auf die alten Werte zurückstellen", "Der Moduswechsel hat Werte verändert. Mit den alten Werten bleibt "
                  "das Verhalten gleich.", old)
         for p in ("P2.047",) + tuple(p for pair in NOTCHES for p in pair):
-            if self.cur["y1"][p] != self.cur["y2"][p]:
+            if g == "y" and self.cur["y1"][p] != self.cur["y2"][p]:
                 self.set(s, f"{p} an Y1 und Y2 gleich", "Beide Seiten des Portals müssen gleich eingestellt sein.",
                          {"y2": {p: self.cur["y1"][p]}})
-        r = self.record(s, "xy", "Kontrolle nach dem Moduswechsel", "Die Maschine muss sich genauso verhalten wie vorher.")
+        r = self.record(s, g, "Kontrolle nach dem Moduswechsel", "Die Maschine muss sich genauso verhalten wie vorher.")
         if r["trouble"]:
             self.set(s, "Verstärkungsmodus zurückstellen", "; ".join(r["trouble"]) + f" (Aufnahme {r['n']}).",
                      {d: {"P2.032": m} for d, m in modes.items()}, loose=names)
             self.stop(s, "Halt: manueller Modus läuft nicht sauber", "Mit denselben Verstärkungen tritt im manuellen Modus auf: "
                       + "; ".join(r["trouble"]) + ". Der alte Modus ist wieder eingestellt.",
                       ["Alle Werte im Antrieb mit der gesicherten Parameterdatei vergleichen."])
-        for d in DRIVES:
+        for d in on:
             was, now = sum(m["axes"][d]["lag_ms"] for m in base) / len(base), r["m"]["axes"][d]["lag_ms"]
             if abs(now - was) > self.L["mode_change_lag_dev"] * abs(was):
                 self.stop(s, "Halt: Verhalten nach dem Moduswechsel verändert",
                           f"Nachlauf {NAME[d]} vorher {de(was, 2)} ms, jetzt {de(now, 2)} ms (erlaubt {de(100 * self.L['mode_change_lag_dev'], 0)} % "
                           "Unterschied). Dann rechnet der Antrieb mit anderen Werten als angezeigt.",
-                          ["Alle Verstärkungen in den drei Antrieben noch einmal ablesen und vergleichen.",
+                          ["Alle Verstärkungen in den Antrieben noch einmal ablesen und vergleichen.",
                            "Steht etwas anderes im Antrieb als eingetragen: richtig melden mit 'guide/tune.py read --note \"Ablesefehler\"'."])
 
     def inertia(self, g):
@@ -821,6 +899,12 @@ class Run:
                 self.note(f"{NAME[g]}: Trägheit nicht sicher messbar, P1.037 bleibt bei {show('P1.037', self.v(g, 'P1.037'))}.", s)
                 return
             m, cur, kvp = sum(a["inertia_ratio"] for a in ax) / len(ax), self.v(g, "P1.037"), self.v(g, "P2.004")
+            jl = (self.ana or {}).get("v") and self.ana["v"].get("inertia") if g == "x" else None
+            if jl is not None and not self.jl_noted:
+                self.jl_noted, off = True, abs(jl - m) / (1 + m)
+                self.note(f"X: Trägheit aus ASDA-Soft {de(jl)}, aus der Aufnahme {de(m)}. " + (
+                    "Beide passen zusammen." if off <= L["inertia_check_dev"] else
+                    f"Das sind {de(100 * off, 0)} % Unterschied. Es gilt die Aufnahme; Riemenspannung und Klemmung der Riemenscheiben prüfen."), s)
             goal = min(max(half_up(m * 10) / 10, 0), PARAMS["P1.037"][1])
             if abs(m - cur) <= L["inertia_dev"] * (1 + cur) or goal == cur:
                 return
@@ -860,6 +944,7 @@ class Run:
         ceiling = max(1, min(half_up(2 * math.pi * L["speed_bw_target_hz"]), self.notch_cap(g)))
         if self.gain_cap(g) < math.inf:
             ceiling = max(1, min(ceiling, down(self.gain_cap(g) / j)))
+        ceiling = max(1, min(ceiling, down(min(self.gm_cap(g) / j, PARAMS["P2.004"][1]))))
         kvp = self.v(g, "P2.004")
         while kvp < ceiling:
             new = min(ceiling, max(kvp + 1, down(kvp * L["speed_step"])))
@@ -873,21 +958,21 @@ class Run:
             r = self.try_change(
                 s, f"{NAME[g]}: Drehzahlregler P2.004 = {new}",
                 f"Bandbreite jetzt {de(bw(kvp))} Hz, neu {de(bw(new))} Hz, Ziel {de(bw(ceiling))} Hz. P2.006 = Bandbreite [5.5.9.3]; "
-                "die Filter P2.025 und P2.049 dürfen dafür nicht zu langsam sein [5.6, 5.7.3].",
+                "die Filter P2.025 und P2.049 dürfen dafür nicht zu langsam sein [5.7.2, 5.7.3].",
                 package(new), g, on_trouble=lambda new=new: self.cap(g, "gain", new * j), restore=restore)
             if r is None:
                 return
             kvp = new
         # nothing to raise, but integral, filters or notch may still break a rule of the manual
-        lower = min(kvp, self.notch_cap(g))
+        lower = max(1, min(kvp, self.notch_cap(g), down(min(self.gm_cap(g) / j, PARAMS["P2.004"][1]))))
         want = self.filters(lower, start)
         if lower < kvp or self.v(g, "P2.006") > 1.5 * bw(kvp) or any(self.v(g, p) > w for p, w in want.items()):
             vals = {"P2.004": lower, **want}
             if self.v(g, "P2.006") > 1.5 * bw(lower):
                 vals["P2.006"] = max(1, half_up(bw(lower)))
             self.try_change(s, f"{NAME[g]}: Regler an die Handbuchregeln anpassen",
-                            f"Bei {de(bw(lower))} Hz Bandbreite: P2.006 höchstens 1,5 × Bandbreite [5.6], P2.025 höchstens "
-                            f"{de(1000 / 6 / bw(lower))} ms [5.6], P2.049 höchstens {de(1000 / 8 / bw(lower))} ms [5.7.3], aktive Notch-Filter "
+                            f"Bei {de(bw(lower))} Hz Bandbreite: P2.006 höchstens 1,5 × Bandbreite [5.6], P2.025 und P2.049 höchstens "
+                            f"{de(1000 / 8 / bw(lower))} [5.7.2, 5.7.3], aktive Notch-Filter "
                             "mindestens bei der doppelten Bandbreite [5.7.1].", self.both(g, self.legal(g, vals)), g)
 
     def position(self):
@@ -1178,6 +1263,7 @@ class Run:
                       f"Größter Fehler an der Stelle X/Y {place}: {self.worst(item)}. In der Mitte war es besser, das deutet auf die Mechanik "
                       "an dieser Stelle hin.", ["accept: Ergebnis so behalten.", "Oder das Ziel ändern: guide/tune.py goal --um ... --feed ...",
                                                f"Oder nach einer Reparatur beide Aufnahmen ungültig machen (guide/tune.py void {a['n']} --reason \"...\", dann {b['n']}) und neu aufnehmen."])
+        self.analysis(s, "Der Drehzahlregler von X hat sich seit der letzten Analyse geändert. Sie gehört zum Endstand dazu.")
         step = make_step(
             s, "DONE", "Fertig" if sc <= 1 else "Fertig, Ziel nicht erreicht",
             f"Größter Fehler bei der Abnahme: {self.worst(item)}." + (" Das Ziel ist an allen drei Stellen erreicht." if sc <= 1 else

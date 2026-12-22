@@ -24,15 +24,15 @@ Run everything in `tuning/`. Needs `python3-numpy`; for the gantry plot also `py
   at the machine, with a hand on the E-stop.
 - Never run `halcmd setp/sets/net/loadrt` yourself. The only thing that touches HAL is the capture script,
   and only when the user asks for a recording.
-- Never write drive parameters. You propose, the user types them in with ASDA-Soft and the servo off.
+- Drive parameters only through `./write_params.py`, one proposed change per call, and only after the user's approval in the permission prompt.
 - Do not analyse Y1 or Y2 alone to tune them. They are coupled and always get identical values.
 
 ## Steps
 
 1. **Pick the file.** Newest `capture-*.csv` unless the user names one. Say which one you use.
 2. **Get the drive values that were active during the recording:** P1.037, P2.000, P2.004, P2.006, P2.031,
-   P2.089. Ask for the missing ones, once. Never take them from an old result or from the
-   script's defaults. The recording does not contain them.
+   P2.089. `./read_params.py` reads X, Y1, Y2 and Z (LinuxCNC closed); ask whether anything changed since the recording. For A ask
+   the user. Never take them from an old result or from the script's defaults.
 3. **Evaluate.**
    ```
    ./analyze_axis.py capture-x-<time>.csv --param P1.037=.. --param P2.000=.. --param P2.031=.. --param P2.089=.. \

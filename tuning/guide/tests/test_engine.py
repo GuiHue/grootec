@@ -111,6 +111,8 @@ class Session:
         self.state = engine.fold(self.ev)
         self.steps, self.known = [], (None, None)
         self.after_set = lambda s: None
+        gain = drive_params()["x"]["P2.004"] * 38.7
+        self.margins = lambda x: {"gm": 18.7 - 20 * math.log10(x["P2.004"] * (1 + x["P1.037"]) / gain), "pm": 67.0, "fc": 35.4, "fp": 151.9}
 
     def add(self, ev):
         no = engine.admissible(self.state, ev)
@@ -147,6 +149,8 @@ class Session:
             self.after_set(self)
         elif k == "RECORD":
             self.record()
+        elif k == "ANALYSIS":
+            self.add({"type": "analysis", "drive": "x", "values": self.margins(self.p["x"])})
         elif k == "GATE":
             g = s["gate"]
             self.add({"type": "approve", "gate": g["name"], "choice": self.choices[g["name"]]})
@@ -172,6 +176,11 @@ class Session:
 
 def stage(name):
     return lambda s: s["stage"] == name
+
+
+def y_stage(name):
+    """X goes through the same stages first."""
+    return lambda s: s["stage"] == name and "y1" in s["set"]
 
 
 class Setup(unittest.TestCase):
@@ -252,10 +261,10 @@ class Manual(unittest.TestCase):
         s = Session()
 
         def drive(me):                    # the drive changes P2.004 when the mode changes
-            if me.steps[-1]["stage"] == "MANUAL" and "P2.032" in me.steps[-1]["set"]["x"]:
+            if me.steps[-1]["stage"] == "MANUAL" and "P2.032" in me.steps[-1]["set"].get("x", {}):
                 me.p["x"]["P2.004"] = 200
         s.after_set = drive
-        s.run(stage("INERTIA"))
+        s.run(lambda t: t["kind"] == "RECORD" and t["stage"] == "MANUAL")
         self.assertEqual(s.p["x"]["P2.004"], 226)
         self.assertEqual(s.sets("MANUAL")[-1]["set"], {"x": {"P2.004": [200, 226]}})
 
@@ -272,10 +281,72 @@ class Manual(unittest.TestCase):
         self.assertEqual((s.run()["kind"], s.p["x"]["P2.032"], s.p["y2"]["P2.032"]), ("STOP", 3, 3))
 
 
+class Order(unittest.TestCase):
+    def test_x_then_y_then_both(self):
+        s = Session()
+        s.run()
+        seen = [x["record"] for x in s.steps if x["kind"] == "RECORD"]
+        first = {p: seen.index(p) for p in ("x", "y", "xy", "validate")}
+        self.assertEqual(sorted(first, key=first.get), ["x", "y", "xy", "validate"])
+        self.assertEqual(set(seen[:first["y"]]), {"x"})
+        self.assertEqual(set(seen[first["y"]:first["xy"]]), {"y"})
+        for x in s.sets():
+            if x["stage"] in ("MANUAL", "INERTIA", "SPEED"):
+                self.assertIn(set(x["set"]), ({"x"}, {"y1", "y2"}))
+
+
+class Analysis(unittest.TestCase):
+    def asked(self, s):
+        return [(i, x["stage"]) for i, x in enumerate(s.steps) if x["kind"] == "ANALYSIS"]
+
+    def test_asked_at_the_start_and_when_the_loop_has_changed(self):
+        s = Session()
+        self.assertEqual(s.run()["kind"], "DONE")
+        self.assertEqual([x for _, x in self.asked(s)], ["BASELINE", "SPEED"])           # P2.089 and friction need no new one
+
+    def test_not_for_the_gantry(self):
+        s = Session()
+        s.run(lambda t: t["kind"] == "ANALYSIS")
+        self.assertIn("nur für X", engine.admissible(s.state, {"type": "analysis", "drive": "y1", "values": None, "reason": "x"}))
+
+    def test_gain_margin_limits_the_speed_gain(self):
+        s = Session()
+        gain = 226 * 38.7
+        s.margins = lambda x: {"gm": 11.0 - 20 * math.log10(x["P2.004"] * (1 + x["P1.037"]) / gain), "pm": 60.0, "fc": 35.0, "fp": 150.0}
+        s.run(y_stage("SPEED"))
+        self.assertAlmostEqual(s.p["x"]["P2.004"], 226 * 10 ** (1 / 20), delta=1)         # 1 dB left
+
+    def test_small_phase_margin_takes_gain_back_and_then_stops(self):
+        s = Session()
+        s.margins = lambda x: {"gm": 20.0, "pm": 60.0 if x["P2.004"] < 260 else 30.0, "fc": 35.0, "fp": 150.0}
+        s.run(y_stage("SPEED"))
+        self.assertLess(s.p["x"]["P2.004"], 260)
+        s = Session()
+        s.margins = lambda x: {"gm": 20.0, "pm": 20.0, "fc": 35.0, "fp": 150.0}
+        end = s.run()
+        self.assertEqual((end["kind"], end["stage"]), ("STOP", "SPEED"))
+        self.assertIn("Phasenreserve 20", end["reason"])
+
+    def test_skipping_goes_on(self):
+        s = Session()
+        s.margins = lambda x: None
+        add = s.add
+        s.add = lambda ev: add(ev | {"reason": "kein Laptop"} if ev["type"] == "analysis" else ev)
+        self.assertEqual(s.run()["kind"], "DONE")
+
+    def test_inertia_of_the_drive_software_is_only_compared(self):
+        for jl, text in ((38.3, "passen zusammen"), (25.0, "% Unterschied")):
+            s, base = Session(), Session().margins
+            s.margins = lambda x: base(x) | {"inertia": jl}
+            s.run(y_stage("SPEED"))
+            self.assertIn(text, s.notes())
+            self.assertAlmostEqual(s.p["x"]["P1.037"], 37.7, delta=0.1)
+
+
 class Inertia(unittest.TestCase):
     def test_steps_are_limited(self):
         s = Session(drive_params(y={"P1.037": 0.5}))
-        s.run(stage("SPEED"))
+        s.run(y_stage("SPEED"))
         v = [0.5] + s.proposed("y1", "P1.037", "INERTIA")
         self.assertGreater(len(v), 2)
         for a, b in zip(v, v[1:]):
@@ -297,7 +368,7 @@ class Inertia(unittest.TestCase):
 
     def test_trouble_reverts_and_then_keeps_the_real_gain(self):
         s = Session(plant=Plant(max_gain={"x": math.inf, "y": 120.0}))
-        s.run(lambda t: t["stage"] == "SPEED")
+        s.run(y_stage("SPEED"))
         self.assertAlmostEqual(s.p["y1"]["P1.037"], 5.5, delta=1.0)
         self.assertLessEqual(s.p["y1"]["P2.004"] * (1 + s.p["y1"]["P1.037"]) / 6.5, 120)
 
@@ -311,7 +382,7 @@ class Speed(unittest.TestCase):
         self.assertTrue(all(b <= a * 1.2 + 1e-9 for a, b in zip(v, v[1:])))
         for d in DRIVES:
             self.assertEqual(s.p[d]["P2.006"], 50)
-            self.assertLessEqual(s.p[d]["P2.025"], 1000 / (6 * engine.bw(314)))
+            self.assertLessEqual(s.p[d]["P2.025"], 1000 / (8 * engine.bw(314)))
             self.assertLessEqual(s.p[d]["P2.049"], 1000 / (8 * engine.bw(314)))
 
     def test_backoff_after_the_limit(self):
@@ -492,7 +563,7 @@ class Validate(unittest.TestCase):
     def test_done_with_defaults(self):
         s = Session()
         self.assertEqual((s.run()["kind"], s.step()["title"]), ("DONE", "Fertig"))
-        self.assertLess(len(s.ev), 60)
+        self.assertLess(len(s.ev), 70)
 
     def test_one_bad_place_asks(self):
         s = Session(plant=Plant(place3=95.0))
@@ -793,9 +864,97 @@ class Cli(unittest.TestCase):
                     self.cli("params", d, *[f"{p}={engine.show(p, v[1])}" for p, v in c.items()])
             elif s["kind"] == "RECORD":
                 self.cli("add", self.recording(s["record"]), "--noise", "no")
+            elif s["kind"] == "ANALYSIS":
+                self.screenshot()
             else:
                 return s
         return s
+
+    def test_screenshot_must_show_the_present_values(self):
+        self.cli("new", "a")
+        while json.loads(self.cli("next", "--json"))["kind"] != "ANALYSIS":
+            self.follow(1)
+        self.assertIn("im Bild 37.0", self.screenshot(code=1, P1_037=37.0))
+        self.screenshot()
+        self.assertTrue(list((self.dir / "sessions/a/analysis").glob("*.png")))
+
+    def plan(self):
+        d = json.loads(self.cli("plan", "--json"))
+        return d, json.loads((HERE.parents[1] / d["plan"]).read_text(encoding="utf-8"))
+
+    def test_plans(self):
+        import runner
+        self.cli("new", "a")
+        self.assertIn("nichts zu planen", self.cli("plan", code=1))
+        while (s := json.loads(self.cli("next", "--json")))["kind"] != "RECORD":
+            self.follow(1)
+        d, p = self.plan()                                                       # baseline: no values, one run
+        self.assertEqual((p["changes"], p["run"]), ([], runner.run_block("x")))
+        self.assertRegex(d["command"], r"^\./guide/tune\.py step [\w./-]+ --write$")
+        self.assertIn("er passt", self.cli("step", d["plan"]))
+        while not (s := json.loads(self.cli("next", "--json")))["set"].get("x", {}).get("P2.032"):
+            self.follow(1)
+        self.assertIn("passt nicht mehr", self.cli("step", d["plan"], code=1))
+        d, p = self.plan()                                                       # the mode change goes alone, without a run
+        self.assertEqual((p["changes"], "run" in p), (["x:P2.032=0x0003:0x0000"], False))
+        self.assertTrue(d["command"].startswith("./write_params.py --plan"))
+        while not (s["stage"] == "SPEED" and s["set"].get("y1")):
+            self.follow(1)
+            s = json.loads(self.cli("next", "--json"))
+        d, p = self.plan()
+        self.assertTrue(all(c.replace("y1:", "y2:") in p["changes"] for c in p["changes"] if c.startswith("y1:")))
+        self.assertIn("nc/guide_y.ngc", p["run"]["program"])
+        self.assertEqual(p["run"]["area_abs_mm"], {"x": [326, 346], "y": [40, 1210], "z": [-0.5, 0.5]})
+
+    def test_step_needs_the_yes_and_stores_the_run(self):
+        import runner
+        self.cli("new", "a")
+        while json.loads(self.cli("next", "--json"))["kind"] != "RECORD":
+            self.follow(1)
+        d, _ = self.plan()
+        with mock.patch.object(runner, "approved", return_value=False), mock.patch.object(runner, "execute") as ex:
+            self.assertIn("Keine Freigabe", self.cli("step", d["plan"], "--write", code=1))
+            ex.assert_not_called()
+        with mock.patch.object(runner, "approved", return_value=True):
+            with mock.patch.object(runner, "execute", side_effect=runner.Problem("Not-Aus", moved=True)):
+                self.assertIn("neu freigegeben", self.cli("step", d["plan"], "--write", code=2))
+            self.assertEqual(json.loads(self.cli("next", "--json"))["kind"], "RECORD")
+            d, _ = self.plan()
+            csv = self.recording("x")
+            with mock.patch.object(runner, "execute", return_value=csv):
+                self.assertIn("--noise", self.cli("step", d["plan"], "--write"))
+            self.cli("add", csv, "--noise", "no")
+            doc = json.loads(next((self.dir / "sessions/a/rounds").glob("*.json")).read_text(encoding="utf-8"))
+            self.assertEqual((doc["schema"], doc["program"]["name"], doc["params"]["x"]["P2.091"]), (1, "x", 100))
+            self.assertIn("Programm x", doc["approval"]["text"])
+            d, _ = self.plan()
+            with mock.patch.object(runner, "execute", side_effect=runner.Problem("Achse schwingt X", moved=True, trip=3)):
+                self.assertIn("Auffälligkeit", self.cli("step", d["plan"], "--write", code=2))
+        self.assertEqual(json.loads(self.cli("next", "--json"))["kind"], "STOP")
+        self.assertIn("keine Abweichung", self.cli("replay"))
+
+    def test_programs_stay_in_the_area(self):
+        import runner
+        try:
+            import sim
+        except ImportError:
+            self.skipTest("numpy")
+        for name, (reach, _feed) in runner.REACH.items():
+            xy, _ = sim.trajectory(name)
+            a = runner.area(name)
+            for i, ax in enumerate("xy"):
+                inside = xy[(xy[:, i] >= reach[ax][0] - 1e-6).argmax():, i]
+                self.assertLessEqual(inside.max(), reach[ax][1] + 1e-6)
+                self.assertLess(a[ax][0], reach[ax][0])
+                self.assertGreater(a[ax][1], reach[ax][1])
+
+    def screenshot(self, code=0, **shown):
+        f = self.dir / "shot.png"
+        f.write_bytes(b"png")
+        x = self.p["x"] | {k.replace("_", "."): v for k, v in shown.items()}
+        gm = 18.7 - 20 * math.log10(x["P2.004"] * (1 + x["P1.037"]) / (226 * 38.7))
+        return self.cli("analysis", "x", "--image", f, "--gm", f"{gm:.1f}", "--pm", "67", "--fc", "35,4", "--fp", "151.9", "--peak", "2700:-15",
+                        "--inertia", "38.3", "--shown", *[f"{p}={engine.show(p, x[p])}" for p in ("P2.004", "P2.006", "P1.037")], code=code)
 
     def test_whole_session_and_replay(self):
         self.cli("new", "a")
@@ -809,8 +968,13 @@ class Cli(unittest.TestCase):
 
     def reader(self, change=None):
         """Stand-in for ../read_params.py with the values of self.p, in its units."""
-        drives = {d: {p: f"0x{v:X}" if engine.PARAMS[p][2].startswith("hex") else v / 10 if p in ("P2.091", "P2.092") else v * 10
-                      if p == "P1.008" else v for p, v in {**self.p[d], **(change or {}).get(d, {})}.items()} for d in DRIVES}
+        sys.path.insert(0, str(HERE.parents[1]))
+        import read_params
+
+        def shown(p, v):
+            fmt, raw = read_params.PARAMS[p][0], round(v * 10) if engine.PARAMS[p][2] == "dec" else v
+            return f"0x{raw:04X}" if fmt == "hex" else round(raw * fmt, 3)
+        drives = {d: {p: shown(p, v) for p, v in {**self.p[d], **(change or {}).get(d, {})}.items()} for d in DRIVES}
         f = self.dir / "reader.py"
         f.write_text("import sys\nopen(sys.argv[sys.argv.index('--json') + 1], 'w').write(" + repr(json.dumps({"drives": drives})) + ")\n")
         os.environ["TUNE_READER"] = str(f)
@@ -929,7 +1093,7 @@ class Cli(unittest.TestCase):
 
     def test_set_text_has_the_order(self):
         self.cli("new", "a")
-        while json.loads(self.cli("next", "--json"))["kind"] != "SET":
+        while not (s := json.loads(self.cli("next", "--json")))["set"].get("y1"):
             self.follow(1)
         text = self.cli("next")
         order = [text.index(w) for w in ("Maschine AUS", "eintragen", "zurücklesen", "guide/tune.py read", "guide/tune.py params", "Y1 UND Y2", "Maschine bleibt AUS. Es folgt")]

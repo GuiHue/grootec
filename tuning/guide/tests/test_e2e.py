@@ -49,6 +49,8 @@ def session(folder, plant, choice="try-ff", goals=()):
             for d, c in s["set"].items():
                 p[d].update({k: v[1] for k, v in c.items()})
                 tune("params", d, *[f"{k}={engine.show(k, v[1])}" for k, v in c.items()])
+        elif s["kind"] == "ANALYSIS":
+            tune("analysis", "x", "--skip", "Simulation")
         elif s["kind"] == "GATE":
             g = s["gate"]
             c = choice if choice in g["choices"] else "accept"
