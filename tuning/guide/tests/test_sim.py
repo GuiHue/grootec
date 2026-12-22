@@ -94,7 +94,7 @@ class Trajectory(unittest.TestCase):
             self.assertTrue((xy >= 0).all() and (xy <= [672, 1254]).all())
 
     def test_segments(self):
-        for prog in ("x", "y"):
+        for prog in ("x", "y", "x_large", "y_large"):
             _, m = sim.trajectory(prog)
             self.assertEqual(set(m[:, 2]), {0, 10, 21, 22, 23, 24, 30, 40})
         _, m = sim.trajectory("validate")

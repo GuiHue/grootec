@@ -53,7 +53,7 @@ def session(folder, plant, choice="try-ff", goals=()):
             tune("analysis", "x", "--skip", "Simulation")
         elif s["kind"] == "GATE":
             g = s["gate"]
-            c = "run" if g["name"] == "large" else choice if choice in g["choices"] else "accept"
+            c = {"large": "run", "squared": "done"}.get(g["name"]) or (choice if choice in g["choices"] else "accept")
             log.append(f"GATE {g['name']} -> {c}")
             tune("approve", g["name"], c)
         else:

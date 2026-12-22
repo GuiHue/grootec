@@ -25,7 +25,7 @@ encoders can't: belt stretch, backlash, screw error.
 ## Recording
 
 One config `tune-xy.ini` (`run-xy.sh`) for all steps: Z homes to the top first, then Y1 + Y2, then X; Z and A are pinned.
-`record.sh <x|y|xy|validate> [label]` writes `rec-<program>-<label>-<YYYYmmdd-HHMMSS>.csv`, space separated, 1 row per ms:
+`record.sh <x|y|xy|validate|x_large|y_large> [label]` writes `rec-<program>-<label>-<YYYYmmdd-HHMMSS>.csv`, space separated, 1 row per ms:
 
     sample prog ver seg x_pos_cmd x_pos_fb x_ferr_drive x_vel_rpm x_torque_pct y1_pos_cmd ... y1_torque_pct y2_pos_cmd ... y2_torque_pct
 
@@ -43,15 +43,17 @@ Lost samples (halsampler prints "overrun") make a recording unusable. record.sh 
 | 2 | guide_y.ngc | same for Y: 10 scan 527..727 at 3000; 21..24 strokes 527..727; 30: 527..567; 40 |
 | 3 | guide_xy.ngc | centre X336 Y627: lines through the centre, there and back, 100 mm long: 110 (45 deg), 111 (-45), 120 (30), 121 (60) at 6000, 112 (45 deg) at 1500; circles, 3 full turns each: 201/202 R10 F1500, 203/204 R25 F1500, 205/206 R25 F6000, 207/208 R50 F6000, 209/210 R50 F8000 (odd = G3 CCW, even = G2 CW); 300 square 50 x 50 at 3000 with exact corners |
 | 4 | guide_validate.ngc | segments 110, 111, 112, 203, 204, 205, 206, 207, 208 at three places: 1000+seg at (150,250), 2000+seg at (336,627), 3000+seg at (520,1000) |
+| 5 | guide_x_large.ngc | as 1, scan and strokes 100..570, short moves 100..140 |
+| 6 | guide_y_large.ngc | as 2, scan and strokes 200..1050, short moves 200..240 |
 
-For programs 1 and 2 the other axis stands in the middle, moved there by the program itself before seg 10.
+For programs 1, 2, 5 and 6 the other axis stands in the middle, moved there by the program itself before seg 10.
 Every program first goes to the middle (X336 Y627) and swings around it, +-2 to +-50 mm, slow to fast, with seg 0: new gains show there first.
 Every program ends with M68 E0 Q0, M68 E1 Q0, M2. Feed override must be 100 %; metrics reject a recording whose speed is off by > 2 %.
 
 ## Metrics (`metrics.py`): `evaluate(path) -> dict`, raises `Unusable`
 
 ```
-{"method":1,"program":"x|y|xy|validate","version":1,"file":basename,"sha256":hex,"duration_s":f,"notes":[str],
+{"method":1,"program":"x|y|xy|validate|x_large|y_large","range":"small|large","version":2,"file":basename,"sha256":hex,"duration_s":f,"notes":[str],
  "axes":{"x"|"y1"|"y2":{"lag_ms","lcnc_lag_ms","lag_by_speed":[{"speed","lag_ms"}],"overshoot_um","settle_ms","vib_pct","vib_hz",
          "peak_torque_pct","rms_torque_pct","friction_pct","inertia_ratio","inertia_se","inertia_ok"}},
  "gantry":{"skew_um","fight_pct"} | null,
@@ -60,7 +62,7 @@ Every program ends with M68 E0 Q0, M68 E1 Q0, M2. Feed override must be 100 %; m
             "square":{"max_um"} | null} | null}
 ```
 
-- program x: axes x only. y: y1, y2 and gantry. xy, validate: all three axes with lag (from the lines at constant speed), vibration, peak and RMS torque; the
+- program x, x_large: axes x only. y, y_large: y1, y2 and gantry. xy, validate: all three axes with lag (from the lines at constant speed), vibration, peak and RMS torque; the
   other keys None; plus gantry skew and contour.
 - Definitions of lag, overshoot, settling, vibration, inertia, friction: those of `../analyze_axis.py` (METHOD 1), y with the position polynomial of `../analyze_gantry.py`.
   lag_ms from 0x60F4, sign-corrected; lcnc_lag_ms from cmd - fb.
@@ -140,7 +142,7 @@ Overshoot is an exception until CHECK: an untuned machine may overshoot, that is
 than repeat_contour_um above the best value so far; from CHECK on the limit counts.
 In every SET (except a revert to values that were clean) P2.000 <= P2.004 / kvp_kpp_ratio and P2.089 <= p2089_kpp_max * P2.000; if P2.004 falls they fall with it, in the same step.
 
-Order: SETUP, then BASELINE to SPEED for X alone, the same for Y, then BASELINE xy and everything from POSITION on for both.
+Order: SETUP, then BASELINE to SPEED for X alone, GATE `squared` (gantry squared by hand and checked against the reference square; asked once), the same for Y, then BASELINE xy and everything from POSITION on for both.
 
 1. SETUP. All required parameters of all three drives known. Fix first, in one step per item: P2.032 = 0 if it is not 0, 2 or 3 (the other modes change values while measuring); P2.047 digit X = 0 in mode 0;
    y1 = y2 in every value (gains: the smaller one; a notch is taken as a pair from the side where it is deeper; values the drive calculates itself can't be typed, if they differ P2.032 = 0
@@ -177,7 +179,7 @@ Order: SETUP, then BASELINE to SPEED for X alone, the same for Y, then BASELINE 
     drives, lag = (1 - P2.002) / P2.000. Stop at goal or trouble. The best clean step is kept if it passes CHECK and is better than the 2DOF result, otherwise all values go back to it. Then FRICTION again.
     Goal still missed: GATE `goal` (`accept`, or change the goal).
 11. GATE `large` (`run` or `skip`): everything so far ran within 100 mm of the middle. `skip` ends with DONE for the middle only.
-    VALIDATE. Program validate twice, repeatability as in 2, goal at all three places; missed although it was reached before: GATE `goal`. Then DONE: final parameter table, instruction to save all three parameter
+    VALIDATE. Programs x_large and y_large once each, trouble there: STOP. Then program validate twice, repeatability as in 2, goal at all three places; missed although it was reached before: GATE `goal`. Then DONE: final parameter table, instruction to save all three parameter
     files, load test (`metrics.contour_free`, information only).
 
 Step = {"stage","kind":"READ|SET|RECORD|ANALYSIS|GATE|STOP|WAIT|DONE","title","reason","set":{drive:{param:[old,new]}},"record":program|null,"checks":[str],

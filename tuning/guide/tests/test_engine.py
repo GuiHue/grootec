@@ -64,7 +64,7 @@ class Plant:
         return 10 * (100 - p["P2.002"]) / max(p["P2.000"], 1)
 
     def __call__(self, program, params):
-        on = {"x": ("x",), "y": ("y1", "y2")}.get(program, DRIVES)
+        on = engine.SINGLE.get(program, DRIVES)
         axes, t = {}, {}
         for d in on:
             g, p = d[0], params[d]
@@ -74,7 +74,7 @@ class Plant:
             t[d] = self.lag(g, p) + self.jitter()
             axes[d] = {"lag_ms": t[d], "vib_pct": 8.0 if ring else 0.5 + abs(self.jitter()), "vib_hz": 180.0, "peak_torque_pct": 80.0,
                        "rms_torque_pct": 20.0}
-            if program in ("x", "y"):
+            if program in engine.SINGLE:
                 axes[d] |= {"overshoot_um": 50.0 if dof and p["P2.089"] > self.max_crg[g] else 5.0, "settle_ms": 40.0,
                             "friction_pct": self.friction[g], "inertia_ratio": self.j[g] * (1 + self.jitter() / 10),
                             "inertia_se": 0.1, "inertia_ok": self.inertia_ok}
@@ -106,7 +106,7 @@ class Session:
 
     def __init__(self, params=None, plant=None, choices=None, limits=None):
         self.p, self.plant = copy.deepcopy(params or drive_params()), plant or Plant()
-        self.choices = {"ff": "accept", "goal": "accept", "large": "run"} | (choices or {})
+        self.choices = {"ff": "accept", "goal": "accept", "large": "run", "squared": "done"} | (choices or {})
         self.ev = [{"type": "init", "engine": engine.ENGINE, "limits": limits or LIMITS}]
         self.state = engine.fold(self.ev)
         self.steps, self.known = [], (None, None)
@@ -250,7 +250,7 @@ class Baseline(unittest.TestCase):
         s = Session()
         s.run(lambda t: t["record"] == "y")
         n = len(s.ev)
-        s.add({"type": "void", "index": n - 1, "reason": "x"})
+        s.add({"type": "void", "index": n - 2, "reason": "x"})      # n - 1 is the answer that the gantry is square
         self.assertEqual(s.step()["record"], "x")
         s.record()
         self.assertEqual(s.step()["record"], "y")
@@ -296,6 +296,8 @@ class Order(unittest.TestCase):
         first = {p: seen.index(p) for p in ("x", "y", "xy", "validate")}
         self.assertEqual(sorted(first, key=first.get), ["x", "y", "xy", "validate"])
         self.assertEqual(set(seen[:first["y"]]), {"x"})
+        k = next(i for i, x in enumerate(s.steps) if x["record"] == "y")
+        self.assertEqual([x["gate"]["name"] for x in s.steps[:k] if x["gate"]], ["squared"])      # Guido, Dec 22: square first
         self.assertEqual(set(seen[first["y"]:first["xy"]]), {"y"})
         for x in s.sets():
             if x["stage"] in ("MANUAL", "INERTIA", "SPEED"):
@@ -503,14 +505,14 @@ class Gate(unittest.TestCase):
     def test_wrong_answers_are_refused(self):
         lim = {**LIMITS, "goals": [{"name": "a", "um": 3, "feed": 6000}]}
         s = Session(limits=lim)
-        s.run(lambda t: t["kind"] == "GATE")
+        s.run(lambda t: t["kind"] == "GATE" and t["stage"] != "SQUARE")
         for gate, choice in (("ff", "ja"), ("goal", "accept")):
             self.assertIsNotNone(engine.admissible(s.state, {"type": "approve", "gate": gate, "choice": choice}))
 
     def test_easier_goal_opens_the_gate(self):
         lim = {**LIMITS, "goals": [{"name": "a", "um": 3, "feed": 6000}]}
         s = Session(limits=lim)
-        s.run(lambda t: t["kind"] == "GATE")
+        s.run(lambda t: t["kind"] == "GATE" and t["stage"] != "SQUARE")
         s.add({"type": "goal", "um": 80, "feed": 6000})
         self.assertEqual(s.step()["stage"], "VALIDATE")
 
@@ -581,9 +583,26 @@ class Validate(unittest.TestCase):
         self.assertEqual((end["kind"], [x for x in s.steps if x["record"] == "validate"]), ("DONE", []))
         self.assertIn("in der Mitte", end["reason"])
 
+    def test_large_range_one_axis_after_the_other_then_both(self):
+        s = Session()
+        s.run(lambda t: (t["gate"] or {}).get("name") == "large")
+        k = len(s.steps)
+        self.assertFalse([x for x in s.steps if "large" in (x["record"] or "")])
+        self.assertEqual(s.run()["kind"], "DONE")
+        seen = [x["record"] for x in s.steps[k:] if x["kind"] == "RECORD"]
+        self.assertEqual(seen, ["x_large", "y_large", "validate", "validate"])
+
+    def test_trouble_in_the_large_range_stops_before_the_next_program(self):
+        s = Session()
+        s.run(lambda t: t["record"] == "y_large")
+        s.plant.max_gain["y"] = 0
+        end = s.run()
+        self.assertEqual((end["kind"], end["stage"]), ("STOP", "VALIDATE"))
+        self.assertNotIn("validate", [x["record"] for x in s.steps])
+
     def test_one_bad_place_asks(self):
         s = Session(plant=Plant(place3=95.0))
-        end = s.run(lambda t: t["kind"] == "GATE" and t["gate"]["name"] != "large")
+        end = s.run(lambda t: t["kind"] == "GATE" and t["gate"]["name"] not in ("large", "squared"))
         self.assertEqual(end["gate"]["name"], "goal")
         self.assertIn("(520, 1000)", end["reason"])
 
@@ -882,8 +901,8 @@ class Cli(unittest.TestCase):
                 self.cli("add", self.recording(s["record"]), "--noise", "no")
             elif s["kind"] == "ANALYSIS":
                 self.screenshot()
-            elif s["kind"] == "GATE" and s["gate"]["name"] == "large":
-                self.cli("approve", "large", "run")
+            elif s["kind"] == "GATE" and s["gate"]["name"] in ("large", "squared"):
+                self.cli("approve", s["gate"]["name"], s["gate"]["choices"][0])
             else:
                 return s
         return s

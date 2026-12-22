@@ -22,7 +22,8 @@ OUT = 10             # mm the area is wider than what the program does
 WAIT_HOME = 900      # s for: start LinuxCNC, machine on, home all
 # what each program reaches in machine coordinates (nc/guide_*.ngc, checked by tests/test_runner.py), highest feed
 REACH = {"x": ({"x": (236, 436), "y": (627, 627)}, 9000), "y": ({"x": (336, 336), "y": (527, 727)}, 9000),
-         "xy": ({"x": (286, 386), "y": (577, 677)}, 8000), "validate": ({"x": (100, 570), "y": (200, 1050)}, 6000)}
+         "xy": ({"x": (286, 386), "y": (577, 677)}, 8000), "validate": ({"x": (100, 570), "y": (200, 1050)}, 6000),
+         "x_large": ({"x": (100, 570), "y": (627, 627)}, 9000), "y_large": ({"x": (336, 336), "y": (200, 1050)}, 9000)}
 TRIPS = {1: "Moment zu hoch", 2: "Schleppfehler zu groß", 3: "Achse schwingt", 4: "erlaubten Bereich verlassen",
          5: "Startskript hat nicht mehr geantwortet"}
 AXIS = {0: "X", 1: "Y1", 2: "Y2", 3: "Z"}
@@ -67,8 +68,8 @@ def area(program):
 def run_block(program):
     f = program_file(program)
     return {"program": f"nc/{f.name}", "program_sha256": sha(f),
-            "axes": {"x": "X", "y": "Y1 + Y2"}.get(program, "X, Y1 + Y2")
-            + (". Vorher fahren X und Y mit 50 mm/s in die Mitte" if program in ("x", "y") else ""),
+            "axes": {"x": "X", "y": "Y1 + Y2", "x_large": "X", "y_large": "Y1 + Y2"}.get(program, "X, Y1 + Y2")
+            + (". Vorher fahren X und Y mit 50 mm/s in die Mitte" if program not in ("xy", "validate") else ""),
             "max_feed": f"{REACH[program][1]} mm/min", "area_abs_mm": area(program),
             "before": "Tisch leer, kein Werkzeug in der Spindel, Z oben. Not-Aus in der Hand"}
 
