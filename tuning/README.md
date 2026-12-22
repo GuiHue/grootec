@@ -18,6 +18,7 @@ everything else (spindle, air, TLS, probe, pendant, Probe Basic) is out. GUI: st
 | `test_write_params.py` | tests of the above against simulated drives |
 | `analyze_axis.py <csv>` | evaluate a `capture.sh` recording, always with the same method; `--compare` checks it against an earlier result |
 | `run-xy.sh`, `record.sh`, `nc/guide_*.ngc`, `guide/` | guided tuning of X, Y and the XY plane, see [guide/README.md](guide/README.md) |
+| `guard.hal`, `../components/tune_guard.comp` | real-time shutdown for the guided tuning, install once: `sudo halcompile --install components/tune_guard.comp` |
 | `results/` | results kept for comparison, e.g. the X baseline |
 
 Claude Code: start it in the repo root and ask for the analysis. The skill `.claude/skills/servo-analysis`

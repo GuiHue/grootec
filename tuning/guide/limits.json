@@ -5,6 +5,7 @@
  "overshoot_um": 30,
  "peak_torque_pct": 200,
  "inertia_dev": 0.15,
+ "inertia_check_dev": 0.10,
  "inertia_step": 1.6,
  "speed_step": 1.2,
  "speed_bw_target_hz": 50,

@@ -152,7 +152,7 @@ for ax, tuned in TUNE.items():
     AX = ax.upper()
     out = HEAD.format(AX=AX, COUNTS="\n".join(f"COUNTS_J{j} = {counts[j]:.6f}" for j in JOINTS))
     if ax == "xy":
-        out = HEAD_XY + out[out.index("[EMC]"):]
+        out = HEAD_XY + out[out.index("[EMC]"):].replace("HALFILE = tuning.hal\n", "HALFILE = tuning.hal\nHALFILE = guard.hal\n")
     out += "[KINS]\n" + sections["KINS"] + "\n"
     out += "[TRAJ]\n" + setkey(sections["TRAJ"], "POSITION_FILE", "tune-position.txt") + "\n"
     for letter, joints in (("X", [0]), ("Y", [1, 2]), ("Z", [3]), ("A", [4])):

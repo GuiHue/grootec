@@ -37,7 +37,7 @@ PARAMS = {
     "P2.007": (0, 100, "int", "Drehzahl-Vorsteuerung (%)"),
     "P2.023": (50, 5000, "int", "Notch 1 Frequenz (Hz)"),
     "P2.024": (0, 40, "int", "Notch 1 Dämpfung (-dB)"),
-    "P2.025": (0, 100, "dec", "Tiefpass Resonanz (ms)"),
+    "P2.025": (0, 100, "dec", "Tiefpass Resonanz (1000/x Hz)"),
     "P2.026": (0, 1023, "int", "Störunterdrückung"),
     "P2.031": (1, 50, "int", "Bandbreitenstufe"),
     "P2.032": (0, 6, "int", "Verstärkungsmodus"),
@@ -46,7 +46,7 @@ PARAMS = {
     "P2.045": (50, 5000, "int", "Notch 3 Frequenz (Hz)"),
     "P2.046": (0, 40, "int", "Notch 3 Dämpfung (-dB)"),
     "P2.047": (0, 0x01F2, "hex4", "Automatische Resonanzunterdrückung"),
-    "P2.049": (0, 100, "dec", "Drehzahlfilter (ms)"),
+    "P2.049": (0, 100, "dec", "Drehzahlfilter (1000/x Hz)"),
     "P2.053": (0, 1023, "int", "Lageregler Integral"),
     "P2.089": (1, 2000, "int", "Befehlsantwort (2DOF)"),
     "P2.090": (500, 1999, "int", "Störunterdrückung (2DOF)"),
@@ -248,6 +248,9 @@ def apply(state, ev, n):
                 x = v.get(k)
                 if isinstance(x, bool) or not isinstance(x, (int, float)) or not lo <= x <= hi:
                     raise StateError(f"System Analysis: {k} fehlt oder liegt außerhalb von {lo} bis {hi}.")
+            jl = v.get("inertia")
+            if jl is not None and (isinstance(jl, bool) or not isinstance(jl, (int, float)) or not 0 <= jl <= 200):
+                raise StateError("Die Trägheit aus ASDA-Soft muss zwischen 0 und 200 liegen.")
             for f, _db in v.get("peaks") or []:
                 if not 1 <= f <= 5000:
                     raise StateError("System Analysis: Die Resonanzfrequenz muss zwischen 1 und 5000 Hz liegen.")
@@ -424,6 +427,7 @@ class Run:
         self.given = {d: set() for d in DRIVES}
         self.caps = {"x": {}, "y": {}}           # values that caused trouble; survive a restart
         self.timeline = []
+        self.jl_noted = False
         self.ana = None                          # newest System Analysis of X with the loop values it was made with
         self.reset()
 
@@ -713,8 +717,9 @@ class Run:
         c[key] = min(value, c.get(key, math.inf))
 
     def filters(self, kvp, start):
-        """P2.025 <= 1000 / (6 bw) [5.6], P2.049 <= 1000 / (8 bw) [5.7.3.1], both in ms and never raised."""
-        return {"P2.025": min(start["P2.025"], max(0.1, down(1000 / (6 * bw(kvp)), 0.1))),       # 0 would switch it off
+        """P2.025 and P2.049 <= 1000 / (8 bw), never raised. Both are shown in ms, but the cutoff is 1000 / value Hz [5.7.2], so this
+        keeps it at 8 times the bandwidth, which is also what the drive picks itself in mode 3. The limit in [5.6] is 6 times."""
+        return {"P2.025": min(start["P2.025"], max(0.1, down(1000 / (8 * bw(kvp)), 0.1))),       # 0 would switch it off
                 "P2.049": min(start["P2.049"], max(0.1, down(1000 / (8 * bw(kvp)), 0.1)))}
 
     # ---- stages
@@ -894,6 +899,12 @@ class Run:
                 self.note(f"{NAME[g]}: Trägheit nicht sicher messbar, P1.037 bleibt bei {show('P1.037', self.v(g, 'P1.037'))}.", s)
                 return
             m, cur, kvp = sum(a["inertia_ratio"] for a in ax) / len(ax), self.v(g, "P1.037"), self.v(g, "P2.004")
+            jl = (self.ana or {}).get("v") and self.ana["v"].get("inertia") if g == "x" else None
+            if jl is not None and not self.jl_noted:
+                self.jl_noted, off = True, abs(jl - m) / (1 + m)
+                self.note(f"X: Trägheit aus ASDA-Soft {de(jl)}, aus der Aufnahme {de(m)}. " + (
+                    "Beide passen zusammen." if off <= L["inertia_check_dev"] else
+                    f"Das sind {de(100 * off, 0)} % Unterschied. Es gilt die Aufnahme; Riemenspannung und Klemmung der Riemenscheiben prüfen."), s)
             goal = min(max(half_up(m * 10) / 10, 0), PARAMS["P1.037"][1])
             if abs(m - cur) <= L["inertia_dev"] * (1 + cur) or goal == cur:
                 return
@@ -947,7 +958,7 @@ class Run:
             r = self.try_change(
                 s, f"{NAME[g]}: Drehzahlregler P2.004 = {new}",
                 f"Bandbreite jetzt {de(bw(kvp))} Hz, neu {de(bw(new))} Hz, Ziel {de(bw(ceiling))} Hz. P2.006 = Bandbreite [5.5.9.3]; "
-                "die Filter P2.025 und P2.049 dürfen dafür nicht zu langsam sein [5.6, 5.7.3].",
+                "die Filter P2.025 und P2.049 dürfen dafür nicht zu langsam sein [5.7.2, 5.7.3].",
                 package(new), g, on_trouble=lambda new=new: self.cap(g, "gain", new * j), restore=restore)
             if r is None:
                 return
@@ -960,8 +971,8 @@ class Run:
             if self.v(g, "P2.006") > 1.5 * bw(lower):
                 vals["P2.006"] = max(1, half_up(bw(lower)))
             self.try_change(s, f"{NAME[g]}: Regler an die Handbuchregeln anpassen",
-                            f"Bei {de(bw(lower))} Hz Bandbreite: P2.006 höchstens 1,5 × Bandbreite [5.6], P2.025 höchstens "
-                            f"{de(1000 / 6 / bw(lower))} ms [5.6], P2.049 höchstens {de(1000 / 8 / bw(lower))} ms [5.7.3], aktive Notch-Filter "
+                            f"Bei {de(bw(lower))} Hz Bandbreite: P2.006 höchstens 1,5 × Bandbreite [5.6], P2.025 und P2.049 höchstens "
+                            f"{de(1000 / 8 / bw(lower))} [5.7.2, 5.7.3], aktive Notch-Filter "
                             "mindestens bei der doppelten Bandbreite [5.7.1].", self.both(g, self.legal(g, vals)), g)
 
     def position(self):
