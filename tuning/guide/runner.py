@@ -1,6 +1,6 @@
-"""One approved test run: values into the drives, wait for the user's homing, start the recording and the program, watch it.
+"""One approved test run: values into the drives, wait for the user's homing, load the program, record and watch it.
 
-Used by `tune.py step PLAN.json --write` and nothing else. Also the only place that starts motion.
+Used by `tune.py step PLAN.json --write` and nothing else. It never starts motion: the user presses Cycle Start, always.
 Texts are German (read at the machine).
 """
 import fcntl
@@ -20,9 +20,8 @@ TUNING = HERE.parent
 MARGIN = 40          # mm the permitted area stays away from the travel limits of tune-xy.ini
 OUT = 10             # mm the area is wider than what the program does
 WAIT_HOME = 900      # s for: start LinuxCNC, machine on, home all
-COUNTDOWN = 10       # s between "everything is ready" and the first move
 # what each program reaches in machine coordinates (nc/guide_*.ngc, checked by tests/test_runner.py), highest feed
-REACH = {"x": ({"x": (50, 620), "y": (627, 627)}, 9000), "y": ({"x": (336, 336), "y": (50, 1200)}, 9000),
+REACH = {"x": ({"x": (236, 436), "y": (627, 627)}, 9000), "y": ({"x": (336, 336), "y": (527, 727)}, 9000),
          "xy": ({"x": (286, 386), "y": (577, 677)}, 8000), "validate": ({"x": (100, 570), "y": (200, 1050)}, 6000)}
 TRIPS = {1: "Moment zu hoch", 2: "Schleppfehler zu groß", 3: "Achse schwingt", 4: "erlaubten Bereich verlassen",
          5: "Startskript hat nicht mehr geantwortet"}
@@ -179,13 +178,6 @@ def execute(program, limits, label, say):
 
 def _execute(program, limits, label, say):
     mill = wait_ready(say)
-    say(f"Alles bereit. Programm {program} startet in {COUNTDOWN} s. Not-Aus in die Hand. Abbrechen: Maschine AUS (F2)")
-    mill.c.display_msg(f"Testlauf {program} startet in {COUNTDOWN} s. Abbrechen: F2")
-    for _ in range(COUNTDOWN * 2):
-        time.sleep(0.5)
-        if mill.missing():
-            raise Problem("Während des Countdowns abgebrochen. Es ist nichts gefahren.")
-
     l, s, c = mill.l, mill.s, mill.c
     rec, moved, old = None, False, {}
     signal.signal(signal.SIGTERM, signal.default_int_handler)
@@ -216,32 +208,28 @@ def _execute(program, limits, label, say):
             raise Problem("Die Aufzeichnung startet nicht:\n  " + "\n  ".join(lines[-6:]))
 
         beat = False
-        mill.setp("tune-guard.heartbeat", int(beat))
-        mill.setp("tune-guard.armed", 1)
-        if mill.missing():
-            raise Problem("Die Maschine ist nicht mehr bereit. Es ist nichts gefahren.")
-        moved = True
-        c.auto(l.AUTO_RUN, 0)
-        say("Programm läuft.")
-        t0, started = time.time(), False
+        started = False
+        name = program_file(program).name
+        say(f"JETZT DU: Not-Aus in die Hand. {name} ist geladen, starte es in LinuxCNC (R). Vorschub 100 %.")
+        c.display_msg(f"Aufzeichnung bereit. {name} jetzt starten (R).")
         while True:
             time.sleep(0.2)
             beat = not beat
             mill.setp("tune-guard.heartbeat", int(beat))
             s.poll()
+            if not started and s.interp_state != l.INTERP_IDLE:
+                mill.setp("tune-guard.armed", 1)
+                started = moved = True
+                say("Programm läuft.")
             t = mill.trip()
             if t:
                 raise Problem(f"ABSCHALTUNG: {t[1]}. Die Maschine ist aus.", moved=True, trip=t[0])
             if not s.enabled:
-                raise Problem("Die Maschine wurde während des Laufs ausgeschaltet.", moved=True)
-            if s.interp_state != l.INTERP_IDLE:
-                started = True
-            elif started and s.inpos:
+                raise Problem("Die Maschine wurde ausgeschaltet.", moved=moved)
+            if started and s.interp_state == l.INTERP_IDLE and s.inpos:
                 break
-            elif not started and time.time() - t0 > 10:
-                raise Problem("LinuxCNC hat das Programm nicht gestartet. Meldung in LinuxCNC beachten.", moved=True)
             if rec.poll() is not None and rec.returncode:
-                raise Problem("Die Aufzeichnung ist während des Laufs ausgefallen.", moved=True)
+                raise Problem("Die Aufzeichnung hat aufgehört: " + " ".join(rec.stdout.read().splitlines()[-2:]), moved=moved)
         mill.setp("tune-guard.armed", 0)                      # standing still again, nothing to watch over any more
         try:
             rest = rec.communicate(timeout=60)[0].splitlines()

@@ -50,7 +50,7 @@ def describe_plan(path, with_run):
     text = f"{describe(plan['changes'])}\nReason: {plan['reason']}"
     if with_run:
         run = "\n".join(f"  {k}: {v if isinstance(v, str) else json.dumps(v)}" for k, v in plan["run"].items())
-        text += f"\nTHE MACHINE THEN MOVES. Hand on the E-stop.\n{run}"
+        text += f"\nTHEN YOU START THE TEST RUN YOURSELF. Hand on the E-stop.\n{run}"
     return text
 
 

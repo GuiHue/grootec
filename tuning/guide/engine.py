@@ -14,7 +14,7 @@ import json
 import math
 
 ENGINE = 1                       # raise when a rule changes: `replay` of an older session then shows differences
-PROGRAM_VERSION = 1              # version of nc/guide_*.ngc the rules were written for
+PROGRAM_VERSION = 2              # version of nc/guide_*.ngc the rules were written for
 DRIVES = ("x", "y1", "y2")
 GROUPS = {"x": ("x",), "y": ("y1", "y2")}
 NAME = {"x": "X", "y": "Y1 und Y2", "y1": "Y1", "y2": "Y2"}
@@ -1253,6 +1253,26 @@ class Run:
 
     def validate(self):
         s = "VALIDATE"
+        sc, item = self.score()                  # clean in the middle with these values, otherwise we wouldn't be here
+        large = self.gate(s, "large", ["run", "skip"], "Entscheidung: Prüfung im großen Bereich",
+                          f"In der Mitte ist alles sauber, größter Fehler: {self.worst(item)}. Bisher fuhren X und Y nur ±100 mm um die Mitte.",
+                          ["run: dieselben Werte an drei Stellen prüfen, X 100 bis 570 und Y 200 bis 1050. Der Tisch muss dort überall frei sein.",
+                           "skip: hier aufhören. Ob es am Rand genauso gut ist, bleibt offen."])
+        if large == "run":
+            sc, item = self.validate_large(s)
+        self.analysis(s, "Der Drehzahlregler von X hat sich seit der letzten Analyse geändert. Sie gehört zum Endstand dazu.")
+        step = make_step(
+            s, "DONE", "Fertig" if sc <= 1 else "Fertig, Ziel nicht erreicht",
+            f"Größter Fehler: {self.worst(item)}." + (" Das Ziel ist " + ("an allen drei Stellen" if large == "run" else "in der Mitte") + " erreicht."
+                                                      if sc <= 1 else " Das Ergebnis wurde so angenommen."),
+            checks=["Die Werte dauerhaft sichern: ./write_params.py save x --write und ./write_params.py save y1 y2 --write",
+                    "In der Antriebssoftware die Parameter von X, Y1 und Y2 jeweils in eine Datei sichern.",
+                    "Zum Schluss ein echtes Teil fräsen und nachmessen: Last beim Zerspanen, Riemendehnung und Umkehrspiel sind in diesen "
+                    "Messungen nicht enthalten."])
+        while True:
+            self.idle(step, safe=True)
+
+    def validate_large(self, s):
         a, b = self.ensure(s, "validate", 2, "Abnahme an drei Stellen, Programm validate",
                            "Zeigt, ob das Ergebnis im ganzen Arbeitsraum gilt und sich wiederholt.")
         self.same(s, a, b)
@@ -1263,16 +1283,7 @@ class Run:
                       f"Größter Fehler an der Stelle X/Y {place}: {self.worst(item)}. In der Mitte war es besser, das deutet auf die Mechanik "
                       "an dieser Stelle hin.", ["accept: Ergebnis so behalten.", "Oder das Ziel ändern: guide/tune.py goal --um ... --feed ...",
                                                f"Oder nach einer Reparatur beide Aufnahmen ungültig machen (guide/tune.py void {a['n']} --reason \"...\", dann {b['n']}) und neu aufnehmen."])
-        self.analysis(s, "Der Drehzahlregler von X hat sich seit der letzten Analyse geändert. Sie gehört zum Endstand dazu.")
-        step = make_step(
-            s, "DONE", "Fertig" if sc <= 1 else "Fertig, Ziel nicht erreicht",
-            f"Größter Fehler bei der Abnahme: {self.worst(item)}." + (" Das Ziel ist an allen drei Stellen erreicht." if sc <= 1 else
-                                                                       " Das Ergebnis wurde so angenommen."),
-            checks=["In der Antriebssoftware die Parameter von X, Y1 und Y2 jeweils in eine Datei sichern.",
-                    "Zum Schluss ein echtes Teil fräsen und nachmessen: Last beim Zerspanen, Riemendehnung und Umkehrspiel sind in diesen "
-                    "Messungen nicht enthalten."])
-        while True:
-            self.idle(step, safe=True)
+        return sc, item
 
 
 def trace(state):

@@ -1,7 +1,8 @@
 # Geführtes Tuning: erst X, dann Y1 + Y2, dann XY
 
-Claude Code auf dem Maschinenrechner schlägt eine Änderung vor und begründet sie. Du gibst sie frei. Dann schreibt Claude die Werte,
-startet genau einen Testlauf und wertet ihn aus. Du hältst dabei den Not-Aus in der Hand.
+Claude Code auf dem Maschinenrechner schlägt eine Änderung vor und begründet sie. Du gibst sie frei. Dann schreibt Claude die Werte und lädt
+das Testprogramm. **LinuxCNC, Referenzfahrt und Testlauf startest immer nur du**, mit dem Not-Aus in der Hand. Claude nimmt auf, wertet aus und kommt von
+selbst mit dem nächsten Vorschlag, bis die Ziele erreicht sind oder weitere Runden nichts mehr bringen.
 Entscheiden tut `tune.py` nach festen Regeln: gleiche Daten, gleiche Schritte. Regeln: [SPEC.md](SPEC.md), Grenzwerte: `limits.json`.
 
 Ziel, gemessen an den Motorgebern: 0,03 mm bis 1,5 m/min (Aluminium) und 0,10 mm bis 6 m/min (Holz, Kunststoff).
@@ -32,22 +33,26 @@ Dann: „Starte das Tuning“. Vorher die Parameter aller Antriebe in ASDA-Soft 
 3. Du gibst den Befehl frei. Das gilt für genau diese Werte und **einen** Lauf.
 4. Die Werte werden geschrieben und zurückgelesen.
 5. **Du** startest LinuxCNC (`tuning/run-xy.sh`), F1, F2, Home All. Z fährt zuerst hoch.
-6. **10 Sekunden nachdem alles referenziert ist, startet der Testlauf von selbst.** Abbrechen: F2 oder Not-Aus.
-7. Claude fragt, ob etwas gepfiffen oder gebrummt hat, wertet aus und nennt den nächsten Schritt.
+6. Das Testprogramm ist dann geladen, die Aufzeichnung wartet (15 Minuten). **Du** startest es (Taste R), Vorschub 100 %.
+7. Claude wertet aus und zeigt den nächsten Vorschlag. Hat es gepfiffen oder gebrummt, sag es, bevor du freigibst.
 
 Vor jedem Lauf: Tisch leer, kein Werkzeug in der Spindel, Z oben. Die INI kennt keine Spannmittel.
 
 ## Fahrbereiche (Maschinenkoordinaten, mm)
 
-| Programm | fährt | erlaubt | höchstens | Dauer |
-|---|---|---|---|---|
-| x | X 50 bis 620, Y 627 | X 40 bis 630 | 9 m/min | 2 min |
-| y | Y 50 bis 1200, X 336 | Y 40 bis 1210 | 9 m/min | 3,5 min |
-| xy | X 286 bis 386, Y 577 bis 677 | je 10 mm mehr | 8 m/min | 3 min |
-| validate | X 100 bis 570, Y 200 bis 1050 | je 10 mm mehr | 6 m/min | 5 min |
+Getunt wird im **kleinen Bereich**, höchstens ±100 mm um die Achsmitte (X 336, Y 627). Den **großen Bereich** bietet der Ablauf erst am Ende an, mit denselben
+Werten, nach sauberen Läufen in der Mitte und mit eigener Freigabe.
 
-Grundlage sind die Grenzen der INI (X 0 bis 672, Y 0 bis 1254) mit mindestens 40 mm Abstand. Jeder Lauf beginnt in der Mitte
-(X 336, Y 627) und pendelt mit 2, 10, 30 und 50 mm, bevor die Messung anfängt.
+| Programm | fährt | Abschaltung bei | höchstens |
+|---|---|---|---|
+| x | X 236 bis 436, Y 627 | X 226 / 446 | 9 m/min |
+| y | Y 527 bis 727, X 336 | Y 517 / 737 | 9 m/min |
+| xy | X 286 bis 386, Y 577 bis 677 | 10 mm weiter | 8 m/min |
+| validate (groß) | X 100 bis 570, Y 200 bis 1050 | 10 mm weiter | 6 m/min |
+
+Vorher fährt die Maschine mit 50 mm/s von der Referenzposition in die Mitte. Dort pendelt sie mit 2, 10, 30 und 50 mm, bevor die Messung anfängt.
+Bei 9 m/min bleiben auf 200 mm rund 1 s mit gleichmäßigem Tempo.
+Außengrenze für alle Programme: 40 mm Abstand zu den Grenzen der INI (X 0 bis 672, Y 0 bis 1254).
 
 ## Die Abschaltung
 

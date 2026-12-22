@@ -9,8 +9,8 @@ they stand at the machine. Rules and reasons: `tuning/guide/SPEC.md`; read it be
 
 ## What you must not do
 
-- Change drives or move the machine in any way except the one command that `guide/tune.py plan` prints. No `ethercat download`, `halcmd setp/sets/net`,
-  MDI, homing, `linuxcnc.command`, no other program, no own script for it. Starting LinuxCNC, machine on and Home All are the user's.
+- Start motion, or change drives in any way except the one command that `guide/tune.py plan` prints. No `ethercat download`, `halcmd setp/sets/net`,
+  MDI, homing, `linuxcnc.command`, no own script for it. Starting LinuxCNC, machine on, Home All and **every program start** are the user's, always.
 - Run that command without having shown the user the plan first. One approval = this set of values and one run. A refused or failed run needs a new plan.
 - Decide yourself. No parameter value, limit or evaluation of your own; no edit of plans, `limits.json`, `engine.py`, `metrics.py`, `runner.py`,
   the guard or `sessions/` during a session. If you think a step is wrong, say why and let the user decide; don't work around the tool.
@@ -32,15 +32,17 @@ Work in `tuning/` (`cd tuning`), Claude Code started in the repo root. `guide/tu
 | WAIT | say exactly which drive and parameter differs; `guide/tune.py read` after it is corrected |
 | DONE | `guide/tune.py replay`, `report`; then `./write_params.py save x --write` and `save y1 y2 --write` (each needs the user's yes); offer to commit `sessions/<name>/` |
 
-**A round with a test run**
+**A round with a test run.** The user says "tune the axis" once. After that keep going by yourself: every evaluation is followed at once by the next plan, until GATE, STOP,
+ANALYSIS or DONE needs the user. Don't ask "shall I go on?".
 
-1. `guide/tune.py plan`. Show the user: old and new values, why, which axes move, the permitted area. Ask for: table clear, no tool in the spindle,
-   E-stop in hand. If values change, LinuxCNC must be closed first.
-2. Say before you ask for the approval: "Danach startest du LinuxCNC, F1, F2, Home All. 10 Sekunden später fährt die Maschine von selbst."
+1. `guide/tune.py plan`. Show the user: old and new values, why, which axes move, the permitted area. With it: table clear there, no tool in the spindle,
+   E-stop in hand, LinuxCNC closed if values change.
+2. Say what they do after the approval: start LinuxCNC (`tuning/run-xy.sh`), F1, F2, Home All, then start the loaded program (R). **You never start it.** Homing is the first motion
+   with new values, so the E-stop belongs in the hand then too.
 3. Run the printed command `./guide/tune.py step guide/sessions/<name>/plans/NNN.json --write` as a Bash call of its own, nothing chained, **in the background**
-   (`run_in_background`), because it waits for homing and takes up to 20 minutes. The permission prompt is the approval.
-4. When it has ended: ask "Hat etwas gepfiffen oder gebrummt?" Don't assume "no", the answer changes the decision. Then `guide/tune.py add <csv> --noise yes|no`.
-5. Two or three lines with the key figures and what they mean, then the next step.
+   (`run_in_background`), because it waits for the user. The permission prompt is the approval. It records and evaluates by itself.
+4. When it has ended: two or three lines with the key figures and what they mean. Then directly the next plan, with the line "Hat es gepfiffen oder gebrummt? Dann sag es
+   jetzt, statt freizugeben." If yes: `guide/tune.py observe --noise yes` and plan again.
 
 A plan without a run (setup, mode change) prints `./write_params.py --plan ... --write` instead; afterwards `guide/tune.py read`.
 
