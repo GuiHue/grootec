@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "ask": [
+      "Bash(*write_params.py *--write*)",
+      "Bash(*tune.py step *--write*)"
+    ],
+    "deny": [
+      "Bash(ethercat download *)",
+      "Bash(ethercat reg_write *)",
+      "Bash(ethercat sii_write *)",
+      "Bash(ethercat foe_write *)",
+      "Bash(ethercat soe_write *)",
+      "Bash(ethercat alias *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_params.py\"",
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}

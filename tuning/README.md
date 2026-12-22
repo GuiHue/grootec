@@ -14,6 +14,8 @@ everything else (spindle, air, TLS, probe, pendant, Probe Basic) is out. GUI: st
 | `nc/tune_y_gantry.ngc`, `capture-gantry.sh`, `analyze_gantry.py` | Y1+Y2 together: test run, recording of both drives, evaluation (see "Tuning the Y gantry") |
 | `capture.sh <x\|y1\|y2\|z\|a> [n]` | record n servo cycles (1 ms) to CSV while a test move runs |
 | `read_params.py [axis ...]` | read P1.037, P2.xxx etc. of the A3 drives over EtherCAT, side by side; warns when Y1 and Y2 differ; read only; `--json` saves them |
+| `write_params.py <drive:Pn.nnn=old:new ...>` | change tuning parameters of the A3 drives after approval, see "Writing drive parameters" |
+| `test_write_params.py` | tests of the above against simulated drives |
 | `analyze_axis.py <csv>` | evaluate a `capture.sh` recording, always with the same method; `--compare` checks it against an earlier result |
 | `run-xy.sh`, `record.sh`, `nc/guide_*.ngc`, `guide/` | guided tuning of X, Y and the XY plane, see [guide/README.md](guide/README.md) |
 | `results/` | results kept for comparison, e.g. the X baseline |
@@ -54,6 +56,27 @@ halscope: add the signals above, trigger on `<j>-vel-rpm`.
 - [Likely] 0x60F4 is in PUU and 0x606C in 0.1 rpm, as the lcec DeASDA driver assumes for 0x606C.
   Check: jog at a known feed and compare `actual-velocity-rpm` with the expected motor rpm.
 - Fallback: `../grootec-axes.ini` runs the axes with the normal DeASDA drivers (no 0x60F4).
+
+## Writing drive parameters
+
+```
+./write_params.py y1:P2.031=19:20 y2:P2.031=19:20            # check, writes nothing
+./write_params.py y1:P2.031=19:20 y2:P2.031=19:20 --write    # write after approval, read back
+./write_params.py save y1 y2 --write                         # keep the values after a power cycle
+```
+
+- **Approval:** in a terminal you type `yes`. In Claude Code it is the permission prompt, which shows old and new
+  values, and for a plan file also the reason and the test run. The rules are in `../.claude/settings.json` and
+  `../.claude/hooks/guard_params.py`. They only load when Claude Code is started in the repo root; otherwise
+  the script refuses. They stop mistakes, not a program that hides what it does.
+- **Limits:** LinuxCNC closed, all A3 servos off, only the parameters and ranges in `LIMITS`, gains at most +25 % per
+  call, Y1 and Y2 always the same. On an error it puts the old values back.
+- **Temporary:** the script sets P2.030 = 5, so nothing reaches the EEPROM until `save`. A power cycle restores the
+  last saved values. This also holds for values typed into ASDA-Soft while P2.030 is 5.
+- **Try the approval once before relying on it:** let Claude Code run a `--write` command and answer No. The values
+  must be shown, and `read_params.py` must still give the old ones. The hook was only tested by calling it directly.
+- **Not verified on the drives:** P2.030 = 5 and 8 over EtherCAT, writing P1.037 (32 bit), `ethercat master` as the
+  test for a running LinuxCNC. Written so far: P2.089 on X by hand (Dec 22, 2026).
 
 ## Tuning the Y gantry (Y1 + Y2)
 
