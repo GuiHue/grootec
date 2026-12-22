@@ -7,6 +7,8 @@
     ./tune.py next                           the one next step
     ./tune.py params x P2.000=56 P2.004=226  values READ BACK from the drive (x, y1, y2 or y = both sides)
     ./tune.py add <csv> --noise yes|no       evaluate and store a recording; noise = whistling or humming heard?
+    ./tune.py params x --file x.txt          the same from a text file, one "P2.000 56" per line
+    ./tune.py abort --reason "..."           the run was stopped because of noise or shaking: counts as trouble, takes the change back
     ./tune.py observe --noise yes|no         correct the noise answer of the newest recording
     ./tune.py goal --um 20 --feed 1500       contour goal for 1500, 6000 or 8000 mm/min
     ./tune.py approve <gate> <choice>        ./tune.py void <n> --reason "..."
@@ -174,7 +176,8 @@ def evaluate(path):
     try:
         return metrics.evaluate(str(path))
     except metrics.Unusable as e:
-        raise Refused(f"AUFNAHME UNBRAUCHBAR: {e}\nEs wurde nichts gespeichert. Bitte dieselbe Aufnahme wiederholen.", 2) from None
+        raise Refused(f"AUFNAHME UNBRAUCHBAR: {e}\nEs wurde nichts gespeichert. Bitte dieselbe Aufnahme wiederholen.\n"
+                      "Hat die Maschine dabei laut gepfiffen oder gerüttelt: nicht wiederholen, sondern ./tune.py abort --reason \"...\"", 2) from None
 
 
 # ------------------------------------------------------------------ texts
@@ -230,7 +233,7 @@ def step_text(step):
         p = step["record"]
         out += ["1. In einem zweiten Terminal die Aufzeichnung starten:", "", f"     cd {HERE.parent}", f"     ./record.sh {p}", "",
                 f"2. In LinuxCNC (gestartet mit ./run-xy.sh) nc/guide_{p}.ngc laden und starten. Vorschub-Override 100 %. Hand am Not-Aus.",
-                "3. Hinhören: Pfeift oder brummt etwas?", "4. Nach dem Programmende auswerten:", "",
+                "3. Hinhören: Pfeift oder brummt etwas? Bei lautem Pfeifen oder Rütteln Not-Aus, dann: guide/tune.py abort --reason \"...\"", "4. Nach dem Programmende auswerten:", "",
                 "     guide/tune.py add <Datei> --noise yes|no"]
     elif k == "READ":
         out += ["Es fehlen:", ""] + ["  " + c for c in step["checks"]]
@@ -263,8 +266,15 @@ def record_text(t, goals):
             rows.append((NAME[d], de(a["lag_ms"], 2), de(a.get("overshoot_um")), de(a["vib_pct"]), de(a["peak_torque_pct"], 0),
                          de(a.get("friction_pct")), de(a.get("inertia_ratio"))))
     out = [f"Aufnahme {t['n']}, Programm {t['program']}"]
-    out += table([[c if c != "?" else "-" for c in r] for r in rows],
-                 ("Achse", "Nachlauf ms", "Überschwingen µm", "Schwingung %", "Spitzenmoment %", "Reibung %", "Trägheit"))
+    if rows:
+        out += table([[c if c != "?" else "-" for c in r] for r in rows],
+                     ("Achse", "Nachlauf ms", "Überschwingen µm", "Schwingung %", "Spitzenmoment %", "Reibung %", "Trägheit"))
+    y = m.get("gantry") or {}
+    if y.get("skew_um") is not None:
+        out.append(f"  Portal: Y1 und Y2 laufen bis {de(y['skew_um'])} µm auseinander.")
+    if y.get("fight_pct") is not None:
+        out.append(f"  Portal: Y1 und Y2 drücken mit {de(abs(y['fight_pct']))} % gegeneinander."
+                   + (" Das ist Mechanik (Ausrichtung, HOME_OFFSET), kein Reglerwert." if abs(y["fight_pct"]) > 15 else ""))
     items = [(i, engine.goal_for(i["feed"], goals)) for i in engine.contour_items(m)]
     if items:
         sc, worst = engine.score(m, goals)
@@ -366,7 +376,16 @@ def cmd_next(o):
 
 def cmd_params(o):
     s, given = current(), {}
-    for a in o.values:
+    values = list(o.values)
+    if o.file:
+        try:
+            lines = Path(o.file).read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeDecodeError):
+            raise Refused(f"Die Datei {o.file} lässt sich nicht lesen.") from None
+        values += ["=".join(re.split(r"\s*[=;:\s]\s*", ln.split("#")[0].strip(), maxsplit=1)) for ln in lines if ln.split("#")[0].strip()]
+    if not values:
+        raise Refused("Keine Werte angegeben. Schreibweise: P2.004=226, oder --file mit einer Zeile je Parameter.")
+    for a in values:
         m = re.fullmatch(r"[Pp](\d)[.-](\d{1,3})=(.+)", a)
         if not m:
             raise Refused(f"'{a}' verstehe ich nicht. Schreibweise: P2.004=226")
@@ -439,6 +458,14 @@ def simple(ev, text):
 
 def cmd_observe(o):
     return simple({"type": "observe", "noise": o.noise == "yes", "note": o.note or ""}, "Beobachtung eingetragen.")
+
+
+def cmd_abort(o):
+    step = engine.decide(engine.fold(current().events()))
+    if step["kind"] != "RECORD":
+        raise Refused(f"Jetzt ist keine Aufnahme an der Reihe, sondern: {step['title']}.")
+    return simple({"type": "abort", "program": step["record"], "reason": o.reason},
+                  "Abbruch eingetragen. Maschine AUS lassen, bis der nächste Schritt gelesen ist.")
 
 
 def cmd_goal(o):
@@ -529,11 +556,13 @@ def main(argv=None):
     add("next", cmd_next)
     c = add("params", cmd_params)
     c.add_argument("drive", choices=["x", "y", "y1", "y2"], type=str.lower)
-    c.add_argument("values", nargs="+", metavar="P2.004=226")
+    c.add_argument("values", nargs="*", metavar="P2.004=226")
+    c.add_argument("--file", help="Textdatei mit einer Zeile je Parameter: P2.004 226")
     c.add_argument("--note", help="Grund für eine bewusste Abweichung; die Messung beginnt dann von vorn")
     c = add("add", cmd_add)
     c.add_argument("csv")
     c.add_argument("--noise", choices=["yes", "no"], required=True, help="Pfeifen oder Brummen gehört?")
+    add("abort", cmd_abort).add_argument("--reason", required=True, help="Was war zu hören oder zu sehen?")
     c = add("observe", cmd_observe)
     c.add_argument("--noise", choices=["yes", "no"], required=True)
     c.add_argument("--note")

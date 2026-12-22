@@ -19,7 +19,8 @@ Manual = DELTA ASDA-A3-EP user manual (EtherCAT version of the A3), sections giv
 Router of aluminium plates and profiles for wood, plastic and some aluminium. Contour error at the motor encoders: 0.03 mm up to 1.5 m/min
 (aluminium), 0.10 mm up to 6 m/min (wood, plastic). On a 45 deg line e = v/2 * |Tx - Ty|, so this needs |Tx - Ty| below about 2 ms. Circles are judged
 on their own because an equal lag still makes them smaller. V2 note, not built: glass scales are mounted on X, Y1 and Y2 but not connected. They would show what the
-encoders can't: belt stretch, backlash, screw error.
+encoders can't: belt stretch, backlash, screw error. Second idea for later, parked by the user: reading the drive parameters by script. `params` is the only place where values
+enter, so a reader would replace typing there and nothing else.
 
 ## Recording
 
@@ -38,7 +39,7 @@ Lost samples (halsampler prints "overrun") make a recording unusable. record.sh 
 
 | prog | file | segments |
 |---|---|---|
-| 1 | guide_x.ngc | 10 slow scan 50..620 and back at 3000; 21..24 two strokes there and back 236..436 at 2250/4500/6750/9000, G4 P0.5 at each end; 30 ten short moves 236..276 at 9000, G4 P0.3; 40 five slow reversals of 2 mm at 200 |
+| 1 | guide_x.ngc | 10 slow scan 50..620 and back at 3000; 21..24 two strokes there and back 236..436 at 2250/4500/6750/9000, G4 P0.5 at each end; 30 ten short moves there and back 236..276 at 9000, G4 P0.3; 40 five slow reversals of 2 mm at 200 |
 | 2 | guide_y.ngc | same for Y: 10 scan 50..1200 at 3000; 21..24 strokes 400..800; 30: 400..440; 40 |
 | 3 | guide_xy.ngc | centre X336 Y600: lines through the centre, there and back, 100 mm long: 110 (45 deg), 111 (-45), 120 (30), 121 (60) at 6000, 112 (45 deg) at 1500; circles, 3 full turns each: 201/202 R10 F1500, 203/204 R25 F1500, 205/206 R25 F6000, 207/208 R50 F6000, 209/210 R50 F8000 (odd = G3 CCW, even = G2 CW); 300 square 50 x 50 at 3000 with exact corners |
 | 4 | guide_validate.ngc | segments 110, 111, 112, 203, 204, 205, 206, 207, 208 at three places: 1000+seg at (150,250), 2000+seg at (336,627), 3000+seg at (520,1000) |
@@ -76,7 +77,7 @@ Every program ends with M68 E0 Q0, M68 E1 Q0, M2. Feed override must be 100 %; m
 
 `sessions/<name>/events.jsonl`, append only. State = fold over the events. Event types: `init` (limits copy, goal), `params` (drive, values read from the drive),
 `record` (csv path, sha256, metrics file and its sha256, the params revision that was active, program, noise yes/no), `observe` (corrects the noise answer of the newest
-recording, note), `approve` (gate, choice), `goal`, `void` (index, reason).
+recording, note), `abort` (program, reason), `approve` (gate, choice), `goal`, `void` (index, reason).
 Every event has `t` for the log only; decisions never read it. Every event also has the hash of the event before it, its own hash, and the hash of the step that was
 proposed when it was added, so `replay` finds an edited line and a changed decision.
 - `void` only for recordings, and only while no value was changed after them: what was built on a recording can't be undone by removing it.
@@ -95,6 +96,8 @@ CLI (all output plain text, `--json` for machine reading):
     tune.py goal --um 20 --feed 1500         feed 1500, 6000 or 8000; replaces the goal at that feed
     tune.py approve <gate> <choice>          tune.py void <n> --reason "..."
     tune.py report                           writes sessions/<name>/report.html (self-contained, no server) and prints the path
+    tune.py params x --file x.txt            the same from a text file, one "P2.000 56" per line
+    tune.py abort --reason "..."             run stopped because of noise or shaking: trouble without a recording, so the last change is taken back
     tune.py observe --noise yes|no           corrects the noise answer of the newest recording
     tune.py repair                           puts a half-written last line of the ledger aside
     tune.py replay                           recomputes all metrics and all decisions from the files; exit 1 on any difference

@@ -220,6 +220,13 @@ def apply(state, ev, n):
         check_metrics(ev["program"], ev["metrics"])
         log.append({"k": "record", "n": n, "program": ev["program"], "version": ev["version"], "metrics": ev["metrics"],
                     "noise": bool(ev["noise"])})
+    elif t == "abort":
+        # stopped by the user (loud noise, shaking): there is no usable recording, but it counts as trouble
+        if ev["program"] not in PROGRAMS or not str(ev.get("reason") or "").strip():
+            raise StateError("Zum Abbruch bitte einen Grund angeben.")
+        log.append({"k": "record", "n": n, "program": ev["program"], "version": PROGRAM_VERSION, "noise": False,
+                    "metrics": {"program": ev["program"], "axes": {}, "contour": None, "gantry": None, "notes": []},
+                    "abort": ev["reason"]})
     elif t == "observe":
         i = _last_record(log)
         log[i] = {**log[i], "noise": bool(ev["noise"])}
@@ -273,12 +280,12 @@ def admissible(state, ev):
     except StateError as e:
         return str(e)
     step, t = decide(state), ev["type"]
-    if t == "record":
+    if t in ("record", "abort"):
         if step["kind"] != "RECORD":
             return f"Jetzt ist keine Aufnahme an der Reihe, sondern: {step['title']}."
         if step["record"] != ev["program"]:
             return f"Erwartet wird eine Aufnahme mit Programm '{step['record']}', diese ist von '{ev['program']}'."
-        if ev["version"] != PROGRAM_VERSION:
+        if t == "record" and ev["version"] != PROGRAM_VERSION:
             return (f"Die Aufnahme stammt von Programmversion {ev['version']}, gültig ist {PROGRAM_VERSION}. "
                     "Bitte das aktuelle Programm laden und neu aufnehmen.")
     elif t == "approve":
@@ -512,8 +519,9 @@ class Run:
                 if e["program"] != program:
                     self.pool.append(e)
                     continue
+            bad = [f"Lauf abgebrochen: {e['abort']}"] if e.get("abort") else []
             r = {"n": e["n"], "program": program, "m": e["metrics"], "values": snap(self.cur),
-                 "trouble": trouble(e["metrics"], e["noise"], self.L, {} if stage == "CHECK" else self.overshoot(stage, program))}
+                 "trouble": bad + trouble(e["metrics"], e["noise"], self.L, {} if stage == "CHECK" else self.overshoot(stage, program))}
             self.recs.append(r)
             self.timeline.append({"type": "record", "stage": stage, "n": e["n"], "program": program, "metrics": e["metrics"],
                                   "noise": e["noise"], "trouble": r["trouble"], "goals": self.goals,
@@ -536,7 +544,7 @@ class Run:
 
     def last(self, program):
         """Newest recording of this program with any values: for what belongs to the machine, not to the gains."""
-        return [r for r in self.recs if r["program"] == program][-1]
+        return [r for r in self.recs if r["program"] == program and r["m"]["axes"]][-1]
 
     def ensure(self, stage, program, count, title, reason):
         """`count` clean recordings with the present values. Trouble here has no change before it: STOP."""
@@ -708,6 +716,8 @@ class Run:
             self.read(s, "Verstärkungen erneut auslesen", "Mit 2DOF kann der Antrieb andere Werte berechnet haben.", AUTO)
         for p in ("P1.008", "P1.036", "P1.068", "P2.002", "P2.091", "P2.092"):
             v = [self.cur[d][p] for d in DRIVES]
+            if p in ("P1.008", "P1.036", "P1.068") and min(v) > 0:
+                self.note(f"{p} ist auf keiner Achse 0. Dieser Befehlsfilter kostet Genauigkeit; das Verfahren lässt ihn stehen.", s)
             self.set(s, f"{p} auf allen Achsen gleich", "Für Bahnen müssen Filter und Vorsteuerung auf allen Achsen gleich sein, sonst "
                      "verzerrt die Kontur [5.8.3].",
                      self.everywhere({p: v[0] if len(set(v)) == 1 else 1000 if p in ("P2.091", "P2.092") else min(v)}), loose=auto)

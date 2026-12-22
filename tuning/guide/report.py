@@ -160,7 +160,7 @@ def polar(curves, goal):
 
 
 def circles_section(records, by_n, goals, csv_path):
-    recs = [r for r in records if r["program"] in ("xy", "validate")]
+    recs = [r for r in records if r["program"] in ("xy", "validate") and r["metrics"]["contour"]]
     if not recs:
         return "<p>Noch keine Aufnahme der Bahnen vorhanden.</p>"
     judged = [(engine.goal_for(c["feed"], goals), c) for c in recs[-1]["metrics"]["contour"]["circles"]]
@@ -291,7 +291,7 @@ def render(name, events, csv_path):
     t = engine.trace(engine.fold(events))
     goals, by_n = t["goals"], {e["n"]: e for e in events}
     records = [r for r in t["timeline"] if r["type"] == "record"]
-    paths = [r for r in records if r["program"] in ("xy", "validate")]
+    paths = [r for r in records if r["program"] in ("xy", "validate") and r["metrics"]["contour"]]
     o = [f'<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
          f"<title>Abstimmung {h(name)}</title><style>{CSS}</style></head><body><main><h1>Abstimmung X und Y: {h(name)}</h1>"
          f'<p class="soft">Stand: {h(events[-1]["t"][:16].replace("T", " "))}, {len(records)} Aufnahmen. Ziele: '

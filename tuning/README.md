@@ -14,10 +14,11 @@ everything else (spindle, air, TLS, probe, pendant, Probe Basic) is out. GUI: st
 | `nc/tune_y_gantry.ngc`, `capture-gantry.sh`, `analyze_gantry.py` | Y1+Y2 together: test run, recording of both drives, evaluation (see "Tuning the Y gantry") |
 | `capture.sh <x\|y1\|y2\|z\|a> [n]` | record n servo cycles (1 ms) to CSV while a test move runs |
 | `analyze_axis.py <csv>` | evaluate a `capture.sh` recording, always with the same method; `--compare` checks it against an earlier result |
+| `run-xy.sh`, `record.sh`, `nc/guide_*.ngc`, `guide/` | guided tuning of X, Y and the XY plane, see [guide/README.md](guide/README.md) |
 | `results/` | results kept for comparison, e.g. the X baseline |
 
 Claude Code: start it in the repo root and ask for the analysis. The skill `.claude/skills/servo-analysis`
-sets the procedure, the scripts give the numbers.
+sets the procedure, the scripts give the numbers. For the guided tuning of X and Y say "weiter mit dem Tuning" (skill `servo-tuning`).
 
 After changing scaling/homing/limits in `../grootec.ini`: `python3 gen.py`.
 

@@ -554,6 +554,43 @@ class Ledger(unittest.TestCase):
         self.assertEqual(engine.parse_value("P2.094", "0x1090"), 0x1090)
 
 
+class Abort(unittest.TestCase):
+    """The user stopped the run because of noise or shaking: no recording, but the change must come back."""
+
+    def test_change_is_taken_back(self):
+        s = Session()
+        s.run(lambda t: t["stage"] == "SPEED" and t["kind"] == "RECORD")
+        bad = s.p["x"]["P2.004"]
+        s.add({"type": "abort", "program": "x", "reason": "laut"})
+        t = s.step()
+        self.assertEqual((t["kind"], t["record"]), ("SET", "x"))
+        self.assertIn("laut", t["reason"])
+        self.assertLess(t["set"]["x"]["P2.004"][1], bad)
+        self.assertEqual(s.run()["kind"], "DONE")
+        self.assertLess(s.p["x"]["P2.004"], bad)
+
+    def test_at_every_place(self):
+        done = Session()
+        done.run()
+        n = sum(x["kind"] == "RECORD" for x in done.steps)
+        for k in range(n):
+            s, seen = Session(), 0
+            while True:
+                t = s.step()
+                if t["kind"] == "RECORD":
+                    if seen == k:
+                        s.add({"type": "abort", "program": t["record"], "reason": "laut"})
+                        break
+                    seen += 1
+                s.once()
+            last = s.steps[-1]["kind"] if s.steps else None
+            self.assertIn(s.step()["kind"], ("SET",) if last == "SET" and s.step()["stage"] != "MANUAL" else ("SET", "STOP"), k)
+            self.assertIn(s.run()["kind"], ("DONE", "STOP"), k)
+
+    def test_only_while_a_recording_is_due(self):
+        self.assertIn("keine Aufnahme", engine.admissible(Session().state, {"type": "abort", "program": "x", "reason": "laut"}))
+
+
 class Random(unittest.TestCase):
     """Thousands of steps on random machines: ranges, step limits, Y1 = Y2, nothing twice, always an end."""
 
@@ -725,6 +762,24 @@ class Cli(unittest.TestCase):
         self.cli("report")
         html = (self.dir / "sessions/a/report.html").read_text(encoding="utf-8")
         self.assertNotRegex(html, r"(src|href)=[\"']?(http|//)")
+
+    def test_abort_and_parameter_file(self):
+        self.cli("new", "a")
+        for d in DRIVES:
+            f = self.dir / f"{d}.txt"
+            f.write_text("# ausgelesen\n" + "\n".join(f"{p}  {engine.show(p, v)}" for p, v in self.p[d].items()) + "\n")
+            self.cli("params", d, "--file", f)
+        self.assertEqual(json.loads(self.cli("next", "--json"))["kind"], "RECORD")
+        for _ in range(60):
+            if self.follow(1)["kind"] == "SET" and json.loads(self.cli("next", "--json"))["stage"] == "POSITION":
+                break
+        self.cli("abort", "--reason", "Portal rüttelt")
+        self.assertIn("Portal rüttelt", self.cli("next"))
+        self.cli("status")
+        self.cli("report")
+        self.assertIn("Portal rüttelt", (self.dir / "sessions/a/report.html").read_text(encoding="utf-8"))
+        self.assertEqual(self.follow(100)["kind"], "DONE")
+        self.cli("replay")
 
     def test_report_escapes_what_the_user_typed(self):
         self.cli("new", "a")
