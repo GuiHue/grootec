@@ -1,4 +1,4 @@
-"""run-xy.sh shows the program of the step that waits, and only that."""
+"""Around the test program: run-xy.sh shows the one of the waiting step, and its last lines park X and Y."""
 import os
 import subprocess
 import sys
@@ -56,6 +56,13 @@ class Preload(unittest.TestCase):
             mill.s = mock.Mock(interp_state=idle, file=file, task_mode=mode)
             self.assertEqual(mill.stop_early(), stopped)
             self.assertEqual(command.abort.called, stopped)
+
+    def test_every_program_parks_after_the_recording(self):
+        for program in runner.REACH:
+            text = runner.program_file(program).read_text()
+            tail = [ln for ln in text[text.index("M68 E1 Q0"):].splitlines() if ln and not ln.startswith("(")]
+            self.assertEqual(tail, ["M68 E1 Q0", "M66 P0 L3 Q20", "o900 if [#5399 EQ 1]", "  F6000",
+                                    f"  G53 G1 X{runner.PARK} Y{runner.PARK}", "o900 endif", "M2"], program)
 
 
 if __name__ == "__main__":

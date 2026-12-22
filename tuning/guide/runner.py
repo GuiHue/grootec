@@ -21,11 +21,13 @@ TUNING = HERE.parent
 WAITING = TUNING / ".waiting-program"      # read by run-xy.sh, see announced()
 MARGIN = 40          # mm the permitted area stays away from the travel limits of tune-xy.ini
 OUT = 10             # mm the area is wider than what the program does
+PARK, PARK_MIN = 10, 5            # X and Y after the recording (last lines of nc/guide_*.ngc), and the area's lower end for it, mm
+PARK_PIN = "motion.digital-in-00"        # the program waits for it before it parks; free in tune-xy.ini
 WAIT_HOME = 900      # s for: start LinuxCNC, machine on, home all
 # what each program reaches in machine coordinates (nc/guide_*.ngc, checked by tests/test_runner.py), highest feed
-REACH = {"x": ({"x": (236, 436), "y": (627, 627)}, 9000), "y": ({"x": (336, 336), "y": (527, 727)}, 9000),
+REACH = {"x": ({"x": (236, 436), "y": (50, 50)}, 9000), "y": ({"x": (336, 336), "y": (527, 727)}, 9000),
          "xy": ({"x": (286, 386), "y": (577, 677)}, 8000), "validate": ({"x": (100, 570), "y": (200, 1050)}, 6000),
-         "x_large": ({"x": (100, 570), "y": (627, 627)}, 9000), "y_large": ({"x": (336, 336), "y": (200, 1050)}, 9000)}
+         "x_large": ({"x": (100, 570), "y": (50, 50)}, 9000), "y_large": ({"x": (336, 336), "y": (200, 1050)}, 9000)}
 TRIPS = {1: "Moment zu hoch", 2: "Schleppfehler zu groß", 3: "Achse schwingt", 4: "erlaubten Bereich verlassen",
          5: "Startskript hat nicht mehr geantwortet"}
 AXIS = {0: "X", 1: "Y1", 2: "Y2", 3: "Z"}
@@ -71,9 +73,10 @@ def run_block(program):
     f = program_file(program)
     return {"program": f"nc/{f.name}", "program_sha256": sha(f),
             "axes": {"x": "X", "y": "Y1 + Y2", "x_large": "X", "y_large": "Y1 + Y2"}.get(program, "X, Y1 + Y2")
-            + (". Vorher fahren X und Y mit 50 mm/s in die Mitte" if program not in ("xy", "validate") else ""),
+            + ("" if program in ("xy", "validate") else ". Vorher fahren X und Y mit 50 mm/s auf X336 " + ("Y50" if program[0] == "x" else "Y627")),
             "max_feed": f"{REACH[program][1]} mm/min", "area_abs_mm": area(program),
-            "before": "Tisch leer, kein Werkzeug in der Spindel, Z oben. Not-Aus in der Hand"}
+            "before": "Tisch leer, kein Werkzeug in der Spindel, Z oben. Not-Aus in der Hand",
+            "after": f"Nach vollständiger Aufnahme fahren X und Y mit 100 mm/s auf X{PARK} Y{PARK}, dafür gilt der Bereich ab {PARK_MIN} mm"}
 
 
 def check_run_block(program, run):
@@ -219,6 +222,7 @@ def _execute(program, limits, label, say):
     rec, moved, old = None, False, {}
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
+        mill.setp(PARK_PIN, 0)
         c.mode(l.MODE_AUTO)
         c.wait_complete(5)
         c.feedrate(1.0)
@@ -226,7 +230,6 @@ def _execute(program, limits, label, say):
             for k, i in (("min", 0), ("max", 1)):
                 pin = f"ini.{a}.{k}_limit"
                 old[pin] = mill.getp(pin)
-                mill.setp(pin, limits[a][i])                  # LinuxCNC refuses targets outside
                 for j in js:
                     mill.setp(f"tune-guard.{k}-{j}", limits[a][i])        # the guard stops the machine there
         c.program_open(str(program_file(program)))
@@ -245,7 +248,7 @@ def _execute(program, limits, label, say):
             raise Problem("Die Aufzeichnung startet nicht:\n  " + "\n  ".join(lines[-6:]))
 
         beat = False
-        started = False
+        started = parked = False
         name = program_file(program).name
         say(f"JETZT DU: Not-Aus in die Hand. {name} ist geladen, starte es in LinuxCNC (R). Vorschub 100 %.")
         c.display_msg(f"Aufzeichnung bereit. {name} jetzt starten (R).")
@@ -257,6 +260,11 @@ def _execute(program, limits, label, say):
             if not started and s.interp_state != l.INTERP_IDLE:
                 mill.setp("tune-guard.armed", 1)
                 started = moved = True
+                # LinuxCNC now refuses targets outside. Not before the start: AXIS would warn "program exceeds machine
+                # minimum", because the way from X0 Y0 to the first position counts there.
+                for a in ("x", "y"):
+                    for k, i in (("min", 0), ("max", 1)):
+                        mill.setp(f"ini.{a}.{k}_limit", limits[a][i])
                 say("Programm läuft.")
             t = mill.trip()
             if t:
@@ -267,6 +275,15 @@ def _execute(program, limits, label, say):
                 break
             if rec.poll() is not None and rec.returncode:
                 raise Problem("Die Aufzeichnung hat aufgehört: " + " ".join(rec.stdout.read().splitlines()[-2:]), moved=moved)
+            if started and not parked and rec.poll() == 0:            # recording complete: open the way, the guard stays armed
+                parked = True
+                for a, js in (("x", (0,)), ("y", (1, 2))):
+                    mill.setp(f"ini.{a}.min_limit", PARK_MIN)
+                    for j in js:
+                        mill.setp(f"tune-guard.min-{j}", PARK_MIN)
+                time.sleep(0.2)                                       # LinuxCNC takes the new limits over
+                mill.setp(PARK_PIN, 1)
+                say(f"Aufnahme vollständig. X und Y fahren auf X{PARK} Y{PARK}, damit das nächste Referenzieren schneller geht.")
         mill.setp("tune-guard.armed", 0)                      # standing still again, nothing to watch over any more
         try:
             rest = rec.communicate(timeout=60)[0].splitlines()
@@ -284,7 +301,7 @@ def _execute(program, limits, label, say):
         if s.interp_state != l.INTERP_IDLE or not s.inpos:
             c.abort()
             c.wait_complete(5)
-        for pin, v in [("tune-guard.armed", 0), *old.items()]:
+        for pin, v in [("tune-guard.armed", 0), (PARK_PIN, 0), *old.items()]:
             if v is not None:
                 subprocess.run(["halcmd", "setp", pin, str(v)], capture_output=True, timeout=10)
         if rec and rec.poll() is None:

@@ -152,6 +152,8 @@ ausführen, dieselben Werte in `grootec-axes.ini` eintragen, neu referenzieren u
 5. **Du** startest LinuxCNC (`tuning/run-xy.sh`), F1, F2, Home All. Z fährt zuerst hoch.
    Wartet Claude schon auf den Lauf, zeigt LinuxCNC das richtige Testprogramm gleich beim Start an. Sonst wird nichts geladen.
 6. Auf „Aufzeichnung bereit“ warten (bis zu 15 Minuten Zeit). Dann startest **du** das Programm (Taste R), Vorschub 100 %.
+   Ist die Aufnahme vollständig, fahren X und Y noch mit 100 mm/s auf X 10 Y 10, damit das nächste Referenzieren schneller geht.
+   Die Abschaltung bleibt dabei scharf. Nach einem Abbruch gibt es diese Fahrt nicht.
    Startest du zu früh, stoppt das Skript das Programm sofort wieder, und du wartest auf die Meldung.
 7. Claude wertet aus und zeigt den nächsten Vorschlag. Hat es gepfiffen oder gebrummt, sag es, bevor du freigibst.
 
@@ -164,14 +166,14 @@ Werten, nach sauberen Läufen in der Mitte und mit eigener Freigabe.
 
 | Programm | fährt | Abschaltung bei | höchstens |
 |---|---|---|---|
-| x | X 236 bis 436, Y 627 | X 226 / 446 | 9 m/min |
+| x | X 236 bis 436, Y 50 | X 226 / 446 | 9 m/min |
 | y | Y 527 bis 727, X 336 | Y 517 / 737 | 9 m/min |
 | xy | X 286 bis 386, Y 577 bis 677 | 10 mm weiter | 8 m/min |
-| x_large (groß) | X 100 bis 570, Y 627 | 10 mm weiter | 9 m/min |
+| x_large (groß) | X 100 bis 570, Y 50 | 10 mm weiter | 9 m/min |
 | y_large (groß) | Y 200 bis 1050, X 336 | 10 mm weiter | 9 m/min |
 | validate (groß) | X 100 bis 570, Y 200 bis 1050 | 10 mm weiter | 6 m/min |
 
-Vorher fährt die Maschine mit 50 mm/s von der Referenzposition in die Mitte. Dort pendelt sie mit 2, 10, 30 und 50 mm, bevor die Messung anfängt.
+Vorher fährt die Maschine mit 50 mm/s von der Referenzposition in die Mitte, bei den X-Programmen bleibt Y dabei auf 50. Dort pendelt sie mit 2, 10, 30 und 50 mm, bevor die Messung anfängt.
 Bei 9 m/min bleiben auf 200 mm rund 1 s mit gleichmäßigem Tempo.
 Außengrenze für alle Programme: 40 mm Abstand zu den Grenzen der INI (X 0 bis 672, Y 0 bis 1254).
 
