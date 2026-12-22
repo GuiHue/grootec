@@ -13,6 +13,9 @@ everything else (spindle, air, TLS, probe, pendant, Probe Basic) is out. GUI: st
 | `nc/tune_<axis>.ngc` | back-and-forth test move with dwell (edit positions/feed at the top) |
 | `nc/tune_y_gantry.ngc`, `capture-gantry.sh`, `analyze_gantry.py` | Y1+Y2 together: test run, recording of both drives, evaluation (see "Tuning the Y gantry") |
 | `capture.sh <x\|y1\|y2\|z\|a> [n]` | record n servo cycles (1 ms) to CSV while a test move runs |
+| `read_params.py [axis ...]` | read P1.037, P2.xxx etc. of the A3 drives over EtherCAT, side by side; warns when Y1 and Y2 differ; read only; `--json` saves them |
+| `write_params.py <drive:Pn.nnn=old:new ...>` | change tuning parameters of the A3 drives after approval, see "Writing drive parameters" |
+| `test_write_params.py` | tests of the above against simulated drives |
 | `analyze_axis.py <csv>` | evaluate a `capture.sh` recording, always with the same method; `--compare` checks it against an earlier result |
 | `results/` | results kept for comparison, e.g. the X baseline |
 
@@ -43,13 +46,35 @@ halscope: add the signals above, trigger on `<j>-vel-rpm`.
 
 - Checked against the drives' SDO dumps (`../docs/drives/asda-a{2,3}-sdos.txt`): `1602`/`1a02` take 8 entries on
   both, all mapped objects exist with matching types (60F4 int32, 6077 int16, 6060/6061 int8).
-- Difference A3 vs A2 over CoE: the **A3 exposes no P-parameters (0x2xxx) and no 0x607E polarity**; the A2 lists
-  P0-P7 at 0x2000 + group*0x100 + nr and 0x607E. On the A3, set direction etc. in the drive (P1.001 via Delta software).
+- Difference A3 vs A2 over CoE: the A2 lists P0-P7 at 0x2000 + group*0x100 + nr and 0x607E, the A3 lists neither.
+  The A3 still answers reads of the P-parameters at the same addresses (all four drives, Dec 22, 2026), see `read_params.py`.
+  Set direction etc. in the drive (P1.001 via Delta software).
 - [Likely] The drives allow these objects in a PDO (the dump does not show the mappable flag). If lcec_conf
   or the drive rejects it, `dmesg` and `ethercat slaves` show the slave stuck in PREOP/SAFEOP.
 - [Likely] 0x60F4 is in PUU and 0x606C in 0.1 rpm, as the lcec DeASDA driver assumes for 0x606C.
   Check: jog at a known feed and compare `actual-velocity-rpm` with the expected motor rpm.
 - Fallback: `../grootec-axes.ini` runs the axes with the normal DeASDA drivers (no 0x60F4).
+
+## Writing drive parameters
+
+```
+./write_params.py y1:P2.031=19:20 y2:P2.031=19:20            # check, writes nothing
+./write_params.py y1:P2.031=19:20 y2:P2.031=19:20 --write    # write after approval, read back
+./write_params.py save y1 y2 --write                         # keep the values after a power cycle
+```
+
+- **Approval:** in a terminal you type `yes`. In Claude Code it is the permission prompt, which shows old and new
+  values, and for a plan file also the reason and the test run. The rules are in `../.claude/settings.json` and
+  `../.claude/hooks/guard_params.py`. They only load when Claude Code is started in the repo root; otherwise
+  the script refuses. They stop mistakes, not a program that hides what it does.
+- **Limits:** LinuxCNC closed, all A3 servos off, only the parameters and ranges in `LIMITS`, gains at most +25 % per
+  call, Y1 and Y2 always the same. On an error it puts the old values back.
+- **Temporary:** the script sets P2.030 = 5, so nothing reaches the EEPROM until `save`. A power cycle restores the
+  last saved values. This also holds for values typed into ASDA-Soft while P2.030 is 5.
+- **Try the approval once before relying on it:** let Claude Code run a `--write` command and answer No. The values
+  must be shown, and `read_params.py` must still give the old ones. The hook was only tested by calling it directly.
+- **Not verified on the drives:** P2.030 = 5 and 8 over EtherCAT, writing P1.037 (32 bit), `ethercat master` as the
+  test for a running LinuxCNC. Written so far: P2.089 on X by hand (Dec 22, 2026).
 
 ## Tuning the Y gantry (Y1 + Y2)
 
