@@ -4,7 +4,7 @@ description: Guide the user step by step through tuning X, then the Y1/Y2 gantry
 ---
 # Guided tuning, groot mill
 
-`tuning/guide/tune.py` decides, the user approves, you carry out exactly what was approved. Speak the user's language, short sentences:
+You pick the values, `tuning/guide/tune.py` checks them against hard limits per step and measures, the user approves, you carry out exactly what was approved. Speak the user's language, short sentences:
 they stand at the machine. Rules and reasons: `tuning/guide/SPEC.md`; read it before you explain a decision.
 
 ## What you must not do
@@ -12,8 +12,8 @@ they stand at the machine. Rules and reasons: `tuning/guide/SPEC.md`; read it be
 - Start motion, or change drives in any way except the one command that `guide/tune.py plan` prints. No `ethercat download`, `halcmd setp/sets/net`,
   MDI, homing, `linuxcnc.command`, no own script for it. Starting LinuxCNC, machine on, Home All and **every program start** are the user's, always.
 - Run that command without having shown the user the plan first. One approval = this set of values and one run. A refused or failed run needs a new plan.
-- Decide yourself. No parameter value, limit or evaluation of your own; no edit of plans, `limits.json`, `engine.py`, `metrics.py`, `runner.py`,
-  the guard or `sessions/` during a session. If you think a step is wrong, say why and let the user decide; don't work around the tool.
+- Change values outside `propose`, or get around a refusal: no splitting of a refused jump into steps without a recording between them. No edit of plans, `limits.json`, `engine.py`, `metrics.py`, `runner.py`,
+  the guard or `sessions/` during a session. If you think a limit is wrong, say why and let the user decide.
 - Fill in a value the user or the drive hasn't given.
 
 ## The loop
@@ -26,12 +26,36 @@ Work in `tuning/` (`cd tuning`), Claude Code started in the repo root. `guide/tu
 |---|---|
 | READ | LinuxCNC closed. `guide/tune.py read` |
 | SET, RECORD | `guide/tune.py plan`, see below |
+| PROPOSE | you choose the next values, see "Your proposals" |
 | ANALYSIS | pass on the instructions, wait for the screenshot, see below |
 | GATE `squared` | before the first Y run: the user squares the gantry by hand. Approve only after they say it is square and checked against the reference square |
 | GATE | explain the choices with their consequences, then `guide/tune.py approve <gate> <choice>` with the user's choice |
 | STOP | show the reason; no way around it by changing gains |
 | WAIT | say exactly which drive and parameter differs; `guide/tune.py read` after it is corrected |
 | DONE | `guide/tune.py replay`, `report`; then `./write_params.py save x --write` and `save y1 y2 --write` (each needs the user's yes); offer to commit `sessions/<name>/` |
+
+## Your proposals
+
+The user wants to test how well you tune. They know the basics but can't judge a gain, so they rely on your reasoning and on the limits, not on their approval.
+
+`next` shows the allowed range of every parameter in this step, the clean recordings and what the fixed rules would do. Then:
+
+1. Look before you choose. Key figures: `guide/tune.py status`. All metrics of each round: `guide/sessions/<name>/rounds/*.json`. You may analyse the raw `rec-*.csv` with your own
+   read-only Python in the scratch directory (spectrum of the torque, shape of the following error at the reversal, X against Y).
+2. Form one hypothesis: what limits the accuracy now, which parameter acts on it. At most 3 parameters. Useful relations (check them against the recordings): with 2DOF the lag goes about
+   with 1 / P2.089; P2.000 needs P2.004 at least 4 times as large; P2.004 needs faster filters (P2.025, P2.049) and P2.006 near the bandwidth P2.004 / 2 pi; lag difference X - Y bends diagonals
+   and circles; a bump after a reversal is friction, P1.062; shrinking circles are lag.
+3. `guide/tune.py propose x:P2.004=... --predict lag_x=... vib_x=... --reason "..."`. The prediction is your honest best estimate, made before the run. It is compared with the measurement
+   and shown at the end. The reason goes to the user in German: what you see, what you change, what you expect. If you differ from the fixed rules, say why.
+4. Refused: read why, choose again inside the limits. Trouble in a recording is taken back by the tool; a smaller step in the same direction or another parameter comes next.
+5. After each run: was the prediction right? If not, say so and correct your picture of the machine before the next proposal.
+
+X and Y alone: get P1.037 to the measured inertia and the loops stiff, with reserve. XY: `error` in % of the goal counts, the best clean recording wins at the end.
+`propose --back N --reason` returns to a clean recording. `propose --done --reason` ends the part: when the goal is met with reserve, or two or three proposals in a row bring less than about 5 %.
+Don't use up rounds for nothing, each one costs the user a new homing. Rather stop with reserve than at the edge: cutting forces, a warm machine and wear are not in these recordings.
+Vibration above 500 Hz can't be seen in the recordings; X has a notch at 546 Hz. A missing notch is a case for the user and ASDA-Soft, not for more gain.
+
+The fixed rules instead: `guide/tune.py lead rules` hands over from the next part on, `new <name> --rules` starts a session with them. That makes a comparison possible.
 
 **A round with a test run.** The user says "tune the axis" once. After that keep going by yourself: every evaluation is followed at once by the next plan, until GATE, STOP,
 ANALYSIS or DONE needs the user. Don't ask "shall I go on?".

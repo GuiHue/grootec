@@ -1,9 +1,9 @@
 # Geführtes Tuning: erst X, dann Y1 + Y2, dann XY
 
-Claude Code auf dem Maschinenrechner schlägt eine Änderung vor und begründet sie. Du gibst sie frei. Dann schreibt Claude die Werte und lädt
+Claude Code auf dem Maschinenrechner liest die Aufnahmen, wählt die nächsten Werte und begründet sie. Du gibst sie frei. Dann schreibt Claude die Werte und lädt
 das Testprogramm. **LinuxCNC, Referenzfahrt und Testlauf startest immer nur du**, mit dem Not-Aus in der Hand. Claude nimmt auf, wertet aus und kommt von
 selbst mit dem nächsten Vorschlag, bis die Ziele erreicht sind oder weitere Runden nichts mehr bringen.
-Entscheiden tut `tune.py` nach festen Regeln: gleiche Daten, gleiche Schritte. Regeln: [SPEC.md](SPEC.md), Grenzwerte: `limits.json`.
+`tune.py` prüft jeden Vorschlag gegen feste Grenzen je Schritt, wertet die Aufnahme nach festen Definitionen aus und nimmt zurück, was auffällt. Regeln: [SPEC.md](SPEC.md).
 
 Ziel, gemessen an den Motorgebern: 0,03 mm bis 1,5 m/min (Aluminium) und 0,10 mm bis 6 m/min (Holz, Kunststoff).
 Ändern: `guide/tune.py goal --um 20 --feed 1500`.
@@ -34,9 +34,11 @@ sequenceDiagram
         opt einmal, vor dem ersten Y-Lauf
             G->>C: Portal ist rechtwinklig und geprüft
         end
+        C->>C: Aufnahmen ansehen, nächste Werte wählen
+        C->>S: tune.py propose: Werte, Grund, Vorhersage
+        S-->>C: geprüft, zu große Schritte abgelehnt
         C->>S: tune.py plan
-        S-->>C: nächster Schritt nach festen Regeln
-        C->>G: alte und neue Werte, Grund, Fahrbereich
+        C->>G: alte und neue Werte, Grund, Vorhersage, Fahrbereich
         rect rgba(255, 170, 0, 0.18)
             Note over G,L: Freigabe und jeder Start kommen von dir
             G->>L: schließen, wenn Werte geändert werden
@@ -55,7 +57,10 @@ sequenceDiagram
         L-->>S: Aufnahme (CSV)
         S->>S: auswerten und ins Protokoll schreiben
         S-->>T: Runde hochladen, wenn eingerichtet
-        S-->>C: Kennzahlen und nächster Schritt
+        S-->>C: Kennzahlen, Vorhersage gegen Messung
+        opt Auffälligkeit in der Aufnahme
+            S-->>C: Änderung zurücknehmen, mit neuer Freigabe
+        end
         G->>C: nur falls es gepfiffen oder gebrummt hat
     end
 
@@ -69,6 +74,26 @@ sequenceDiagram
 ```
 
 Claude Code startet keine Bewegung und schreibt keinen Wert ohne deine Freigabe. LinuxCNC startest immer nur du.
+
+## Wer wählt die Werte?
+
+Claude, innerhalb dieser Grenzen je Schritt. Was darüber liegt, lehnt das Skript ab, bevor du es siehst.
+
+| Parameter | höchstens nach oben | höchstens nach unten |
+|---|---|---|
+| 1 + P1.037 (Trägheit) | 25 % | 20 % |
+| P2.004, P2.006 (Drehzahlregler) | 20 % | 20 % |
+| P2.004 × (1 + P1.037) zusammen | 25 % | |
+| P2.000, P2.089 (Lageregler, Befehlsantwort) | 25 % | 20 % |
+| P2.025, P2.049 (Filter) | 25 % | 20 % |
+| P1.062 (Reibung) | 2 Punkte | 2 Punkte |
+| P2.002 / P2.091, P2.092 (Vorsteuerung) | 25 / 10 Punkte | 25 / 10 Punkte |
+
+Dazu höchstens 3 Parameter je Schritt und feste Obergrenzen, zum Beispiel P2.004 bis 314 und P2.089 bis 150. Die Prozentwerte sind Schätzungen, das Handbuch nennt keine.
+
+Vor jedem Lauf sagt Claude voraus, was herauskommt. Am Ende steht, wie gut das gestimmt hat. Neben jedem Vorschlag steht, was die festen Regeln getan hätten.
+Nur nach festen Regeln: `guide/tune.py new <name> --rules`, oder in einer laufenden Sitzung ab dem nächsten Abschnitt `guide/tune.py lead rules`. Zurück zu Claude: `lead claude`.
+Eine Sitzung aus der Zeit vor dieser Funktion läuft nach festen Regeln weiter.
 
 ## Einmal einrichten
 

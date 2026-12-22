@@ -13,6 +13,9 @@
     guide/tune.py observe --noise yes|no         correct the noise answer of the newest recording
     guide/tune.py goal --um 20 --feed 1500       contour goal for 1500, 6000 or 8000 mm/min
     guide/tune.py approve <gate> <choice>        guide/tune.py void <n> --reason "..."
+    guide/tune.py propose x:P2.004=250 y:P2.089=60 --predict lag_x=13 --reason "..."   Claude's next values, refused beyond the limits per step
+    guide/tune.py propose --back 23 | --two-dof on|off | --done   (each with --reason)
+    guide/tune.py lead claude|rules              who picks the values from the next part on (new sessions: claude)
     guide/tune.py plan                           write the plan file for the next step and show the command that needs the user's yes
     guide/tune.py step PLAN.json --write         after that yes: values into the drives, wait for homing, record and evaluate
                                                  the ONE test run that the user starts
@@ -264,7 +267,9 @@ def step_text(step):
         out += ["  " + c for c in step["checks"]]
         out += ["", "Falls das nicht geht: in der Antriebssoftware ablesen und melden, zum Beispiel: guide/tune.py params x P2.000=56 P2.004=226 P1.037=37.7 P2.094=0x1090",
                 "y steht für Y1 und Y2 zusammen, aber nur, wenn beide Antriebe wirklich denselben Wert zeigen."]
-    if k in ("STOP", "GATE", "DONE", "WAIT"):
+    elif k == "PROPOSE":
+        out += lead_text(step["lead"])
+    if k in ("STOP", "GATE", "DONE", "WAIT", "PROPOSE"):
         out += ["  - " + c for c in step["checks"]]
     if k == "GATE":
         g = step["gate"]
@@ -272,6 +277,26 @@ def step_text(step):
     if k == "DONE":
         out += [""]
     return out
+
+
+def rule_text(rule):
+    """The proposal of the fixed rules in one line."""
+    rows = "; ".join(f"{who} {p} {a} -> {b}" for who, p, a, b, _ in set_rows(rule["set"]))
+    return rows or rule["title"]
+
+
+def lead_text(lead):
+    rows = [(NAME[g], p, show(p, lead["base"][g][p]), f"{show(p, lo)} bis {show(p, hi)}", PARAMS[p][3])
+            for g, c in lead["range"].items() for p, (lo, hi) in c.items()]
+    c = engine.LEAD
+    return ["In diesem Schritt erlaubt:", ""] + table(rows, ("Achse", "Parameter", "jetzt", "erlaubt", "Bedeutung")) + [
+        "", f"Höchstens {c['params']} Parameter je Schritt (P2.025 und P2.049 zählen zusammen). P2.004 × (1 + P1.037) steigt höchstens um {de(100 * c['gain'] - 100, 0)} %"
+        + "".join(f", {NAME[g]} höchstens bis {de(v, 0)}" for g, v in lead["gain_max"].items() if v < 1e8) + ".",
+        f"Saubere Aufnahmen, zu denen es zurück geht: {', '.join(map(str, lead['proven']))}. Noch erlaubte Auffälligkeiten: {lead['trouble_left']}.", "",
+        "Die festen Regeln würden: " + rule_text(lead["rule"]), "  Grund: " + lead["rule"]["reason"], "",
+        "     guide/tune.py propose x:P2.004=... --predict lag_x=... --reason \"...\"",
+        f"     Vorhersagen: {', '.join(engine.PREDICT)} (ms, µm, %, % des Ziels)",
+        "     guide/tune.py propose --back <Aufnahme> | --done, jeweils mit --reason" + ("" if lead["part"] != "xy" else ", oder --two-dof on|off"), ""]
 
 
 def param_table(params):
@@ -358,7 +383,7 @@ def cmd_new(o):
     (s.dir / "metrics").mkdir(parents=True)
     if not (SESSIONS / ".gitignore").exists():
         write_file(SESSIONS / ".gitignore", IGNORE)
-    _, t = s.append([], {"type": "init", "engine": engine.ENGINE, "limits": limits})
+    _, t = s.append([], {"type": "init", "engine": engine.ENGINE, "limits": limits, **({} if o.rules else {"lead": "claude"})})
     write_file(SESSIONS / ".current", o.name + "\n")
     return [f"Sitzung '{o.name}' angelegt.", "", *step_text(t["step"])], {"session": o.name, "step": t["step"]}, 0
 
@@ -817,6 +842,42 @@ def cmd_approve(o):
     return simple({"type": "approve", "gate": o.gate, "choice": o.choice}, f"Entscheidung '{o.gate}' = '{o.choice}' eingetragen.")
 
 
+def cmd_lead(o):
+    return simple({"type": "lead", "who": o.who}, "Ab dem nächsten Abschnitt wählt " + ("Claude die Werte." if o.who == "claude" else "das Skript die Werte nach festen Regeln."))
+
+
+def cmd_propose(o):
+    s, new, predict = current(), {}, {}
+    for a in o.values:
+        m = re.fullmatch(r"([xyXY]):[Pp](\d)[.-](\d{1,3})=(.+)", a)
+        if not m:
+            raise Refused(f"'{a}' verstehe ich nicht. Schreibweise: x:P2.004=250 oder y:P2.089=60 (y = Y1 und Y2)")
+        g, p = m[1].lower(), f"P{m[2]}.{int(m[3]):03d}"
+        if p in new.setdefault(g, {}):
+            raise Refused(f"{g}:{p} ist doppelt angegeben.")
+        new[g][p] = engine.parse_value(p, m[4])
+    for a in o.predict or []:
+        k, _, v = a.partition("=")
+        try:
+            predict[k] = float(v.replace(",", "."))
+        except ValueError:
+            raise Refused(f"'{a}' verstehe ich nicht. Schreibweise: lag_x=14") from None
+    ev = {"type": "propose", "reason": o.reason}
+    ev |= {"set": new} if new else {}
+    ev |= {"predict": predict} if predict else {}
+    ev |= {"back": o.back} if o.back is not None else {}
+    ev |= {"two_dof": o.two_dof == "on"} if o.two_dof else {}
+    ev |= {"done": True} if o.done else {}
+    with s.lock():
+        evs = s.events()
+        step = engine.decide(engine.fold(evs))
+        if step["kind"] == "PROPOSE":
+            ev["rule"] = rule_text(step["lead"]["rule"])
+        _, after = s.append(evs, ev)
+    return ["Vorschlag innerhalb der Grenzen, eingetragen. In den Antrieben ist noch nichts geändert.", "Weiter mit: guide/tune.py "
+            + ("plan" if after["step"]["kind"] in ("SET", "RECORD") else "next")], {"step": after["step"]}, 0
+
+
 def cmd_void(o):
     return simple({"type": "void", "index": o.n, "reason": o.reason}, f"Aufnahme {o.n} ist ungültig und wird nicht mehr benutzt.")
 
@@ -891,7 +952,9 @@ def main(argv=None):
         c = sub.add_parser(name, parents=[common], **kw)
         c.set_defaults(fn=fn)
         return c
-    add("new", cmd_new).add_argument("name")
+    c = add("new", cmd_new)
+    c.add_argument("name")
+    c.add_argument("--rules", action="store_true", help="die festen Regeln wählen die Werte, nicht Claude")
     add("use", cmd_use).add_argument("name")
     add("status", cmd_status)
     add("next", cmd_next)
@@ -917,6 +980,14 @@ def main(argv=None):
     c = add("approve", cmd_approve)
     c.add_argument("gate")
     c.add_argument("choice")
+    add("lead", cmd_lead).add_argument("who", choices=["claude", "rules"])
+    c = add("propose", cmd_propose)
+    c.add_argument("values", nargs="*", metavar="x:P2.004=250")
+    c.add_argument("--predict", nargs="+", metavar="lag_x=14")
+    c.add_argument("--back", type=int, metavar="AUFNAHME")
+    c.add_argument("--two-dof", choices=["on", "off"])
+    c.add_argument("--done", action="store_true")
+    c.add_argument("--reason", required=True)
     c = add("void", cmd_void)
     c.add_argument("n", type=int)
     c.add_argument("--reason", required=True)
