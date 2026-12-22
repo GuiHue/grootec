@@ -25,7 +25,7 @@ J_RATIO, FRICTION, VISCOUS = 6.0, 9.0, 0.02          # -, % rated, % per rad/s
 class Program:
     """Commanded path as a function of continuous time, trapezoidal speed, exact stops."""
 
-    def __init__(self, prog, start, ver=1, speed=1.0, acc=750.0):
+    def __init__(self, prog, start, ver=2, speed=1.0, acc=750.0):
         self.prog, self.ver, self.speed, self.acc = prog, ver, speed, acc
         self.t, self.p, self.start, self.moves, self.segs = 0.0, start, start, [], []
         self.dwell(0.6)
@@ -85,7 +85,7 @@ def strokes(prog, **kw):
                 p.line(*at(q), feed)
                 p.dwell(dwell)
         return f
-    lo, hi, a, b, c = (50, 620, 236, 436, 276) if prog == 1 else (50, 1200, 400, 800, 440)
+    lo, hi, a, b, c = (236, 436, 236, 436, 276) if prog == 1 else (527, 727, 527, 727, 567)
     p.seg(10, go([hi, lo], 3000, 0.0), at(lo))
     for s, f in zip((21, 22, 23, 24), (2250, 4500, 6750, 9000)):
         p.seg(s, go([b, a, b, a], f, 0.5), at(a))
@@ -365,10 +365,10 @@ class Axes(Base):
         self.near(m["friction_pct"], FRICTION + VISCOUS * 150 / M.UPR["x"] * 2 * np.pi, 0.2)
 
     def test_y_gantry(self):
-        """Y2 lags 1 ms more: skew = v dT. Y1 and Y2 push against each other with 6 % at the end of the travel."""
+        """Y2 lags 1 ms more: skew = v dT. Y1 and Y2 push against each other with 6 % at the end of the strokes."""
         a = record(program("y"), dT2=0.001)
         i, j = M.COLS.index("y1_torque_pct"), M.COLS.index("y2_torque_pct")
-        u = (a[:, M.COLS.index("y1_pos_cmd")] - OFFSET["y1"] - 625) / 575
+        u = (a[:, M.COLS.index("y1_pos_cmd")] - OFFSET["y1"] - 627) / 100
         a[:, i] += 6 * u ** 2
         a[:, j] -= 6 * u ** 2
         r = M.evaluate(self.write(a))
@@ -461,7 +461,7 @@ class Reject(Base):
         self.assertEqual(M.evaluate(f)["program"], "xy")
 
     def test_program(self):
-        for col, val, text in (("prog", 7, "unknown program"), ("ver", 2, "version 2"), ("seg", 21, "does not belong")):
+        for col, val, text in (("prog", 7, "unknown program"), ("ver", 1, "version 1"), ("seg", 21, "does not belong")):
             b = self.good.copy()
             i = b[:, 3] > 0
             b[i, self.col(col)] = val

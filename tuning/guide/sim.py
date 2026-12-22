@@ -33,7 +33,7 @@ AXES = ("x", "y1", "y2")
 COLS = ["sample", "prog", "ver", "seg"] + [f"{a}_{c}" for a in AXES
                                            for c in ("pos_cmd", "pos_fb", "ferr_drive", "vel_rpm", "torque_pct")]
 PROGRAMS = {"x": 1, "y": 2, "xy": 3, "validate": 4}
-VERSION = 1
+VERSION = 2
 MS = 1e-3
 SUB = 4                                  # inner steps per ms
 DT = MS / SUB
@@ -186,10 +186,10 @@ def _single(p, y_axis):
                         p.dwell(dwell)
         return go
     p.line(336.0, 627.0, 3000)
-    p.test(10, at(50.0), there_and_back(50.0, 1200.0 if y_axis else 620.0, 3000, 1, 0.5), approach=3000, end=0)
-    a = 427.0 if y_axis else 236.0
+    a = 527.0 if y_axis else 236.0
+    p.test(10, at(a), there_and_back(a, a + 200, 3000, 1, 0.5), approach=3000, end=0)
     for seg, feed in zip((21, 22, 23, 24), (2250, 4500, 6750, 9000)):
-        p.test(seg, at(a), there_and_back(a, a + (400 if y_axis else 200), feed, 2, 0.5), approach=3000, end=0)
+        p.test(seg, at(a), there_and_back(a, a + 200, feed, 2, 0.5), approach=3000, end=0)
     p.test(30, at(a), there_and_back(a, a + 40, 9000, 10, 0.3), end=0.2)
     p.test(40, at(a), there_and_back(a, a + 2, 200, 5, 0))
 

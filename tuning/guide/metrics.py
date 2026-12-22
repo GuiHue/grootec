@@ -36,7 +36,7 @@ AXES = ("x", "y1", "y2")
 SIGNALS = ("pos_cmd", "pos_fb", "ferr_drive", "vel_rpm", "torque_pct")
 COLS = ["sample", "prog", "ver", "seg"] + [f"{a}_{s}" for a in AXES for s in SIGNALS]
 UPR = {"x": 440 / 56, "y1": 10.0, "y2": 10.0}      # mm per motor rev
-VERSIONS = {1: 1, 2: 1, 3: 1, 4: 1}                # program number: version these definitions belong to
+VERSIONS = {1: 2, 2: 2, 3: 2, 4: 2}                # program number: version these definitions belong to
 NAMES = {1: "x", 2: "y", 3: "xy", 4: "validate"}
 MOVING = {1: ("x",), 2: ("y1", "y2"), 3: AXES, 4: AXES}
 
@@ -50,10 +50,10 @@ QUAD = 15.0           # deg behind a reversal
 BACK, AHEAD = 150, 5  # ms of commanded path in which the nearest point is searched
 
 # --- what the programs do (SPEC.md "Programs")
-STROKES = {1: {10: (570, 3000), 40: (2, 200), 30: (40, 9000)}, 2: {10: (1150, 3000), 40: (2, 200), 30: (40, 9000)}}
+STROKES = {1: {10: (200, 3000), 40: (2, 200), 30: (40, 9000)}, 2: {10: (200, 3000), 40: (2, 200), 30: (40, 9000)}}
 for _i, _f in enumerate((2250, 4500, 6750, 9000)):
     STROKES[1][21 + _i] = (200, _f)
-    STROKES[2][21 + _i] = (400, _f)
+    STROKES[2][21 + _i] = (200, _f)
 TRIPS = {10: 1, 21: 2, 22: 2, 23: 2, 24: 2, 30: 10, 40: 5}       # there and back
 LINES = {110: (45, 6000), 111: (-45, 6000), 112: (45, 1500), 120: (30, 6000), 121: (60, 6000)}      # deg, feed
 CIRCLES = {201: (10, 1500), 203: (25, 1500), 205: (25, 6000), 207: (50, 6000), 209: (50, 8000)}     # R, feed

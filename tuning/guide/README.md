@@ -39,15 +39,19 @@ Vor jedem Lauf: Tisch leer, kein Werkzeug in der Spindel, Z oben. Die INI kennt 
 
 ## Fahrbereiche (Maschinenkoordinaten, mm)
 
-| Programm | fährt | erlaubt | höchstens | Dauer |
-|---|---|---|---|---|
-| x | X 50 bis 620, Y 627 | X 40 bis 630 | 9 m/min | 2 min |
-| y | Y 50 bis 1200, X 336 | Y 40 bis 1210 | 9 m/min | 3,5 min |
-| xy | X 286 bis 386, Y 577 bis 677 | je 10 mm mehr | 8 m/min | 3 min |
-| validate | X 100 bis 570, Y 200 bis 1050 | je 10 mm mehr | 6 m/min | 5 min |
+Getunt wird im **kleinen Bereich**, höchstens ±100 mm um die Achsmitte (X 336, Y 627). Den **großen Bereich** bietet der Ablauf erst am Ende an, mit denselben
+Werten, nach sauberen Läufen in der Mitte und mit eigener Freigabe.
 
-Grundlage sind die Grenzen der INI (X 0 bis 672, Y 0 bis 1254) mit mindestens 40 mm Abstand. Jeder Lauf beginnt in der Mitte
-(X 336, Y 627) und pendelt mit 2, 10, 30 und 50 mm, bevor die Messung anfängt.
+| Programm | fährt | Abschaltung bei | höchstens |
+|---|---|---|---|
+| x | X 236 bis 436, Y 627 | X 226 / 446 | 9 m/min |
+| y | Y 527 bis 727, X 336 | Y 517 / 737 | 9 m/min |
+| xy | X 286 bis 386, Y 577 bis 677 | 10 mm weiter | 8 m/min |
+| validate (groß) | X 100 bis 570, Y 200 bis 1050 | 10 mm weiter | 6 m/min |
+
+Vorher fährt die Maschine mit 50 mm/s von der Referenzposition in die Mitte. Dort pendelt sie mit 2, 10, 30 und 50 mm, bevor die Messung anfängt.
+Bei 9 m/min bleiben auf 200 mm rund 1 s mit gleichmäßigem Tempo.
+Außengrenze für alle Programme: 40 mm Abstand zu den Grenzen der INI (X 0 bis 672, Y 0 bis 1254).
 
 ## Die Abschaltung
 

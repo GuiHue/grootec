@@ -35,12 +35,12 @@ G4 P0.5, M68 E0 Q0. Positions are motor coordinates (constant offset to machine 
 Lost samples (halsampler prints "overrun") make a recording unusable. record.sh stops by itself when the program ends
 (seg back to 0 and prog set to 0 by the program's last lines) or at a time limit.
 
-## Programs (`nc/guide_*.ngc`), version 1, G61, G53 G1 to positions, relative arcs from there
+## Programs (`nc/guide_*.ngc`), version 2, G61, G53 G1 to positions, relative arcs from there
 
 | prog | file | segments |
 |---|---|---|
-| 1 | guide_x.ngc | 10 slow scan 50..620 and back at 3000; 21..24 two strokes there and back 236..436 at 2250/4500/6750/9000, G4 P0.5 at each end; 30 ten short moves there and back 236..276 at 9000, G4 P0.3; 40 five slow reversals of 2 mm at 200 |
-| 2 | guide_y.ngc | same for Y: 10 scan 50..1200 at 3000; 21..24 strokes 427..827; 30: 427..467; 40 |
+| 1 | guide_x.ngc | 10 slow scan 236..436 and back at 3000; 21..24 two strokes there and back 236..436 at 2250/4500/6750/9000, G4 P0.5 at each end; 30 ten short moves there and back 236..276 at 9000, G4 P0.3; 40 five slow reversals of 2 mm at 200 |
+| 2 | guide_y.ngc | same for Y: 10 scan 527..727 at 3000; 21..24 strokes 527..727; 30: 527..567; 40 |
 | 3 | guide_xy.ngc | centre X336 Y627: lines through the centre, there and back, 100 mm long: 110 (45 deg), 111 (-45), 120 (30), 121 (60) at 6000, 112 (45 deg) at 1500; circles, 3 full turns each: 201/202 R10 F1500, 203/204 R25 F1500, 205/206 R25 F6000, 207/208 R50 F6000, 209/210 R50 F8000 (odd = G3 CCW, even = G2 CW); 300 square 50 x 50 at 3000 with exact corners |
 | 4 | guide_validate.ngc | segments 110, 111, 112, 203, 204, 205, 206, 207, 208 at three places: 1000+seg at (150,250), 2000+seg at (336,627), 3000+seg at (520,1000) |
 
@@ -176,7 +176,8 @@ Order: SETUP, then BASELINE to SPEED for X alone, the same for Y, then BASELINE 
 10. GATE `ff`, only if the goal is still missed: choice `accept` (keep 2DOF) or `try-ff`. try-ff: P2.094 bit 12 = 0, P2.000 the same on all drives, P2.026 = P2.006, P2.007 = 0, P2.002 = ff_steps_pct in order on all
     drives, lag = (1 - P2.002) / P2.000. Stop at goal or trouble. The best clean step is kept if it passes CHECK and is better than the 2DOF result, otherwise all values go back to it. Then FRICTION again.
     Goal still missed: GATE `goal` (`accept`, or change the goal).
-11. VALIDATE. Program validate twice, repeatability as in 2, goal at all three places; missed although it was reached before: GATE `goal`. Then DONE: final parameter table, instruction to save all three parameter
+11. GATE `large` (`run` or `skip`): everything so far ran within 100 mm of the middle. `skip` ends with DONE for the middle only.
+    VALIDATE. Program validate twice, repeatability as in 2, goal at all three places; missed although it was reached before: GATE `goal`. Then DONE: final parameter table, instruction to save all three parameter
     files, load test (`metrics.contour_free`, information only).
 
 Step = {"stage","kind":"READ|SET|RECORD|ANALYSIS|GATE|STOP|WAIT|DONE","title","reason","set":{drive:{param:[old,new]}},"record":program|null,"checks":[str],

@@ -1,4 +1,4 @@
-( Guided XY tuning, program 4 "validate", version 1 )
+( Guided XY tuning, program 4 "validate", version 2 )
 ( WHAT MOVES: X and Y together, lines and circles at three places of the table: )
 ( X150 Y250, X336 Y627 and X520 Y1000, never more than 50 mm away from there, starting in the middle. Machine coordinates. )
 ( BEFORE: start run-xy.sh, Home All - Z goes up first -, check that Z is up. The whole table must be clear: )
@@ -60,7 +60,7 @@ o10 if [#[5210 + 20 * #5220] NE 0]
 o10 endif
 
 M68 E0 Q0          ( segment 0 = not measured )
-M68 E2 Q1          ( program version )
+M68 E2 Q2          ( program version )
 M68 E1 Q4          ( program number )
 
 F3000

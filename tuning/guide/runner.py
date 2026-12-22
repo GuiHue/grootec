@@ -22,7 +22,7 @@ OUT = 10             # mm the area is wider than what the program does
 WAIT_HOME = 900      # s for: start LinuxCNC, machine on, home all
 COUNTDOWN = 10       # s between "everything is ready" and the first move
 # what each program reaches in machine coordinates (nc/guide_*.ngc, checked by tests/test_runner.py), highest feed
-REACH = {"x": ({"x": (50, 620), "y": (627, 627)}, 9000), "y": ({"x": (336, 336), "y": (50, 1200)}, 9000),
+REACH = {"x": ({"x": (236, 436), "y": (627, 627)}, 9000), "y": ({"x": (336, 336), "y": (527, 727)}, 9000),
          "xy": ({"x": (286, 386), "y": (577, 677)}, 8000), "validate": ({"x": (100, 570), "y": (200, 1050)}, 6000)}
 TRIPS = {1: "Moment zu hoch", 2: "Schleppfehler zu groß", 3: "Achse schwingt", 4: "erlaubten Bereich verlassen",
          5: "Startskript hat nicht mehr geantwortet"}

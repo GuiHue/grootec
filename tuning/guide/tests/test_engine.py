@@ -78,7 +78,7 @@ class Plant:
                 axes[d] |= {"overshoot_um": 50.0 if dof and p["P2.089"] > self.max_crg[g] else 5.0, "settle_ms": 40.0,
                             "friction_pct": self.friction[g], "inertia_ratio": self.j[g] * (1 + self.jitter() / 10),
                             "inertia_se": 0.1, "inertia_ok": self.inertia_ok}
-        m = {"method": 1, "program": program, "version": 1, "file": "x.csv", "sha256": "0" * 64, "duration_s": 100.0, "notes": [],
+        m = {"method": 1, "program": program, "version": 2, "file": "x.csv", "sha256": "0" * 64, "duration_s": 100.0, "notes": [],
              "axes": axes, "gantry": None, "contour": None}
         if program in ("xy", "validate"):
             tx, ty = t["x"], (t["y1"] + t["y2"]) / 2
@@ -106,7 +106,7 @@ class Session:
 
     def __init__(self, params=None, plant=None, choices=None, limits=None):
         self.p, self.plant = copy.deepcopy(params or drive_params()), plant or Plant()
-        self.choices = choices or {"ff": "accept", "goal": "accept"}
+        self.choices = {"ff": "accept", "goal": "accept", "large": "run"} | (choices or {})
         self.ev = [{"type": "init", "engine": engine.ENGINE, "limits": limits or LIMITS}]
         self.state = engine.fold(self.ev)
         self.steps, self.known = [], (None, None)
@@ -128,7 +128,7 @@ class Session:
 
     def record(self, noise=None):
         s = self.step()
-        self.add({"type": "record", "program": s["record"], "version": 1, "metrics": self.plant(s["record"], self.p),
+        self.add({"type": "record", "program": s["record"], "version": 2, "metrics": self.plant(s["record"], self.p),
                   "noise": self.plant.noise(s["record"], self.p) if noise is None else noise})
 
     def step(self):
@@ -565,9 +565,18 @@ class Validate(unittest.TestCase):
         self.assertEqual((s.run()["kind"], s.step()["title"]), ("DONE", "Fertig"))
         self.assertLess(len(s.ev), 70)
 
+    def test_large_range_only_after_a_clean_small_one_and_a_yes(self):
+        s = Session(choices={"large": "skip"})
+        gate = s.run(lambda t: (t["gate"] or {}).get("name") == "large")
+        self.assertNotIn("validate", [x["record"] for x in s.steps])
+        self.assertIn("±100", gate["reason"])
+        end = s.run()
+        self.assertEqual((end["kind"], [x for x in s.steps if x["record"] == "validate"]), ("DONE", []))
+        self.assertIn("in der Mitte", end["reason"])
+
     def test_one_bad_place_asks(self):
         s = Session(plant=Plant(place3=95.0))
-        end = s.run(lambda t: t["kind"] == "GATE")
+        end = s.run(lambda t: t["kind"] == "GATE" and t["gate"]["name"] != "large")
         self.assertEqual(end["gate"]["name"], "goal")
         self.assertIn("(520, 1000)", end["reason"])
 
@@ -612,7 +621,7 @@ class Ledger(unittest.TestCase):
     def test_other_program_version(self):
         s = Session()
         s.run(lambda t: t["kind"] == "RECORD")
-        ev = {"type": "record", "program": "x", "version": 2, "metrics": s.plant("x", s.p), "noise": False}
+        ev = {"type": "record", "program": "x", "version": 1, "metrics": s.plant("x", s.p), "noise": False}
         self.assertIn("Programmversion", engine.admissible(s.state, ev))
         self.assertEqual(engine.decide(engine.apply(s.state, ev, 99))["kind"], "WAIT")
 
@@ -866,6 +875,8 @@ class Cli(unittest.TestCase):
                 self.cli("add", self.recording(s["record"]), "--noise", "no")
             elif s["kind"] == "ANALYSIS":
                 self.screenshot()
+            elif s["kind"] == "GATE" and s["gate"]["name"] == "large":
+                self.cli("approve", "large", "run")
             else:
                 return s
         return s
@@ -904,7 +915,7 @@ class Cli(unittest.TestCase):
         d, p = self.plan()
         self.assertTrue(all(c.replace("y1:", "y2:") in p["changes"] for c in p["changes"] if c.startswith("y1:")))
         self.assertIn("nc/guide_y.ngc", p["run"]["program"])
-        self.assertEqual(p["run"]["area_abs_mm"], {"x": [326, 346], "y": [40, 1210], "z": [-0.5, 0.5]})
+        self.assertEqual(p["run"]["area_abs_mm"], {"x": [326, 346], "y": [517, 737], "z": [-0.5, 0.5]})
 
     def test_the_writer_accepts_every_change(self):
         """write_params.py has its own ranges and allows gains only 25 % up per call."""
