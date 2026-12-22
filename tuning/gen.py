@@ -127,6 +127,8 @@ HALFILE = tuning.hal
 [HALUI]
 
 [EMCIO]
+# Required on LinuxCNC 2.9: without it milltask never reads iocontrol status and stays in E-stop (F1 does nothing)
+EMCIO = io
 CYCLE_TIME = 0.100
 TOOL_TABLE = tool.tbl
 
