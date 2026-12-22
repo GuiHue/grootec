@@ -1,0 +1,91 @@
+( Quick check of Y. Same measurement as guide_y.ngc, version 1, with a fixed warm-up in front. About 5 and a half minutes. )
+( WHAT MOVES: first X to 336 and Y to 627 - the middle -, then only the gantry Y1+Y2 between 50 and 1200. Machine coordinates. )
+( BEFORE: start run-xy.sh, Home All - Z goes up first -, check that Z is up. The whole table must be clear: )
+(         no workpiece, clamps or tools anywhere X and Y can reach. Hand on the E-stop. )
+( FIRST TIME: run it once at 10 to 20 % feed override without recording and watch it to the end. )
+( MEASURING: check/check.py run y  in a second terminal, then this program at exactly 100 % feed override. )
+( Don't edit it: checks only compare if the program is the same. check/tests compares it with guide_y.ngc. )
+
+G17 G21 G40 G49 G61 G80 G90 G94
+M68 E0 Q0          ( segment 0 = not measured )
+M68 E2 Q1          ( program version )
+M68 E1 Q2          ( program number )
+
+#<lo>   = 50       ( slow scan start )
+#<hi>   = 1200     ( slow scan end )
+#<p1>   = 400      ( test strokes from here ... )
+#<p2>   = 800      ( ... to here )
+#<vmax> = 9000     ( highest feed, mm/min )
+
+F3000
+G53 G1 X336 Y627
+
+( --- 10: slow scan over the full travel, there and back --- )
+G53 G1 Y#<lo>
+( --- warm-up: 5 times over the full travel and back at 6000, about 2 minutes, not measured --- )
+F6000
+#<n> = 0
+o50 while [#<n> LT 5]
+  G53 G1 Y#<hi>
+  G53 G1 Y#<lo>
+  #<n> = [#<n> + 1]
+o50 endwhile
+F3000
+( --- end of warm-up --- )
+G4 P0.5
+M68 E0 Q10
+G53 G1 Y#<hi>
+G4 P0.5
+G53 G1 Y#<lo>
+G4 P0.5
+M68 E0 Q0
+
+( --- 21 .. 24: two strokes there and back at 1/4, 2/4, 3/4 and 4/4 of vmax --- )
+G53 G1 Y#<p1>
+#<k> = 1
+o100 while [#<k> LE 4]
+  F[#<vmax> * #<k> / 4]
+  G4 P0.5
+  M68 E0 Q[20 + #<k>]
+  #<n> = 0
+  o110 while [#<n> LT 2]
+    G53 G1 Y#<p2>
+    G4 P0.5
+    G53 G1 Y#<p1>
+    G4 P0.5
+    #<n> = [#<n> + 1]
+  o110 endwhile
+  M68 E0 Q0
+  #<k> = [#<k> + 1]
+o100 endwhile
+
+( --- 30: ten short moves of 40 mm there and back with full acceleration --- )
+F#<vmax>
+G4 P0.5
+M68 E0 Q30
+#<n> = 0
+o200 while [#<n> LT 10]
+  G53 G1 Y[#<p1> + 40]
+  G4 P0.3
+  G53 G1 Y#<p1>
+  G4 P0.3
+  #<n> = [#<n> + 1]
+o200 endwhile
+G4 P0.2            ( together with the last 0.3 the usual 0.5 s )
+M68 E0 Q0
+
+( --- 40: five slow reversals of 2 mm --- )
+F200
+G4 P0.5
+M68 E0 Q40
+#<n> = 0
+o300 while [#<n> LT 5]
+  G53 G1 Y[#<p1> + 2]
+  G53 G1 Y#<p1>
+  #<n> = [#<n> + 1]
+o300 endwhile
+G4 P0.5
+
+M68 E0 Q0          ( tells record.sh that the program is finished )
+M68 E1 Q0
+M2

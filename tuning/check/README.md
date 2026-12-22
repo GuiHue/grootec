@@ -1,0 +1,43 @@
+# Quick-Check der Achsen
+
+Hat sich an X oder am Portal etwas verändert? Der Check fährt immer dasselbe Programm und vergleicht mit einer Referenz.
+Er ändert keine Antriebswerte und startet nichts: Cycle Start drückst du.
+
+```
+cd ~/linuxcnc/configs/grootec/tuning
+./run-xy.sh                 # LinuxCNC mit der XY-Konfiguration, dann Home All
+check/check.py run          # zweites Terminal, führt durch X und dann Y, zusammen etwa 10 Minuten
+```
+
+Vorher: Tisch ganz frei, kein Werkzeug in der Spindel, Z oben, Vorschub-Override 100 %, Hand am Not-Aus.
+**Beim allerersten Mal** `nc/check_x.ngc` und `nc/check_y.ngc` je einmal mit 10 bis 20 % Vorschub ohne Aufnahme fahren und zusehen.
+
+## Einmal einrichten
+
+`~/.config/toolcrib.json`, nicht in git, danach `chmod 600`:
+
+```
+{"url": "http://<toolcrib>:8080", "token": "<TOOLCRIB_MILL_TOKEN oder TOOLCRIB_ADDIN_TOKEN>"}
+```
+
+Dann einen Check in gutem Zustand fahren und in toolcrib auf der Seite *Axes* als Referenz setzen. Nach jedem Tuning neu setzen:
+Mit anderen Antriebswerten ist ein Check „nicht vergleichbar“, kein Fehler.
+
+## Was gemessen wird
+
+Erst fährt das Programm die Achse etwa 2 Minuten warm (X 10-mal, Y 5-mal hin und zurück mit 6 m/min), dann folgt genau die Messung von
+`guide_x.ngc` / `guide_y.ngc`. Fehlt das Warmfahren oder war der Override verstellt, wird die Aufnahme abgelehnt.
+Ausgewertet wird mit `guide/metrics.py`: Reibung, bewegte Masse, Nachlauf, Überschwingen, Schwingen, Spitzenmoment, dazu Y1 gegen Y2.
+
+- Die Toleranzen in toolcrib sind **geschätzt**. Fünf Checks an zwei, drei Tagen zeigen die echte Streuung, danach anpassen.
+- Die Motorgeber sehen kein Umkehrspiel und keine Riemendehnung.
+- Zwei Minuten Warmfahren sind ebenfalls eine Annahme. Ändert sich die Reibung noch deutlich zwischen zwei Checks direkt nacheinander, ist es zu kurz.
+
+## Ohne Netz
+
+Jeder Check liegt in `check/runs/`. Ist toolcrib nicht erreichbar, bleibt er dort, und `check/check.py send` liefert ihn nach.
+
+## Stand
+
+Mit simulierten Aufnahmen und einem echten toolcrib getestet, noch nicht in LinuxCNC und nicht an der Maschine.
+Tests: `python3 -m unittest discover -s check/tests` (etwa 1 Minute).
