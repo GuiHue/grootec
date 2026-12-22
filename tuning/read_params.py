@@ -36,11 +36,17 @@ PARAMS = {
     "P2.094": ("hex", "", "special bits (bit 12 = 2DOF)"),
     "P2.091": (0.1, "%", "2DOF position feed forward"),
     "P2.092": (0.1, "%", "2DOF speed feed forward"),
+    "P2.090": (0.001, "", "2DOF anti-interference"),
     "P2.002": (1, "%", "position feed forward"),
     "P2.003": (1, "ms", "feed forward smoothing"),
+    "P2.007": (1, "%", "speed feed forward"),
+    "P2.053": (1, "rad/s", "position integral"),
     "P2.025": (0.1, "ms", "resonance low-pass"),
     "P2.026": (1, "rad/s", "anti-interference gain"),
     "P2.049": (0.1, "ms", "speed detection filter"),
+    "P1.062": (1, "%", "friction compensation"),
+    "P1.063": (1, "%", "friction compensation time"),
+    "P2.047": ("hex", "", "auto resonance suppression"),
     "P2.023": (1, "Hz", "notch 1 frequency"),
     "P2.024": (1, "-dB", "notch 1 depth"),
     "P2.043": (1, "Hz", "notch 2 frequency"),
@@ -57,6 +63,7 @@ PARAMS = {
     "P1.044": (1, "", "E-gear numerator"),
     "P1.045": (1, "", "E-gear denominator"),
     "P3.018": ("hex", "", "EtherCAT special functions"),
+    "P2.030": (1, "", "5 = changes are temporary"),
 }
 
 
@@ -103,6 +110,18 @@ def read(position, param):
     return f"0x{value:0{len(raw) * 2}X}" if fmt == "hex" else round(value * fmt, 3)
 
 
+def check_identity(pos, axes):
+    """Exit unless every position really holds an A3."""
+    for axis in axes:
+        try:
+            ident = tuple(int.from_bytes(upload(pos[axis], 0x1018, s), "little") for s in (1, 2))
+        except RuntimeError as err:
+            sys.exit(f"{axis} (position {pos[axis]}): {err}")
+        if ident != (VENDOR, PRODUCT):
+            sys.exit(f"position {pos[axis]} should be the A3 of {axis}, but is "
+                     f"vendor 0x{ident[0]:x} product 0x{ident[1]:x}. Compare `ethercat slaves` with {CONF.name}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("axis", nargs="*", help="x y1 y2 z (default: all)")
@@ -114,15 +133,7 @@ def main():
         if axis not in pos:
             ap.error(f"no A3 drive '{axis}' in {CONF.name}, known: {' '.join(pos)}")
 
-    for axis in axes:
-        try:
-            ident = tuple(int.from_bytes(upload(pos[axis], 0x1018, s), "little") for s in (1, 2))
-        except RuntimeError as err:
-            sys.exit(f"{axis} (position {pos[axis]}): {err}")
-        if ident != (VENDOR, PRODUCT):
-            sys.exit(f"position {pos[axis]} should be the A3 of {axis}, but is "
-                     f"vendor 0x{ident[0]:x} product 0x{ident[1]:x}. Compare `ethercat slaves` with {CONF.name}")
-
+    check_identity(pos, axes)
     values, errors, unequal = {axis: {} for axis in axes}, [], []
     print(f"{'':37}" + "".join(f"{a:>12}" for a in axes))
     print(f"{'bus position':37}" + "".join(f"{pos[a]:>12}" for a in axes))
