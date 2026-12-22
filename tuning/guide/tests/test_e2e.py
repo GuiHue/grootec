@@ -33,7 +33,7 @@ def session(folder, plant, choice="try-ff", goals=()):
         return json.loads(r.stdout)
 
     p, log, decisions, seed = sim.default_params(), [], [], 0
-    tune("new", "e2e")
+    tune("new", "e2e", "--rules")
     for um, feed in goals:
         tune("goal", "--um", um, "--feed", feed)
     for _ in range(MAX_STEPS):

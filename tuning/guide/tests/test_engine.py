@@ -851,6 +851,165 @@ class Random(unittest.TestCase):
         self.assertEqual(engine.canonical(engine.decide(state)), engine.canonical(a.step()))
 
 
+class Lead(unittest.TestCase):
+    """Claude picks the values. The stand-ins here follow the rules, propose at random, or try to break the limits."""
+
+    def session(self, plant=None, params=None, who=None):
+        s = Session(params, plant)
+        s.ev = [{**s.ev[0], "lead": "claude"}]
+        s.state, s.who, s.refused = engine.fold(s.ev), who or self.follow, 0
+        once = s.once
+
+        def step():
+            t = s.step()
+            if t["kind"] != "PROPOSE":
+                return once()
+            s.steps.append(t)
+            s.add({"type": "propose", "reason": "Test", **s.who(s, t["lead"])})
+            return t
+        s.once = step
+        return s
+
+    @staticmethod
+    def follow(s, lead):
+        """What the rules say, as far as it is allowed in one step."""
+        new = {g: {p: min(max(v[1], lead["range"][g][p][0]), lead["range"][g][p][1]) for p, v in lead["rule"]["set"].get(GROUPS[g][0], {}).items()
+                   if p in lead["range"][g]} for g in lead["base"]}
+        ev = {"set": {g: c for g, c in new.items() if c}, "predict": {"lag_x": 15}}
+        if ev["set"] and not engine.check_proposal(lead, ev):
+            return ev
+        return {"done": True} if not lead["open"] else {"set": {lead["part"]: {"P1.037": lead["range"][lead["part"]]["P1.037"][lead["base"][lead["part"]]["P1.037"] < s.plant.j[lead["part"]]]}},
+                                                        "predict": {"vib_y": 1}}
+
+    def test_reaches_the_end(self):
+        s = self.session()
+        end = s.run()
+        self.assertEqual(end["kind"], "DONE", end["reason"])
+        self.assertIn("Claude hat", " ".join(end["checks"]))
+        self.assertEqual({x["stage"] for x in s.sets()} & {"INERTIA", "SPEED", "POSITION", "MATCH", "RESPONSE", "FF", "FRICTION"}, set())
+        parts = [x["lead"]["part"] for x in s.steps if x["kind"] == "PROPOSE"]
+        self.assertEqual(sorted(parts, key=["x", "y", "xy"].index), parts)
+        self.assertTrue(all(x["lead"]["rule"]["title"] for x in s.steps if x["kind"] == "PROPOSE"))
+
+    def first(self, part="x"):
+        s = self.session()
+        s.run(lambda t: t["kind"] == "PROPOSE" and t["lead"]["part"] == part)
+        return s, s.step()["lead"]
+
+    def refuse(self, lead, new, text, **ev):
+        out = " ".join(engine.check_proposal(lead, {"set": new, **ev}))
+        self.assertIn(text, out)
+
+    def test_limits_per_step(self):
+        s, lead = self.first()
+        b = lead["base"]["x"]
+        for p, f in (("P2.004", 1.21), ("P2.006", 1.3), ("P2.000", 1.3), ("P2.089", 1.3), ("P2.004", 0.7), ("P2.089", 0.7)):
+            self.refuse(lead, {"x": {p: math.ceil(b[p] * f) if f > 1 else int(b[p] * f)}}, "nur")
+        self.refuse(lead, {"y": {"P2.004": 100}} if "y" in lead["base"] else {"x": {"P1.062": 2}}, "nicht freigegeben")
+        self.refuse(lead, {"x": {p: lead["range"]["x"][p][0] for p in ("P2.004", "P2.006", "P2.000", "P2.089")}}, "Höchstens 3")
+        self.refuse(lead, {"x": {"P2.004": b["P2.004"]}}, "ändert sich nichts")
+        self.assertIsNotNone(engine.admissible(s.state, {"type": "propose", "reason": "x", "set": {"x": {"P2.004": 900}}, "predict": {"lag_x": 1}}))
+        self.assertIsNotNone(engine.admissible(s.state, {"type": "propose", "reason": "x", "set": {"x": {"P2.004": b["P2.004"] + 1}}}))      # no prediction
+        self.assertIsNotNone(engine.admissible(s.state, {"type": "propose", "reason": " ", "set": {"x": {"P2.004": b["P2.004"] + 1}}, "predict": {"lag_x": 1}}))
+
+    def test_gain_product(self):
+        lead = copy.deepcopy(self.first("y")[1])
+        b = lead["base"]["y"]
+        b.update({"P1.037": 3.0, "P2.004": 100, "P2.000": 20, "P2.089": 20, "P2.006": 10, "P2.025": 1.0, "P2.049": 1.0})
+        lead["range"]["y"].update({"P1.037": [2.2, 4.0], "P2.004": [80, 120]})
+        lead["gain_max"]["y"] = 1e9
+        self.assertEqual(engine.check_proposal(lead, {"set": {"y": {"P2.004": 120}}}), [])
+        self.refuse(lead, {"y": {"P2.004": 120, "P1.037": 3.8}}, "steigt um")
+        lead["gain_max"]["y"] = 420
+        self.refuse(lead, {"y": {"P2.004": 110}}, "höchstens 420")
+
+    def test_trouble_goes_back_and_isnt_tried_again(self):
+        s = self.session(plant=Plant(max_gain={"x": 240, "y": math.inf}))
+        s.run(lambda t: t["kind"] == "SET" and "zurücknehmen" in t["title"])
+        bad = {p: v[0] for p, v in s.step()["set"]["x"].items()}
+        s.run(lambda t: t["kind"] == "PROPOSE")
+        lead = s.step()["lead"]
+        self.assertEqual(lead["trouble_left"], engine.LEAD["trouble"] - 1)
+        self.assertTrue(engine.check_proposal(lead, {"set": {"x": bad}}))
+        self.assertEqual(s.run()["kind"], "DONE")
+
+    def test_random_proposals_never_leave_the_limits(self):
+        sys.path.insert(0, str(HERE.parents[1]))
+        import tune
+        import write_params
+        rnd = random.Random(7)
+
+        def wild(s, lead):
+            for _ in range(200):
+                g = rnd.choice(list(lead["base"]))
+                names = rnd.sample(list(lead["range"][g]), rnd.randint(1, 3))
+                new = {}
+                for p in names:
+                    lo, hi = lead["range"][g][p]
+                    new[p] = round(rnd.uniform(lo * 0.5, hi * 1.5 + 1), 1) if PARAMS[p][2] == "dec" else rnd.randint(int(lo * 0.5), int(hi * 1.5) + 1)
+                    if rnd.random() < 0.8:
+                        new[p] = rnd.choice([lo, hi])
+                ev = {"type": "propose", "reason": "wild", "set": {g: new}, "predict": {"lag_x": 10}}
+                if rnd.random() < 0.1:
+                    ev = {"type": "propose", "reason": "zurück", "back": rnd.choice(lead["proven"])}
+                if rnd.random() < 0.05 and lead["part"] == "xy":
+                    ev = {"type": "propose", "reason": "um", "two_dof": not lead["two_dof"], "predict": {"error": 90}}
+                if engine.admissible(s.state, ev) is None:
+                    return ev
+                s.refused += 1
+            return {"done": True} if not lead["open"] else {"back": lead["proven"][-1]}
+        ends, refused = [], 0
+        for k in range(int(os.environ.get("GUIDE_RANDOM", 12))):
+            big = lambda: rnd.choice([math.inf, rnd.uniform(60, 400)])
+            s = self.session(Plant(max_gain={"x": big(), "y": big()}, max_crg={"x": big(), "y": big()}, max_kpp=big(), jitter=lambda: rnd.uniform(-0.03, 0.03)), who=wild)
+            for _ in range(400):
+                t = s.step()
+                if t["kind"] in ("DONE", "STOP", "WAIT"):
+                    break
+                if t["kind"] == "SET" and t["stage"] == "LEAD":
+                    self.assertEqual(t["set"].get("y1"), t["set"].get("y2"))
+                    for d, c in t["set"].items():
+                        for p, (a, b) in c.items():
+                            if p in write_params.LIMITS:       # nothing the writer would refuse later
+                                write_params.check_limits(p, *(write_params.number(p, tune.reader_text(p, v)) for v in (a, b)))
+                s.once()
+            self.assertIn(t["kind"], ("DONE", "STOP"), t["title"])
+            ends.append(t["kind"])
+            refused += s.refused
+        self.assertIn("DONE", ends)
+        self.assertGreater(refused, 100)
+
+    def test_ends_with_the_best_clean_values(self):
+        n = iter(range(99))
+
+        def worse(s, lead):
+            if lead["part"] != "xy":
+                return self.follow(s, lead)
+            if next(n) > 3:
+                return {"done": True}
+            return {"set": {g: {"P2.089": lead["range"][g]["P2.089"][0]} for g in GROUPS}, "predict": {"error": 200}}
+        s = self.session(who=worse)
+        s.run(lambda t: t["kind"] == "PROPOSE" and t["lead"]["part"] == "xy")
+        start = copy.deepcopy(s.p)
+        s.run(lambda t: t["stage"] == "VALIDATE" or t["kind"] in ("DONE", "GATE") and t["stage"] == "LEAD")
+        self.assertEqual(s.p["x"]["P2.089"], start["x"]["P2.089"])
+
+    def test_handing_over(self):
+        s = self.session()
+        s.run(lambda t: t["kind"] == "PROPOSE")
+        s.add({"type": "lead", "who": "rules"})
+        self.assertNotEqual(s.step()["kind"], "PROPOSE")
+        s.run(lambda t: t["stage"] == "SQUARE")
+        s.add({"type": "lead", "who": "claude"})
+        self.assertEqual(s.run(lambda t: t["kind"] == "PROPOSE")["lead"]["part"], "y")
+        self.assertEqual(s.run()["kind"], "DONE")
+
+    def test_old_session_stays_with_the_rules(self):
+        s = Session()
+        s.run()
+        self.assertFalse([x for x in s.steps if x["kind"] == "PROPOSE"])
+
+
 class Cli(unittest.TestCase):
     """tune.py with a stand-in for metrics.py: a "recording" is a small JSON file."""
 
@@ -908,7 +1067,7 @@ class Cli(unittest.TestCase):
         return s
 
     def test_screenshot_must_show_the_present_values(self):
-        self.cli("new", "a")
+        self.cli("new", "a", "--rules")
         while json.loads(self.cli("next", "--json"))["kind"] != "ANALYSIS":
             self.follow(1)
         self.assertIn("im Bild 37.0", self.screenshot(code=1, P1_037=37.0))
@@ -919,9 +1078,33 @@ class Cli(unittest.TestCase):
         d = json.loads(self.cli("plan", "--json"))
         return d, json.loads((HERE.parents[1] / d["plan"]).read_text(encoding="utf-8"))
 
+    def test_claude_proposes(self):
+        self.cli("new", "a")
+        for _ in range(20):
+            if json.loads(self.cli("next", "--json"))["kind"] == "PROPOSE":
+                break
+            self.follow(1)
+        text = self.cli("next")
+        self.assertIn("Die festen Regeln würden", text)
+        self.assertIn("nur", self.cli("propose", "x:P2.004=900", "--predict", "lag_x=10", "--reason", "zu viel", code=1))
+        self.assertIn("Vorhersage", self.cli("propose", "x:P2.004=230", "--reason", "ohne", code=1))
+        lead = json.loads(self.cli("next", "--json"))["lead"]
+        hi = lead["range"]["x"]["P2.006"][1]
+        self.cli("propose", f"x:P2.006={hi}", "--predict", "lag_x=15", "vib_x=0,5", "--reason", "Mehr Integral gegen Reibung.")
+        step = json.loads(self.cli("next", "--json"))
+        self.assertEqual((step["kind"], step["set"]["x"]["P2.006"][1], step["record"]), ("SET", hi, "x"))
+        for part in ("Mehr Integral", "vib_x = 0,5", "Die festen Regeln würden"):
+            self.assertIn(part, step["reason"])
+        self.assertIn("P2.006", self.cli("plan"))
+        self.follow(2)
+        self.assertIn("Vorhersage gegen Messung", " ".join(t.get("text", "") for t in engine.trace(engine.fold(self.tune.current().events()))["timeline"]))
+        self.cli("propose", "--back", lead["recording"], "--reason", "zum Vergleich")
+        self.assertEqual(json.loads(self.cli("next", "--json"))["set"]["x"]["P2.006"][1], lead["base"]["x"]["P2.006"])
+        self.cli("replay")
+
     def test_plans(self):
         import runner
-        self.cli("new", "a")
+        self.cli("new", "a", "--rules")
         self.assertIn("nichts zu planen", self.cli("plan", code=1))
         while (s := json.loads(self.cli("next", "--json")))["kind"] != "RECORD":
             self.follow(1)
@@ -961,7 +1144,7 @@ class Cli(unittest.TestCase):
 
     def test_step_needs_the_yes_and_stores_the_run(self):
         import runner
-        self.cli("new", "a")
+        self.cli("new", "a", "--rules")
         while json.loads(self.cli("next", "--json"))["kind"] != "RECORD":
             self.follow(1)
         d, _ = self.plan()
@@ -1009,7 +1192,7 @@ class Cli(unittest.TestCase):
                         "--inertia", "38.3", "--shown", *[f"{p}={engine.show(p, x[p])}" for p in ("P2.004", "P2.006", "P1.037")], code=code)
 
     def test_whole_session_and_replay(self):
-        self.cli("new", "a")
+        self.cli("new", "a", "--rules")
         self.assertEqual(self.follow(100)["kind"], "DONE")
         self.assertIn("keine Abweichung", self.cli("replay"))
         self.assertIn("sichern", self.cli("next"))
@@ -1032,7 +1215,7 @@ class Cli(unittest.TestCase):
         os.environ["TUNE_READER"] = str(f)
 
     def test_read_from_the_drives(self):
-        self.cli("new", "a")
+        self.cli("new", "a", "--rules")
         self.reader({"y2": {"P1.037": 4.0, "P2.031": 25}})                       # as found on the mill on Dec 22
         self.assertIn("Y1 UND Y2 SIND VERSCHIEDEN", self.cli("read"))
         step = json.loads(self.cli("next", "--json"))
@@ -1052,7 +1235,7 @@ class Cli(unittest.TestCase):
         self.cli("read", code=4)
 
     def test_abort_and_parameter_file(self):
-        self.cli("new", "a")
+        self.cli("new", "a", "--rules")
         for d in DRIVES:
             f = self.dir / f"{d}.txt"
             f.write_text("# ausgelesen\n" + "\n".join(f"{p}  {engine.show(p, v)}" for p, v in self.p[d].items()) + "\n")
@@ -1070,7 +1253,7 @@ class Cli(unittest.TestCase):
         self.cli("replay")
 
     def test_report_escapes_what_the_user_typed(self):
-        self.cli("new", "a")
+        self.cli("new", "a", "--rules")
         self.follow(3)
         self.cli("params", "x", "P2.089=33", "--note", "<script>alert(1)</script>", code=3)
         self.cli("report")
@@ -1079,7 +1262,7 @@ class Cli(unittest.TestCase):
         self.assertIn("&lt;script&gt;", html)
 
     def test_tampering_is_found(self):
-        self.cli("new", "a")
+        self.cli("new", "a", "--rules")
         self.follow(4)
         rec = self.dir / "rec1.csv"
         good = rec.read_text()
@@ -1100,7 +1283,7 @@ class Cli(unittest.TestCase):
         self.assertIn("nachträglich verändert", self.cli("replay", code=1))
 
     def test_broken_last_line(self):
-        self.cli("new", "a")
+        self.cli("new", "a", "--rules")
         path = self.dir / "sessions/a/events.jsonl"
         good = path.read_bytes()
         path.write_bytes(good + b'{"n":2,"type":"par')
@@ -1110,7 +1293,7 @@ class Cli(unittest.TestCase):
         self.cli("next")
 
     def test_refusals_store_nothing(self):
-        self.cli("new", "a")
+        self.cli("new", "a", "--rules")
         path = self.dir / "sessions/a/events.jsonl"
         f = self.recording("x")
         self.cli("add", f, "--noise", "no", code=1)                # nothing to record yet
@@ -1130,21 +1313,21 @@ class Cli(unittest.TestCase):
         self.assertEqual(len(path.read_bytes()), n)
 
     def test_old_recording_is_refused(self):
-        self.cli("new", "a")
+        self.cli("new", "a", "--rules")
         self.follow(1)
         f = self.recording("x")
         old = f.rename(self.dir / "rec-x-run-20200101-120000.csv")
         self.assertIn("älter", self.cli("add", old, "--noise", "no", code=1))
 
     def test_loud_warnings(self):
-        self.cli("new", "a")
+        self.cli("new", "a", "--rules")
         self.follow(1)
         self.assertIn("Y1 UND Y2 SIND VERSCHIEDEN", self.cli("params", "y1", "P2.089=33", code=3))
         self.cli("params", "y1", "P2.089=30")
         self.assertIn("NICHT vorgesehen", self.cli("params", "x", "P2.089=33", code=3))
 
     def test_set_text_has_the_order(self):
-        self.cli("new", "a")
+        self.cli("new", "a", "--rules")
         while not (s := json.loads(self.cli("next", "--json")))["set"].get("y1"):
             self.follow(1)
         text = self.cli("next")

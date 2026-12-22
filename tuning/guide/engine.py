@@ -21,7 +21,7 @@ NAME = {"x": "X", "y": "Y1 und Y2", "y1": "Y1", "y2": "Y2"}
 PROGRAMS = {"x": 1, "y": 2, "xy": 3, "validate": 4, "x_large": 5, "y_large": 6}
 SINGLE = {"x": ("x",), "y": ("y1", "y2"), "x_large": ("x",), "y_large": ("y1", "y2")}      # one axis alone
 GOAL_FEEDS = (1500, 6000, 8000)
-KINDS = ("READ", "SET", "RECORD", "ANALYSIS", "GATE", "STOP", "WAIT", "DONE")
+KINDS = ("READ", "PROPOSE", "SET", "RECORD", "ANALYSIS", "GATE", "STOP", "WAIT", "DONE")
 
 # name: (low, high, format, meaning). Ranges: manual chapter 7.
 PARAMS = {
@@ -69,6 +69,25 @@ LOOP = ("P1.037", "P2.004", "P2.006", "P2.025", "P2.049") + tuple(p for pair in 
 MARGINS = {"gm": (-60, 100), "pm": (-180, 180), "fc": (0.1, 5000), "fp": (0.1, 5000)}      # dB, deg, Hz, Hz
 MIN_WINS = ("P1.008", "P1.036", "P1.037", "P1.062", "P1.068", "P2.000", "P2.002", "P2.004", "P2.006", "P2.007", "P2.026",
             "P2.031", "P2.032", "P2.053", "P2.089")
+
+
+# Claude leads (stage LEAD): it picks the values, these limits hold for every single step. Up / down = largest factor per step. Down is 1 / 1.25,
+# so that write_params.py (at most + 25 %) can always take a step back in one go. "add" = largest change in the unit of the parameter.
+LEAD = {
+    "up": {"P1.037": 1.25, "P2.004": 1.2, "P2.006": 1.2, "P2.000": 1.25, "P2.089": 1.25, "P2.025": 1.25, "P2.049": 1.25, "P2.026": 1.2},     # P1.037: of 1 + P1.037
+    "down": 1.25,
+    "add": {"P1.062": 2, "P2.002": 25, "P2.091": 100, "P2.092": 100},
+    "low": {"P1.037": 0.5, "P2.004": 20, "P2.000": 5, "P2.089": 5, "P2.091": 500, "P2.092": 500, "P2.025": 0.1, "P2.049": 0.1, "P2.006": 1},
+    "high": {"P2.000": 150, "P2.006": 300, "P2.025": 5, "P2.049": 5, "P2.091": 1000, "P2.092": 1000, "P1.037": 60, "P2.026": 300},
+    "gain": 1.25,                # P2.004 * (1 + P1.037) per step
+    "params": 3,                 # changed per step, X and Y counted apart
+    "inertia": 0.2,              # at the end (1 + P1.037) within this of the measured one
+    "rounds": {"x": 15, "y": 15, "xy": 20},
+    "trouble": 4,                # recordings with trouble per part, then it ends with the best clean values
+}
+LEAD_AXIS = ("P1.037", "P2.004", "P2.006", "P2.025", "P2.049", "P2.000", "P2.089")
+SAME = ("P2.002", "P2.091", "P2.092")                 # the same on all drives, or the contour is distorted [5.8.3]
+PREDICT = ("lag_x", "lag_y", "overshoot_x", "overshoot_y", "vib_x", "vib_y", "error")      # ms, um, %, % of the goal
 
 
 class StateError(ValueError):
@@ -204,7 +223,7 @@ def apply(state, ev, n):
         if t != "init":
             raise StateError("Die Sitzung beginnt nicht mit 'init'.")
         return {"engine": ev["engine"], "limits": copy.deepcopy(ev["limits"]), "goals": copy.deepcopy(ev["limits"]["goals"]),
-                "params": {d: {} for d in DRIVES}, "log": [], "n": n}
+                "params": {d: {} for d in DRIVES}, "log": [{"k": "lead", "n": n, "on": True}] if ev.get("lead") == "claude" else [], "n": n}
     s = {**state, "log": list(state["log"]), "n": n}
     log = s["log"]
     if t == "params":
@@ -256,6 +275,29 @@ def apply(state, ev, n):
                 if not 1 <= f <= 5000:
                     raise StateError("System Analysis: Die Resonanzfrequenz muss zwischen 1 und 5000 Hz liegen.")
         log.append({"k": "analysis", "n": n, "drive": ev["drive"], "values": v, "reason": ev.get("reason") or ""})
+    elif t == "lead":
+        if ev.get("who") not in ("claude", "rules"):
+            raise StateError("Führen kann 'claude' oder 'rules'.")
+        log.append({"k": "lead", "n": n, "on": ev["who"] == "claude"})
+    elif t == "propose":
+        if not str(ev.get("reason") or "").strip():
+            raise StateError("Ein Vorschlag braucht eine Begründung.")
+        what = [k for k in ("set", "back", "two_dof", "done") if ev.get(k) is not None]
+        if len(what) != 1:
+            raise StateError("Genau eins angeben: Werte, --back, --two-dof oder --done.")
+        e = {"k": "propose", "n": n, "what": what[0], "reason": ev["reason"], "predict": dict(ev.get("predict") or {}), "rule": ev.get("rule")}
+        if what[0] == "set":
+            if not ev["set"] or any(g not in GROUPS or not c for g, c in ev["set"].items()):
+                raise StateError("Werte gibt es für x und y. y gilt immer für Y1 und Y2 zusammen.")
+            e["set"] = {g: {p: check_value(p, v) for p, v in c.items()} for g, c in ev["set"].items()}
+        else:
+            e[what[0]] = ev[what[0]]
+        if what[0] in ("set", "two_dof") and not e["predict"]:
+            raise StateError("Ein Vorschlag braucht eine Vorhersage, zum Beispiel --predict lag_x=14 vib_x=1.")
+        for k, v in e["predict"].items():
+            if k not in PREDICT or isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+                raise StateError(f"Vorhersage '{k}' geht nicht. Möglich: {', '.join(PREDICT)}, jeweils mit einer Zahl.")
+        log.append(e)
     elif t == "run":
         pass                             # what was approved and how the run ended: for the report, never for a decision
     elif t == "observe":
@@ -325,11 +367,79 @@ def admissible(state, ev):
             return f"Es ist keine Entscheidung offen. Nächster Schritt: {step['title']}."
         if g["name"] != ev["gate"] or ev["choice"] not in g["choices"]:
             return f"Offen ist die Entscheidung '{g['name']}' mit der Auswahl: {', '.join(g['choices'])}."
+    elif t == "propose":
+        if step["kind"] != "PROPOSE":
+            return f"Jetzt ist kein Vorschlag an der Reihe, sondern: {step['title']}."
+        bad = check_proposal(step["lead"], ev)
+        if bad:
+            return "Abgelehnt, nichts wurde eingetragen. " + " ".join(bad)
+    elif t == "lead" and step["kind"] in ("SET", "WAIT"):
+        return f"Erst den offenen Schritt abschließen: {step['title']}."
+    elif t == "lead" and ev["who"] == "claude" and step["stage"] in ("POSITION", "MATCH", "RESPONSE", "CHECK", "FRICTION", "FF", "VALIDATE"):
+        return "Der gemeinsame Teil XY läuft schon nach den festen Regeln. Claude kann nur an einem Abschnittsanfang übernehmen."
     elif t == "analysis" and step["kind"] in ("READ", "SET", "WAIT"):
         return f"Erst den offenen Schritt abschließen: {step['title']}."
     elif t == "goal" and step["kind"] in ("SET", "WAIT"):
         return "Erst den offenen Schritt abschließen, dann das Ziel ändern."
     return None
+
+
+# ------------------------------------------------------------------ Claude's proposals
+
+def broken_rules(v, two_dof):
+    """{rule: (how far beyond, text)} of what these values of one group break. Rules of the manual that don't depend on a single step."""
+    b, out = bw(v["P2.004"]), {}
+
+    def check(rule, value, limit, text):
+        if value > limit + 1e-9:
+            out[rule] = value / limit, text
+    check("kpp", v["P2.000"], max(1, v["P2.004"] / 4), f"P2.000 darf höchstens P2.004 / 4 = {down(v['P2.004'] / 4)} sein [5.6].")
+    if two_dof:
+        check("crg", v["P2.089"], 2 * v["P2.000"], f"P2.089 darf höchstens 2 × P2.000 = {2 * v['P2.000']} sein.")
+    check("kvi", v["P2.006"], max(1, 1.5 * b), f"P2.006 darf höchstens 1,5 × Bandbreite = {down(1.5 * b)} sein [5.6].")
+    for p in ("P2.025", "P2.049"):
+        check(p, v[p], max(0.1, 1000 / (6 * b)), f"{p} darf höchstens 1000 / (6 × Bandbreite) = {de(down(1000 / (6 * b), 0.1))} sein [5.6].")
+    return out
+
+
+def check_proposal(lead, ev):
+    """Why this proposal is refused (German), [] = allowed. lead = step["lead"]: everything needed is in there."""
+    if ev.get("done"):
+        return list(lead["open"])
+    if ev.get("back") is not None:
+        return [] if ev["back"] in lead["proven"] else [f"Zurück geht es nur zu einer sauberen Aufnahme dieses Abschnitts: {', '.join(map(str, lead['proven'])) or 'keine'}."]
+    if ev.get("two_dof") is not None:
+        if lead["part"] != "xy":
+            return ["2DOF lässt sich nur im gemeinsamen Teil XY umschalten."]
+        if bool(ev["two_dof"]) == lead["two_dof"]:
+            return ["2DOF steht schon so."]
+        return [] if lead["base"]["x"]["P2.000"] == lead["base"]["y"]["P2.000"] else ["Vorher muss P2.000 auf allen Achsen gleich sein [5.8.3]."]
+    bad, new = [], {g: {**lead["base"][g], **ev["set"].get(g, {})} for g in lead["base"]}
+    changed = {(g, p) for g, c in ev["set"].items() for p, v in c.items() if v != lead["base"][g][p]}
+    if not changed:
+        return ["Es ändert sich nichts."]
+    for g, p in sorted(changed):
+        r = lead["range"].get(g, {}).get(p)
+        if r is None:
+            bad.append(f"{p} von {NAME[g]} ist in diesem Abschnitt nicht freigegeben.")
+        elif not r[0] <= new[g][p] <= r[1]:
+            bad.append(f"{NAME[g]} {p} = {show(p, new[g][p])}: in diesem Schritt nur {show(p, r[0])} bis {show(p, r[1])}.")
+    if len({p if p in SAME else (g, "filter" if p in ("P2.025", "P2.049") else p) for g, p in changed}) > LEAD["params"]:
+        bad.append(f"Höchstens {LEAD['params']} Parameter je Schritt, sonst ist nicht zu erkennen, was gewirkt hat.")
+    for g in new:
+        old = lead["base"][g]
+        gain = new[g]["P2.004"] * (1 + new[g]["P1.037"]) / (old["P2.004"] * (1 + old["P1.037"]))
+        if gain > LEAD["gain"] * (1 + 1e-9):
+            bad.append(f"{NAME[g]}: P2.004 × (1 + P1.037) steigt um {de(100 * gain - 100, 0)} %, erlaubt sind {de(100 * LEAD['gain'] - 100, 0)} %.")
+        if gain > 1 and new[g]["P2.004"] * (1 + new[g]["P1.037"]) > lead["gain_max"][g]:
+            bad.append(f"{NAME[g]}: P2.004 × (1 + P1.037) darf nach den bisherigen Messungen höchstens {de(lead['gain_max'][g], 0)} sein.")
+        had = broken_rules(old, lead["two_dof"])
+        bad += [f"{NAME[g]}: {text}" for rule, (far, text) in broken_rules(new[g], lead["two_dof"]).items() if far > had.get(rule, (1, ""))[0] + 1e-9]
+    if len(new) == 2:
+        bad += [f"{p} muss auf allen Achsen gleich sein [5.8.3]." for p in SAME + (() if lead["two_dof"] else ("P2.000",)) if new["x"][p] != new["y"][p]]
+    if new in lead["failed"]:
+        bad.append("Genau diese Werte sind schon aufgefallen.")
+    return bad
 
 
 # ------------------------------------------------------------------ judging a recording
@@ -428,7 +538,8 @@ class Run:
         self.given = {d: set() for d in DRIVES}
         self.caps = {"x": {}, "y": {}}           # values that caused trouble; survive a restart
         self.timeline = []
-        self.jl_noted = self.squared = False
+        self.jl_noted = self.squared = self.lead = False
+        self.verdicts = []                       # what Claude predicted and what came out
         self.ana = None                          # newest System Analysis of X with the loop values it was made with
         self.reset()
 
@@ -442,14 +553,17 @@ class Run:
 
     def pull(self, step):
         if self.i >= len(self.log):
-            raise Pending(step)
+            raise Pending(step() if callable(step) else step)
         self.i += 1
         e = self.log[self.i - 1]
         if e["k"] == "approve" and e["gate"] == "squared":      # stays true when an older recording is voided later
             self.squared = True
+        if e["k"] == "lead":
+            self.lead = e["on"]
+            self.note("Ab hier wählt Claude die Werte." if self.lead else "Ab hier wählen die festen Regeln die Werte.")
         if e["k"] == "analysis":
             self.ana = {"loop": self.loop(), "v": e["values"], "gain": self.v("x", "P2.004") * (1 + self.v("x", "P1.037"))}
-            self.timeline.append({"type": "analysis", "stage": step["stage"], "n": e["n"], "drive": e["drive"], "values": e["values"],
+            self.timeline.append({"type": "analysis", "stage": "LEAD" if callable(step) else step["stage"], "n": e["n"], "drive": e["drive"], "values": e["values"],
                                   "text": e["reason"]})
         return e
 
@@ -525,17 +639,17 @@ class Run:
 
     def idle(self, step, safe=False):
         """Wait at a point where no value may change. Returns the next record or approval.
-        safe = nothing is half done here, so a new goal may restart the contour part."""
-        base = snap(self.cur)
+        safe = nothing is half done here, so a new goal may restart the contour part. step may be a function: made when it is needed."""
+        base, stage = snap(self.cur), "LEAD" if callable(step) else step["stage"]
         while True:
             rows = [(d, p, v, base[d][p]) for d in DRIVES for p, v in self.cur[d].items() if v != base[d][p]]
             if safe and self.in_contour and self.goal_flag and not rows:
                 raise GoalChanged
-            e = self.pull(self.wait_values(step["stage"], rows) if rows else step)
+            e = self.pull(self.wait_values(stage, rows) if rows else step)
             if e["k"] == "params":
                 self.absorb(e)
                 if e["note"] and self.cur != base:
-                    self.timeline.append({"type": "restart", "stage": step["stage"], "text": e["note"]})
+                    self.timeline.append({"type": "restart", "stage": stage, "text": e["note"]})
                     raise Restart
             elif e["k"] == "goal":
                 self.goal(e)
@@ -742,12 +856,16 @@ class Run:
                         self.analysis("BASELINE", "Ausgangszustand des Drehzahlreglers: Reserven und Resonanzen. Daraus folgt, wie weit P2.004 "
                                                   "steigen darf, ohne nach jedem Schritt neu zu messen.")
                     self.manual(g)
-                    self.inertia(g)
-                    self.speed(g)
+                    if self.lead:
+                        self.lead_axis(g)
+                    if not self.lead:            # may have been handed over in between
+                        self.inertia(g)
+                        self.speed(g)
                     if g == "x":
                         self.margins()
                 self.baseline("xy")
-                self.position()
+                if not self.lead:
+                    self.position()
                 self.goal_flag, self.in_contour = False, True
                 while True:
                     try:
@@ -1235,7 +1353,198 @@ class Run:
             self.verify(s)
         return False
 
+    # ---- Claude leads: it proposes, check_proposal() limits, the recording judges
+
+    def lead_range(self, g, part):
+        """{param: [low, high]} for the next step of this group."""
+        L, b, c, out = LEAD, self.cur[GROUPS[g][0]], self.caps[g], {}
+        names = LEAD_AXIS + (("P1.062",) if part == "xy" else ())
+        if part == "xy":
+            names += ("P2.091", "P2.092") if self.two_dof() else ("P2.002", "P2.026")
+        if not self.two_dof():
+            names = tuple(p for p in names if p != "P2.089")
+        for p in names:
+            v, unit = b[p], 0.1 if PARAMS[p][2] == "dec" else 1
+            if p in L["add"]:
+                lo, hi = v - L["add"][p], v + L["add"][p]
+            elif p == "P1.037":
+                lo, hi = up1((1 + v) / L["down"] - 1), down((1 + v) * L["up"][p] - 1, 0.1)
+            else:
+                lo, hi = -down(-v / L["down"], unit), max(v + unit, down(v * L["up"][p], unit))
+            top = min(L["high"].get(p, math.inf), PARAMS[p][1])
+            if p == "P2.004":
+                top = min(half_up(2 * math.pi * self.L["speed_bw_target_hz"]), self.notch_cap(g))
+            elif p == "P2.089":
+                top = min(self.L["p2089_max"], c.get(p, math.inf) - 1)
+            elif p in ("P2.000", "P2.002"):
+                top = min(top, c.get(p, math.inf) - 1)
+            elif p == "P1.062":
+                fr = [self.last(g)["m"]["axes"][d]["friction_pct"] for d in GROUPS[g]]
+                top = min(self.L["friction_max_pct"], max(0, down(sum(fr) / len(fr))), c.get(p, math.inf) - 1)
+            elif p == "P1.037":
+                m = self.measured_inertia(g)
+                top = top if m is None else min(top, down((1 + m) * (1 + L["inertia"]) - 1, 0.1))
+            lo = max(lo, L["low"].get(p, 0))
+            out[p] = [half_up(min(lo, v) * 10) / 10 if unit == 0.1 else int(min(lo, v)),
+                      half_up(max(v, min(hi, top)) * 10) / 10 if unit == 0.1 else int(max(v, min(hi, top)))]        # what is in the drive now may always stay
+        return out
+
+    def measured_inertia(self, g):
+        ax = [self.last(g)["m"]["axes"][d] for d in GROUPS[g]]
+        return sum(a["inertia_ratio"] for a in ax) / len(ax) if all(a.get("inertia_ok") for a in ax) else None
+
+    def rule_proposal(self, part):
+        """What the fixed rules would do now: they run on a copy up to their first request."""
+        c = copy.copy(self)
+        c.cur, c.given, c.caps, c.timeline = snap(self.cur), {d: set() for d in DRIVES}, copy.deepcopy(self.caps), []
+        c.recs, c.pool, c.log, c.i, c.lead, c.goal_flag = list(self.recs), [], [], 0, False, False
+        try:
+            if part == "xy":
+                c.position()
+                c.contour()
+            else:
+                c.inertia(part)
+                c.speed(part)
+        except Pending as p:
+            if p.step["kind"] == "SET":
+                return {k: p.step[k] for k in ("title", "reason", "set")}
+            if p.step["kind"] == "RECORD":
+                return {"title": f"erst mit Programm {p.step['record']} prüfen, nichts ändern", "reason": p.step["reason"], "set": {}}
+        return {"title": "nichts mehr ändern", "reason": "Nach den festen Regeln ist dieser Abschnitt fertig.", "set": {}}
+
+    def lead_step(self, part, proven, failed, rounds, bad):
+        groups = tuple(GROUPS) if part == "xy" else (part,)
+        now, open_ = self.clean(part)[-1], []
+        for g in groups:
+            m, v = self.measured_inertia(g), self.v(g, "P1.037")
+            if part != "xy" and m is not None and abs(v - m) > LEAD["inertia"] * (1 + m):
+                open_.append(f"P1.037 = {show('P1.037', v)} liegt noch zu weit neben der gemessenen Trägheit {de(m)}.")
+        names = tuple(dict.fromkeys(LEAD_AXIS + ("P1.062", "P2.026") + SAME))
+        lead = {"part": part, "round": rounds + 1, "rounds": LEAD["rounds"][part], "trouble_left": LEAD["trouble"] - bad, "recording": now["n"],
+                "two_dof": self.two_dof(), "base": {g: {p: self.v(g, p) for p in names} for g in groups},
+                "range": {g: self.lead_range(g, part) for g in groups},
+                "gain_max": {g: min(self.gain_cap(g), self.gm_cap(g), 1e9) for g in groups},
+                "proven": [r["n"] for r in proven], "failed": [{g: {p: f[GROUPS[g][0]][p] for p in names} for g in groups} for f in failed],
+                "rule": self.rule_proposal(part), "open": open_}
+        text = f"Runde {rounds + 1} von höchstens {LEAD['rounds'][part]}. "
+        if part == "xy":
+            best = min(proven, key=lambda r: score(r["m"], self.goals)[0])
+            lead["best"] = best["n"]
+            sc, item = self.score(now)
+            text += f"Größter Fehler jetzt {self.worst(item)}, also {de(100 * sc, 0)} % des Ziels; bester sauberer Stand ist Aufnahme {best['n']}."
+        else:
+            text += "Auf der Einzelachse zählen Nachlauf, Überschwingen, Schwingung und Trägheit. Welche Werte passen, entscheidet Claude."
+        return {**make_step("LEAD", "PROPOSE", f"Vorschlag von Claude, {'X und Y zusammen' if part == 'xy' else NAME[part]}", text,
+                            checks=open_), "lead": lead}
+
+    def figure(self, m, key):
+        """The measured counterpart of a prediction, None if this program doesn't show it."""
+        if key == "error":
+            return 100 * score(m, self.goals)[0] if m.get("contour") else None
+        name, g = key.split("_")
+        v = [(m["axes"].get(d) or {}).get({"lag": "lag_ms", "overshoot": "overshoot_um", "vib": "vib_pct"}[name]) for d in GROUPS[g]]
+        return None if None in v else sum(v) / len(v) if name == "lag" else max(v)
+
+    def go_to(self, stage, title, reason, values):
+        """Back to values that ran cleanly. Upwards the writer takes at most 25 % at once: in between the machine stays off."""
+        for _ in range(20):
+            if self.cur == values:
+                return
+            hop = {d: {p: v if p not in LEAD["up"] or v <= self.cur[d][p] else min(v, max(self.cur[d][p] + (0.1 if PARAMS[p][2] == "dec" else 1),
+                                                                                          down(self.cur[d][p] * 1.25, 0.1 if PARAMS[p][2] == "dec" else 1)))
+                       for p, v in values[d].items()} for d in DRIVES}
+            self.set(stage, title, reason, {d: {p: half_up(v * 10) / 10 if PARAMS[p][2] == "dec" else v for p, v in c.items()} for d, c in hop.items()})
+
+    def lead_loop(self, part):
+        """Returns the clean recordings of this part. The drives hold clean values whenever Claude is asked."""
+        s, failed, rounds, bad = "LEAD", [], 0, 0
+        proven = [self.ensure(s, part, 1, f"Ausgangspunkt, Programm {part}", "Mit den jetzigen Werten fehlt noch eine Aufnahme.")[-1]]
+        while self.lead and rounds < LEAD["rounds"][part] and bad < LEAD["trouble"]:
+            e = self.idle(lambda: self.lead_step(part, proven, failed, rounds, bad), safe=True)
+            if e["k"] != "propose":
+                continue
+            if e["what"] == "done":
+                self.note(f"Claude beendet den Abschnitt {part}: {e['reason']}", s)
+                break
+            if e["what"] == "back":
+                r = next(r for r in proven if r["n"] == e["back"])
+                self.go_to(s, f"Zurück zu den Werten von Aufnahme {r['n']}", e["reason"], r["values"])
+                continue
+            old = snap(self.cur)
+            if e["what"] == "two_dof":
+                ch = {d: {"P2.094": self.cur[d]["P2.094"] | TWO_DOF} if e["two_dof"] else
+                      {"P2.094": self.cur[d]["P2.094"] & ~TWO_DOF, "P2.026": self.cur[d]["P2.006"], "P2.007": 0, "P2.002": 0} for d in DRIVES}
+                title = "2DOF " + ("ein" if e["two_dof"] else "aus, Vorsteuerung beginnt bei 0")
+            else:
+                ch = {d: c for g, c in e["set"].items() for d in self.both(g, c)}
+                title = "; ".join(f"{NAME[g]}: " + ", ".join(f"{p} = {show(p, v)}" for p, v in c.items()) for g, c in e["set"].items())
+            says = ", ".join(f"{k} = {de(v)}" for k, v in sorted(e["predict"].items()))
+            rule = f" Die festen Regeln würden: {e['rule']}." if e["rule"] else ""
+            self.set(s, title, f"Claude: {e['reason']} Vorhersage: {says}.{rule}", ch, then=part)
+            r = self.record(s, part, "Wirkung von Claudes Vorschlag aufnehmen", f"Zuletzt geändert: {title}. Vorhersage: {says}.")
+            rounds += 1
+            got = {k: self.figure(r["m"], k) for k in e["predict"]} if not r["abort"] else {}
+            self.verdicts.append({"n": r["n"], "part": part, "title": title, "predict": e["predict"], "got": got, "clean": not r["trouble"], "rule": e["rule"]})
+            self.note(f"Aufnahme {r['n']}, Vorhersage gegen Messung: " + ", ".join(
+                f"{k} {de(v)} / {de(got[k]) if got.get(k) is not None else '–'}" for k, v in sorted(e["predict"].items())), s)
+            if not r["trouble"]:
+                proven.append(r)
+                continue
+            bad += 1
+            failed.append(snap(self.cur))
+            for g in GROUPS:
+                a, b = old[GROUPS[g][0]], self.cur[GROUPS[g][0]]
+                raised = [p for p in b if p in LEAD["up"] | LEAD["add"] and b[p] > a[p]]
+                if b["P2.004"] * (1 + b["P1.037"]) > a["P2.004"] * (1 + a["P1.037"]):
+                    self.cap(g, "gain", b["P2.004"] * (1 + b["P1.037"]))
+                elif len(raised) == 1 and raised[0] in ("P2.000", "P2.089", "P1.062", "P2.002"):
+                    self.cap(g, raised[0], b[raised[0]])
+            self.set(s, "Claudes Änderung zurücknehmen", "; ".join(r["trouble"]) + f" (Aufnahme {r['n']}). Die letzten sauberen Werte gelten wieder.",
+                     old, then=part)
+            v = self.record(s, part, "Kontrolle nach dem Zurücknehmen", "Prüft, ob die Auffälligkeit damit weg ist.")
+            if v["trouble"]:
+                self.stop_trouble(s, v, taken_back=True)
+        else:
+            if self.lead:
+                self.note(f"Abschnitt {part} endet: " + ("zu viele Auffälligkeiten." if bad >= LEAD["trouble"] else "alle Runden verbraucht."), s)
+        return proven
+
+    def lead_axis(self, g):
+        self.lead_loop(g)
+        m, v = self.measured_inertia(g), self.v(g, "P1.037")
+        if self.lead and m is not None and abs(v - m) > LEAD["inertia"] * (1 + m):
+            self.note(f"{NAME[g]}: P1.037 = {show('P1.037', v)} liegt noch neben der gemessenen Trägheit {de(m)}.", "LEAD")
+
+    def lead_contour(self):
+        """X and Y together. Ends with the best clean values that programs x and y confirm as well."""
+        s, left = "LEAD", self.lead_loop("xy")
+        if not self.lead:
+            return
+        r = None
+        while left:
+            best = min(left, key=lambda r: score(r["m"], self.goals)[0])
+            self.go_to(s, f"Beste Werte einstellen (Aufnahme {best['n']})", f"Größter Bahnfehler damit {de(100 * score(best['m'], self.goals)[0], 0)} % des Ziels.",
+                       best["values"])
+            self.margins()
+            r = self.moves()
+            if not r:
+                break
+            self.note(f"Werte von Aufnahme {best['n']} verworfen: " + "; ".join(r["trouble"]), s)
+            left = [q for q in left if q["values"] != best["values"]]
+        else:
+            self.stop_trouble(s, r)
+        sc, item = self.score()
+        self.accepted = None
+        if sc > 1:
+            self.gate_goal(s, sc, item)
+            self.accepted = sc
+
     def contour(self):
+        if self.lead:
+            self.lead_contour()
+            if self.lead:
+                self.validate()
+            self.position()                      # handed over to the fixed rules
         if self.two_dof():
             self.tune_2dof()
         else:
@@ -1285,9 +1594,20 @@ class Run:
             checks=["Die Werte dauerhaft sichern: ./write_params.py save x --write und ./write_params.py save y1 y2 --write",
                     "In der Antriebssoftware die Parameter von X, Y1 und Y2 jeweils in eine Datei sichern.",
                     "Zum Schluss ein echtes Teil fräsen und nachmessen: Last beim Zerspanen, Riemendehnung und Umkehrspiel sind in diesen "
-                    "Messungen nicht enthalten."])
+                    "Messungen nicht enthalten."] + self.lead_summary())
         while True:
             self.idle(step, safe=True)
+
+    def lead_summary(self):
+        if not self.verdicts:
+            return []
+        n, clean = len(self.verdicts), sum(v["clean"] for v in self.verdicts)
+        off = [abs(v["got"][k] - p) / max(abs(v["got"][k]), 1e-9) for v in self.verdicts for k, p in v["predict"].items()
+               if v["got"].get(k) and k.startswith(("lag", "error"))]
+        first = next(r for r in self.recs if r["program"] == "xy")
+        return [f"Claude hat {n} Änderungen vorgeschlagen, {clean} davon liefen sauber."
+                + (f" Bei Nachlauf und Bahnfehler lag die Vorhersage im Mittel {de(100 * sum(off) / len(off), 0)} % daneben." if off else ""),
+                f"Größter Bahnfehler: {de(100 * score(first['m'], self.goals)[0], 0)} % des Ziels bei der ersten XY-Aufnahme, jetzt {de(100 * self.score()[0], 0)} %."]
 
     def validate_large(self, s):
         for g, name, way in (("x", "X", "100 bis 570"), ("y", "Y1 + Y2", "200 bis 1050")):
@@ -1313,7 +1633,8 @@ def trace(state):
         run.run()
     except Pending as p:
         step = p.step
-    return {"step": step, "timeline": run.timeline, "caps": run.caps, "params": state["params"], "goals": state["goals"]}
+    return {"step": step, "timeline": run.timeline, "caps": run.caps, "params": state["params"], "goals": state["goals"],
+            "lead": run.lead, "verdicts": run.verdicts}
 
 
 def decide(state):

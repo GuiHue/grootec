@@ -142,6 +142,30 @@ Overshoot is an exception until CHECK: an untuned machine may overshoot, that is
 than repeat_contour_um above the best value so far; from CHECK on the limit counts.
 In every SET (except a revert to values that were clean) P2.000 <= P2.004 / kvp_kpp_ratio and P2.089 <= p2089_kpp_max * P2.000; if P2.004 falls they fall with it, in the same step.
 
+Two ways to pick the values, switched with the event `lead` (at the start of a part): the fixed rules below, or Claude (new sessions). SETUP, BASELINE, MANUAL, the margins of X, GATE `squared`,
+VALIDATE, trouble and STOP are the same in both.
+
+LEAD (instead of INERTIA, SPEED for X and Y, and of POSITION to FF for xy). Step PROPOSE; its `lead` holds base values, allowed range, clean recordings and the proposal of the fixed rules, found by running
+them on a copy. Event `propose`: `set`, `back`, `two_dof` or `done`, with a reason; `set` and `two_dof` also with a prediction, compared with the recording. `engine.check_proposal` refuses it before
+anything is shown for approval. Limits (`engine.LEAD`; estimates, not from the manual unless marked):
+
+| | per step | absolute |
+|---|---|---|
+| 1 + P1.037 | +25 % / -20 % | at most 20 % above the measured one; `done` for X or Y needs it within 20 % |
+| P2.004 | +20 % / -20 % | 50 Hz = 314, 2 x bandwidth <= active notch [5.7.1.1] |
+| P2.004 x (1 + P1.037) | +25 % | 70 % of a value that caused trouble; gain margin of X |
+| P2.006 | +20 % / -20 % | 1.5 x bandwidth [5.6] |
+| P2.000 | +25 % / -20 % | P2.004 / 4 [5.6], 150, below a value that caused trouble |
+| P2.089 | +25 % / -20 % | 2 x P2.000, 150, below a value that caused trouble |
+| P2.025, P2.049 | +25 % / -20 % | 1000 / (6 x bandwidth) [5.6] |
+| P1.062 | 2 points | measured friction, 25 % |
+| P2.002 (2DOF off) | 25 points | the same on all axes [5.8.3] |
+| P2.091, P2.092 | 10 points | 50 to 100 %, the same on all axes [5.8.3] |
+
+At most 3 parameters per step (both filters count as one, P1.062 and feedforward only in xy). Down is 20 %, not more, because write_params.py takes at most 25 % upwards and the way back must fit in one write.
+Trouble: taken back, control run, the same values are refused from then on. A part ends with `done`, after 15 (X, Y) or 20 (xy) rounds or 4 recordings with trouble. xy ends with the values of the best clean recording that
+programs x and y confirm too, goal missed: GATE `goal`.
+
 Order: SETUP, then BASELINE to SPEED for X alone, GATE `squared` (gantry squared by hand and checked against the reference square; asked once), the same for Y, then BASELINE xy and everything from POSITION on for both.
 
 1. SETUP. All required parameters of all three drives known. Fix first, in one step per item: P2.032 = 0 if it is not 0, 2 or 3 (the other modes change values while measuring); P2.047 digit X = 0 in mode 0;
@@ -182,6 +206,6 @@ Order: SETUP, then BASELINE to SPEED for X alone, GATE `squared` (gantry squared
     VALIDATE. Programs x_large and y_large once each, trouble there: STOP. Then program validate twice, repeatability as in 2, goal at all three places; missed although it was reached before: GATE `goal`. Then DONE: final parameter table, instruction to save all three parameter
     files, load test (`metrics.contour_free`, information only).
 
-Step = {"stage","kind":"READ|SET|RECORD|ANALYSIS|GATE|STOP|WAIT|DONE","title","reason","set":{drive:{param:[old,new]}},"record":program|null,"checks":[str],
+Step = {"stage","kind":"READ|PROPOSE|SET|RECORD|ANALYSIS|GATE|STOP|WAIT|DONE","title","reason","set":{drive:{param:[old,new]}},"record":program|null,"checks":[str],
 "gate":{"name","choices"}|null}. In a SET, `set` holds what is still open and `record` the program that follows.
 SET always means: machine off, enter in every listed drive, read back. Machine on only if a RECORD follows.
