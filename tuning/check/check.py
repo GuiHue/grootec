@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Quick check of the axes: has anything changed since the reference?
 
-    check/check.py run          X and then Y, about 10 minutes
+    check/check.py run          X and then Y, about 8 minutes
     check/check.py run x        only X (or: y)
     check/check.py send         sends checks that toolcrib doesn't have yet
 

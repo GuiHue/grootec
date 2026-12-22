@@ -6,7 +6,7 @@ Er ändert keine Antriebswerte und startet nichts: Cycle Start drückst du.
 ```
 cd ~/linuxcnc/configs/grootec/tuning
 ./run-xy.sh                 # LinuxCNC mit der XY-Konfiguration, dann Home All
-check/check.py run          # zweites Terminal, führt durch X und dann Y, zusammen etwa 10 Minuten
+check/check.py run          # zweites Terminal, führt durch X und dann Y, zusammen etwa 8 Minuten
 ```
 
 Vorher: Tisch ganz frei, kein Werkzeug in der Spindel, Z oben, Vorschub-Override 100 %, Hand am Not-Aus.
@@ -33,6 +33,7 @@ Das Programm pendelt kurz in der Mitte, fährt die Achse dann etwa 2 Minuten war
 Ausgewertet wird mit `guide/metrics.py`: Reibung, bewegte Masse, Nachlauf, Überschwingen, Schwingen, Spitzenmoment, dazu Y1 gegen Y2.
 
 - Die Toleranzen in toolcrib sind **geschätzt**. Fünf Checks an zwei, drei Tagen zeigen die echte Streuung, danach anpassen.
+- Gefahren wird nur ±100 mm um die Mitte: X 236 bis 436, Y 527 bis 727. Verschleiß außerhalb davon sieht der Check nicht.
 - Die Motorgeber sehen kein Umkehrspiel und keine Riemendehnung.
 - Zwei Minuten Warmfahren sind ebenfalls eine Annahme. Ändert sich die Reibung noch deutlich zwischen zwei Checks direkt nacheinander, ist es zu kurz.
 
