@@ -2,7 +2,7 @@
 # Record BOTH gantry drives (Y1 + Y2) in the same servo cycles while LinuxCNC (tune-y.ini) is running.
 #   ./capture-gantry.sh [seconds] [label]   -> capture-gantry-<label>-<time>.csv   (1 sample per ms)
 # Start it, then run nc/tune_y_gantry.ngc. Ctrl-C ends the recording early and still cleans up.
-# Put the parameter set in the label, e.g.  ./capture-gantry.sh 200 lvl19-ff0
+# Put the parameter set in the label, e.g.  ./capture-gantry.sh 200 lvl19-p2089-30
 # Then: ./analyze_gantry.py <file>
 set -eu
 sec="${1:-200}"; label="${2:-run}"

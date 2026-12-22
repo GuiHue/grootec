@@ -60,13 +60,14 @@ Before the first run:
 One round:
 
 1. `./run-y.sh`, home, open `nc/tune_y_gantry.ngc`.
-2. `./capture-gantry.sh 200 lvl19-ff0` in a second terminal, then start the program. Ctrl-C when it is done.
-3. `./analyze_gantry.py capture-gantry-lvl19-ff0-*.csv --jratio 3.2 --kpp 40 --kvp 163 --kvi 26 --pfg 0 --p2089 30`
+2. `./capture-gantry.sh 200 lvl19` in a second terminal, then start the program. Ctrl-C when it is done.
+3. `./analyze_gantry.py capture-gantry-lvl19-*.csv --jratio 3.2 --kpp 40 --kvp 163 --kvi 26 --p2089 30`
    with the values that were in the drives.
 4. Machine off. Enter the suggested step in Y1, move the cable, enter the same in Y2. Only then machine on.
-5. Repeat until it prints "Targets met".
+5. Repeat until it prints "Stop here".
 
-The script changes one thing per round: P1.037 first, then bandwidth, then feed forward (P2.002). After a
+The script changes one thing per round: P1.037 first, then bandwidth (P2.031), then P2.089. In mode 3
+P2.002 has no effect; leave P2.091 and P2.092 at 1000. X must end up with the same P2.089 as Y1 and Y2. After a
 P1.037 change mode 3 recalculates the gains, so read them again. P3.018 digit B must be 0 in both drives,
 otherwise 0x60F4 is measured against the filtered command and hides part of the lag. The script stops
 raising anything when it finds ringing. It suggests values, it writes nothing to the drives.

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Evaluate a capture-gantry.sh recording of the Y1/Y2 gantry and suggest the next drive settings.
 
-    ./analyze_gantry.py capture-gantry-lvl19-ff0-*.csv
-    ./analyze_gantry.py new.csv --kpp 63 --kvp 251 --kvi 40 --pfg 50 --jratio 5.5 --p2089 60
+    ./analyze_gantry.py capture-gantry-lvl19-*.csv
+    ./analyze_gantry.py new.csv --kpp 56 --kvp 226 --kvi 36 --jratio 5.5 --p2089 56
 
 The options are the values that were in BOTH drives during the recording (default: Dec 2026 screenshot).
+In mode 3 (two degree of freedom control on) P2.002 has no effect and P2.089 sets the lag. Only for drives
+running with P2.094 bit 12 = 0 add --no-2dof and --pfg <P2.002>.
 Needs python3-numpy. With python3-matplotlib it also writes <file>.png.
 """
 import argparse
@@ -197,14 +199,18 @@ def advise(p, L, I, S, V, F):
         notes.append("Change P1.037 on its own first. In mode 3 the drive then recalculates its gains: "
                      "read P2.000/P2.004/P2.006 again and pass the new values with the next recording.")
         return rows, notes, bw_eff
+    p2089_max = 2 * p.kpp               # A3-EP manual 5.7.5.3
     if over > p.max_over:
-        nxt = max(0, p.pfg - 20)
-        if nxt < p.pfg:
-            rows.append(("P2.002", f"{p.pfg:.0f} %", f"{nxt:.0f} %", f"overshoot {over * 1000:.0f} um at the stops"))
+        why = f"overshoot {over * 1000:.0f} um at the stops"
+        if p.dof2 and p.p2089 > 1.05 * p.kpp:
+            rows.append(("P2.089", f"{p.p2089:.0f}", f"{max(p.kpp, p.p2089 / 1.25):.0f}", why + ", same value on X"))
+        elif not p.dof2 and p.pfg > 0:
+            rows.append(("P2.002", f"{p.pfg:.0f} %", f"{max(0, p.pfg - 20):.0f} %", why))
         else:
-            notes.append(f"Overshoot {over * 1000:.0f} um without feed forward: raise P2.004 relative to P2.000 "
-                         "(speed loop at least 4x position loop).")
-        return rows, notes, bw_eff
+            notes.append(f"{why[0].upper()}{why[1:]} although the command gain is not raised: the speed loop is too slow "
+                         "for the position loop. Check P1.037, then raise P2.031.")
+        if rows or bw >= p.target_bw - 2:
+            return rows, notes, bw_eff
     if bw < p.target_bw - 2:
         nb = min(bw * 1.35, p.target_bw)
         kvp = TWO_PI * nb
@@ -214,16 +220,19 @@ def advise(p, L, I, S, V, F):
         rows.append(("  = P2.006", f"{p.kvi:.0f}", f"{nb:.0f}", "bandwidth (drive sets it in mode 3)"))
         rows.append(("P2.089", f"{p.p2089:.0f}", f"{kvp / 4:.0f}", "same as P2.000 (A3 manual 5.7.5.3), limit is 2 x"))
         return rows, notes, bw_eff
-    if abs(lag_ms) > 1.5 and p.pfg < 100:
-        if over > 0.8 * p.max_over:      # more feed forward would only bounce back over the limit
-            notes.append(f"Stop here: {lag_ms:.1f} ms lag remain, but overshoot is already {over * 1000:.0f} um. "
-                         "Equal lag on X and Y keeps contours accurate, so give X the same P2.002.")
+    room = over < 0.8 * p.max_over      # otherwise the next step would only bounce back over the limit
+    if p.dof2:
+        if room and p.p2089 < 0.98 * p2089_max:
+            rows.append(("P2.089", f"{p.p2089:.0f}", f"{min(p.p2089 * 1.25, p2089_max):.0f}",
+                         f"{lag_ms:.1f} ms lag left, limit is 2 x P2.000 = {p2089_max:.0f}. Same value on X"))
             return rows, notes, bw_eff
-        nxt = min(100, p.pfg + (50 if p.pfg < 50 else 20))
-        rows.append(("P2.002", f"{p.pfg:.0f} %", f"{nxt:.0f} %",
-                     f"{lag_ms:.1f} ms lag left at constant speed; feed forward takes out the rest"))
+        notes.append(f"Stop here with {lag_ms:.1f} ms lag. Give X the same P2.089: equal lag keeps the contour.")
         return rows, notes, bw_eff
-    notes.append("Targets met. Stop here, or raise --target-bw if the machine needs more stiffness.")
+    if abs(lag_ms) > 1.5 and p.pfg < 100 and room:
+        rows.append(("P2.002", f"{p.pfg:.0f} %", f"{min(100, p.pfg + (50 if p.pfg < 50 else 20)):.0f} %",
+                     f"{lag_ms:.1f} ms lag left at constant speed. Same value on X"))
+        return rows, notes, bw_eff
+    notes.append("Stop here, targets met. Or raise --target-bw if the machine needs more stiffness.")
     return rows, notes, bw_eff
 
 
@@ -266,11 +275,12 @@ def main():
     q.add_argument("--kpp", type=float, default=40, help="P2.000 [rad/s]")
     q.add_argument("--kvp", type=float, default=163, help="P2.004 [rad/s]")
     q.add_argument("--kvi", type=float, default=26, help="P2.006")
-    q.add_argument("--pfg", type=float, default=0, help="P2.002 [%%]")
+    q.add_argument("--pfg", type=float, default=0, help="P2.002 [%%], only used with --no-2dof")
+    q.add_argument("--no-2dof", dest="dof2", action="store_false", help="P2.094 bit 12 is 0 in the drives")
     q.add_argument("--p2089", type=float, default=30, help="P2.089 [rad/s]")
     q.add_argument("--jratio", type=float, default=3.2, help="P1.037")
     q.add_argument("--jm", type=float, default=JM, help="rotor inertia [kg m^2]")
-    q.add_argument("--target-bw", type=float, default=40, help="speed loop bandwidth to aim for [Hz]")
+    q.add_argument("--target-bw", type=float, default=36, help="speed loop bandwidth to aim for [Hz]")
     q.add_argument("--osc", type=float, default=3.0, help="torque line counted as ringing [%% rated]")
     q.add_argument("--max-over", type=float, default=0.03, help="allowed overshoot at a stop [mm]")
     p = q.parse_args()
@@ -323,7 +333,7 @@ def main():
             print("  -> above 15 %: squaring (HOME_OFFSET), screw alignment or lead error. Tuning will not fix this.")
 
     T = float(np.mean([L[a]["ms"] for a in AX]))
-    ff = 1 - p.pfg / 100
+    ff = 1 if p.dof2 else 1 - p.pfg / 100
     bus = float(np.mean([L[a]["lcnc_ms"] for a in AX])) - T
     if not 0 < bus < 4:
         print(f"\nWARNING: LinuxCNC sees {bus:.1f} ms more lag than the drive reports, about 2 ms is normal. "
