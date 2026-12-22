@@ -13,6 +13,7 @@ everything else (spindle, air, TLS, probe, pendant, Probe Basic) is out. GUI: st
 | `nc/tune_<axis>.ngc` | back-and-forth test move with dwell (edit positions/feed at the top) |
 | `nc/tune_y_gantry.ngc`, `capture-gantry.sh`, `analyze_gantry.py` | Y1+Y2 together: test run, recording of both drives, evaluation (see "Tuning the Y gantry") |
 | `capture.sh <x\|y1\|y2\|z\|a> [n]` | record n servo cycles (1 ms) to CSV while a test move runs |
+| `read_params.py [axis ...]` | read P1.037, P2.xxx etc. of the A3 drives over EtherCAT, side by side; warns when Y1 and Y2 differ; read only; `--json` saves them |
 | `analyze_axis.py <csv>` | evaluate a `capture.sh` recording, always with the same method; `--compare` checks it against an earlier result |
 | `run-xy.sh`, `record.sh`, `nc/guide_*.ngc`, `guide/` | guided tuning of X, Y and the XY plane, see [guide/README.md](guide/README.md) |
 | `results/` | results kept for comparison, e.g. the X baseline |
@@ -44,8 +45,9 @@ halscope: add the signals above, trigger on `<j>-vel-rpm`.
 
 - Checked against the drives' SDO dumps (`../docs/drives/asda-a{2,3}-sdos.txt`): `1602`/`1a02` take 8 entries on
   both, all mapped objects exist with matching types (60F4 int32, 6077 int16, 6060/6061 int8).
-- Difference A3 vs A2 over CoE: the **A3 exposes no P-parameters (0x2xxx) and no 0x607E polarity**; the A2 lists
-  P0-P7 at 0x2000 + group*0x100 + nr and 0x607E. On the A3, set direction etc. in the drive (P1.001 via Delta software).
+- Difference A3 vs A2 over CoE: the A2 lists P0-P7 at 0x2000 + group*0x100 + nr and 0x607E, the A3 lists neither.
+  The A3 still answers reads of the P-parameters at the same addresses (all four drives, Dec 22, 2026), see `read_params.py`.
+  Set direction etc. in the drive (P1.001 via Delta software).
 - [Likely] The drives allow these objects in a PDO (the dump does not show the mappable flag). If lcec_conf
   or the drive rejects it, `dmesg` and `ethercat slaves` show the slave stuck in PREOP/SAFEOP.
 - [Likely] 0x60F4 is in PUU and 0x606C in 0.1 rpm, as the lcec DeASDA driver assumes for 0x606C.
