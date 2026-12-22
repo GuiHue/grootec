@@ -7,6 +7,13 @@ set -e
 j="${1:?axis: x | y1 | y2 | z | a}"; n="${2:-10000}"
 out="capture-$j-$(date +%H%M%S).csv"
 halcmd loadrt sampler depth=20000 cfg=fffff
+# Always unload the sampler again, also after Ctrl-C; otherwise the next loadrt fails.
+cleanup() {
+  halcmd delf sampler.0 servo-thread || true
+  halcmd unload sampler || true
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
 halcmd addf sampler.0 servo-thread
 halcmd net "$j-pos-cmd"    sampler.0.pin.0
 halcmd net "$j-pos-fb"     sampler.0.pin.1
@@ -15,8 +22,4 @@ halcmd net "$j-vel-rpm"    sampler.0.pin.3
 halcmd net "$j-torque-pct" sampler.0.pin.4
 echo "sample pos_cmd pos_fb ferr_drive vel_rpm torque_pct" > "$out"
 halsampler -c 0 -n "$n" -t >> "$out" || true
-halcmd unlinkp sampler.0.pin.0; halcmd unlinkp sampler.0.pin.1; halcmd unlinkp sampler.0.pin.2
-halcmd unlinkp sampler.0.pin.3; halcmd unlinkp sampler.0.pin.4
-halcmd delf sampler.0 servo-thread
-halcmd unload sampler
 echo "written $out"
