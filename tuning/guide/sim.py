@@ -187,7 +187,7 @@ def _single(p, y_axis):
         return go
     p.line(336.0, 627.0, 3000)
     p.test(10, at(50.0), there_and_back(50.0, 1200.0 if y_axis else 620.0, 3000, 1, 0.5), approach=3000, end=0)
-    a = 400.0 if y_axis else 236.0
+    a = 427.0 if y_axis else 236.0
     for seg, feed in zip((21, 22, 23, 24), (2250, 4500, 6750, 9000)):
         p.test(seg, at(a), there_and_back(a, a + (400 if y_axis else 200), feed, 2, 0.5), approach=3000, end=0)
     p.test(30, at(a), there_and_back(a, a + 40, 9000, 10, 0.3), end=0.2)
@@ -217,10 +217,10 @@ def trajectory(program):
     if program in ("x", "y"):
         _single(p, program == "y")
     elif program == "xy":
-        p.line(336.0, 600.0, 3000)
+        p.line(336.0, 627.0, 3000)
         for seg in (110, 111, 120, 121, 112, *range(201, 211)):
-            _contour(p, seg, 336.0, 600.0)
-        c = [(311.0, 575.0), (361.0, 575.0), (361.0, 625.0), (311.0, 625.0)]
+            _contour(p, seg, 336.0, 627.0)
+        c = [(311.0, 602.0), (361.0, 602.0), (361.0, 652.0), (311.0, 652.0)]
         p.test(300, c[0], *[lambda q=q: p.line(*q, 3000) for q in c[1:] + c[:1]])
     else:
         for add, cx, cy in ((1000, 150.0, 250.0), (2000, 336.0, 627.0), (3000, 520.0, 1000.0)):

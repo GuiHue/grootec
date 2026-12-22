@@ -111,6 +111,8 @@ class Session:
         self.state = engine.fold(self.ev)
         self.steps, self.known = [], (None, None)
         self.after_set = lambda s: None
+        gain = drive_params()["x"]["P2.004"] * 38.7
+        self.margins = lambda x: {"gm": 18.7 - 20 * math.log10(x["P2.004"] * (1 + x["P1.037"]) / gain), "pm": 67.0, "fc": 35.4, "fp": 151.9}
 
     def add(self, ev):
         no = engine.admissible(self.state, ev)
@@ -147,6 +149,8 @@ class Session:
             self.after_set(self)
         elif k == "RECORD":
             self.record()
+        elif k == "ANALYSIS":
+            self.add({"type": "analysis", "drive": "x", "values": self.margins(self.p["x"])})
         elif k == "GATE":
             g = s["gate"]
             self.add({"type": "approve", "gate": g["name"], "choice": self.choices[g["name"]]})
