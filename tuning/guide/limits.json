@@ -1,7 +1,6 @@
 {
  "version": 1,
- "goal_contour_um": 30,
- "goal_feed": 5000,
+ "goals": [{"name": "aluminium", "um": 30, "feed": 1500}, {"name": "wood, plastic", "um": 100, "feed": 6000}],
  "vib_pct": 3.0,
  "overshoot_um": 30,
  "peak_torque_pct": 200,
