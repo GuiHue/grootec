@@ -8,6 +8,68 @@ Entscheiden tut `tune.py` nach festen Regeln: gleiche Daten, gleiche Schritte. R
 Ziel, gemessen an den Motorgebern: 0,03 mm bis 1,5 m/min (Aluminium) und 0,10 mm bis 6 m/min (Holz, Kunststoff).
 Ändern: `guide/tune.py goal --um 20 --feed 1500`.
 
+## Der Ablauf im Überblick
+
+Jeder Pfeil beginnt bei dem, der den Schritt auslöst, gestrichelte Pfeile sind Antworten und Daten. Orange: Ohne dich geht es dort nicht weiter.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor G as Du
+    participant C as Claude Code
+    participant S as Skripte<br/>(tuning/)
+    participant A as Antriebe<br/>X, Y1, Y2
+    participant L as LinuxCNC
+    participant T as toolcrib
+
+    G->>C: „Starte das Tuning“
+    C->>S: tune.py read
+    S->>A: Parameter lesen (EtherCAT)
+    A-->>S: jetzige Werte
+
+    loop Runden: erst X, dann Y1 + Y2, dann XY
+        opt nur bei X, zwei- bis dreimal
+            G->>C: Screenshot der System Analysis aus ASDA-Soft
+        end
+        opt einmal, vor dem ersten Y-Lauf
+            G->>C: Portal ist rechtwinklig und geprüft
+        end
+        C->>S: tune.py plan
+        S-->>C: nächster Schritt nach festen Regeln
+        C->>G: alte und neue Werte, Grund, Fahrbereich
+        rect rgba(255, 170, 0, 0.18)
+            Note over G,L: Freigabe und jeder Start kommen von dir
+            G->>L: schließen, wenn Werte geändert werden
+            G->>C: Freigabe für genau diese Werte und einen Lauf
+            C->>S: tune.py step PLAN --write
+            S->>A: Werte schreiben und zurücklesen
+            G->>L: LinuxCNC starten, F1, F2, Home All
+            S->>L: Programm laden, Aufzeichnung starten
+            G->>L: Programm starten (R), Not-Aus in der Hand
+        end
+        L->>A: Sollpositionen, Achsen fahren
+        A-->>L: Istposition, Schleppfehler, Moment
+        opt Grenze überschritten
+            L->>L: tune_guard schaltet die Maschine aus
+        end
+        L-->>S: Aufnahme (CSV)
+        S->>S: auswerten und ins Protokoll schreiben
+        S-->>T: Runde hochladen, wenn eingerichtet
+        S-->>C: Kennzahlen und nächster Schritt
+        G->>C: nur falls es gepfiffen oder gebrummt hat
+    end
+
+    opt wenn du es willst: großer Bereich
+        Note over G,L: X, Y, dann beide, jeder Lauf wie oben mit eigener Freigabe
+    end
+    C->>G: Endstand, Vorschlag zum Speichern
+    G->>C: Freigabe zum Speichern (X, dann Y1 + Y2)
+    C->>S: write_params.py save
+    S->>A: dauerhaft speichern
+```
+
+Claude Code startet keine Bewegung und schreibt keinen Wert ohne deine Freigabe. LinuxCNC startest immer nur du.
+
 ## Einmal einrichten
 
 ```
