@@ -5,11 +5,11 @@
     ./read_params.py y1 y2                only these drives
     ./read_params.py --json before.json   also save the values
 
-READ ONLY: the only command it runs is `ethercat upload`. Works with LinuxCNC running or closed,
-as long as the EtherCAT master is up. Standard library only.
+READ ONLY: the only command it runs is `ethercat upload`. Needs the EtherCAT master, not LinuxCNC.
+Reading was confirmed on all four drives with LinuxCNC closed (PREOP). Standard library only.
 
 Parameter Pa.bcd is object 0x2aBC, BC = bcd in hex. The A3 answers there although it does not list
-these objects (first seen on X, Dec 22, 2026). Units and scaling are from Delta's A3-EP manual.
+these objects (Dec 22, 2026). Units and scaling are from Delta's A3-EP manual.
 """
 import argparse
 import datetime
@@ -123,7 +123,7 @@ def main():
             sys.exit(f"position {pos[axis]} should be the A3 of {axis}, but is "
                      f"vendor 0x{ident[0]:x} product 0x{ident[1]:x}. Compare `ethercat slaves` with {CONF.name}")
 
-    values, errors = {axis: {} for axis in axes}, []
+    values, errors, unequal = {axis: {} for axis in axes}, [], []
     print(f"{'':37}" + "".join(f"{a:>12}" for a in axes))
     print(f"{'bus position':37}" + "".join(f"{pos[a]:>12}" for a in axes))
     for param, (_, unit, name) in PARAMS.items():
@@ -137,8 +137,12 @@ def main():
         cells = "".join(f"{'?' if v is None else f'{v:g}' if isinstance(v, float) else v:>12}" for v in row)
         y1, y2 = (values.get(a, {}).get(param) for a in ("y1", "y2"))
         differ = None not in (y1, y2) and y1 != y2
+        if differ:
+            unequal.append(param)
         print(f"{param} {name:30}{cells}  {unit}{'  <- Y1 and Y2 differ' if differ else ''}".rstrip())
 
+    if unequal:
+        print(f"\nWARNING: Y1 and Y2 share one gantry but differ in {', '.join(unequal)}")
     for line in errors:
         print("NOT READ", line, file=sys.stderr)
     if args.json:
