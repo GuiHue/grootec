@@ -4,3 +4,4 @@ tune-position.txt
 *.log
 capture-*.csv
 capture-*.png
+capture-*.json
