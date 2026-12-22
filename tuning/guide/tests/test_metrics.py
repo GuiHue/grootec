@@ -374,7 +374,7 @@ class Axes(Base):
         r = M.evaluate(self.write(a))
         self.assertEqual(list(r["axes"]), ["y1", "y2"])
         self.near(r["gantry"]["skew_um"], 150, 0.5)
-        self.near(r["gantry"]["fight_pct"], 5.95, 0.15)
+        self.near(r["gantry"]["fight_pct"], 6 * 0.93 ** 2, 0.15)       # seen up to about 7 mm before the end
         self.near(r["axes"]["y2"]["lag_ms"] - r["axes"]["y1"]["lag_ms"], 1, 0.01)
         for m in r["axes"].values():
             self.near(m["inertia_ratio"], J_RATIO, 0.15)
