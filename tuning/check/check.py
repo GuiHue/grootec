@@ -11,7 +11,7 @@ sends it to toolcrib, which compares it with the reference and shows the history
 It never moves the machine and never writes to a drive: YOU start the program in LinuxCNC with Cycle Start.
 Without toolcrib nothing is lost: the check stays here and `send` delivers it later.
 
-Address and token of toolcrib: ~/.config/toolcrib.json  {"url": "http://...:8080", "token": "..."}
+Address and token of toolcrib: ~/.config/groot/toolcrib.json  {"url": "http://...:8080", "token": "..."}
 or the environment variables TOOLCRIB_URL and TOOLCRIB_TOKEN. Needs python3-numpy.
 """
 import argparse
@@ -38,7 +38,7 @@ sys.path.insert(0, str(TUNING / "guide"))
 import metrics  # noqa: E402
 
 RUNS = Path(os.environ.get("CHECK_RUNS") or HERE / "runs")
-CONFIG = Path.home() / ".config" / "toolcrib.json"
+CONFIG = Path.home() / ".config" / "groot" / "toolcrib.json"      # the guided tuning uses the same file
 MACHINE = "groot"
 NUMBER = {"x": 1, "y": 2}
 # warm-up of nc/check_*.ngc: strokes, mm per stroke, mm/s
@@ -136,8 +136,10 @@ def store(csv, axis, note=""):
     stamp = re.search(r"(\d{8}-\d{6})\.csv$", csv.name)[1]
     at = datetime.datetime.strptime(stamp, "%Y%m%d-%H%M%S").astimezone()
     try:
-        params = json.loads(csv.with_suffix(".params.json").read_text())["drives"]
-    except (OSError, ValueError, KeyError):
+        drives = json.loads(csv.with_suffix(".params.json").read_text())["drives"]
+        # P2.030 only says whether changes are temporary. It doesn't change how the drive moves.
+        params = {d: {p: v for p, v in values.items() if p != "P2.030"} for d, values in drives.items()}
+    except (OSError, ValueError, KeyError, AttributeError):
         params = {}
     nc = TUNING / "nc" / f"check_{axis}.ngc"
     doc = {"schema": 1, "id": f"check-{axis}-{stamp}", "machine": MACHINE, "kind": "check",

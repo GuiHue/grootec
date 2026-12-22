@@ -14,7 +14,10 @@ Vorher: Tisch ganz frei, kein Werkzeug in der Spindel, Z oben, Vorschub-Override
 
 ## Einmal einrichten
 
-`~/.config/toolcrib.json`, nicht in git, danach `chmod 600`:
+Die Abschaltung `tune_guard` muss installiert und geprüft sein, siehe [guide/README.md](../guide/README.md), „Einmal einrichten“ und
+„Allererster Start“. Sie wacht auch beim Check über Schwingen, Moment und Schleppfehler, aber nicht über den Fahrbereich.
+
+`~/.config/groot/toolcrib.json`, nicht in git, danach `chmod 600`:
 
 ```
 {"url": "http://<toolcrib>:8080", "token": "<TOOLCRIB_MILL_TOKEN oder TOOLCRIB_ADDIN_TOKEN>"}
@@ -25,7 +28,7 @@ Mit anderen Antriebswerten ist ein Check „nicht vergleichbar“, kein Fehler.
 
 ## Was gemessen wird
 
-Erst fährt das Programm die Achse etwa 2 Minuten warm (X 10-mal, Y 5-mal hin und zurück mit 6 m/min), dann folgt genau die Messung von
+Das Programm pendelt kurz in der Mitte, fährt die Achse dann etwa 2 Minuten warm (X 10-mal, Y 5-mal hin und zurück mit 6 m/min), und danach folgt genau die Messung von
 `guide_x.ngc` / `guide_y.ngc`. Fehlt das Warmfahren oder war der Override verstellt, wird die Aufnahme abgelehnt.
 Ausgewertet wird mit `guide/metrics.py`: Reibung, bewegte Masse, Nachlauf, Überschwingen, Schwingen, Spitzenmoment, dazu Y1 gegen Y2.
 

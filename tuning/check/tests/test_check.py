@@ -40,7 +40,7 @@ def record(folder, axis="x", strokes=None, feed=6000, hold=0, stamp=STAMP, plant
     csv = Path(folder) / f"rec-{axis}-check-{stamp}.csv"
     with mock.patch.object(sim, "_single", with_warmup):
         sim.simulate(axis, plant=plant, out=csv)
-    csv.with_suffix(".params.json").write_text(json.dumps({"read_at": "", "drives": {"x": {"P2.089": 75.0, "P2.094": "0x1090"}}}))
+    csv.with_suffix(".params.json").write_text(json.dumps({"read_at": "", "drives": {"x": {"P2.089": 75.0, "P2.094": "0x1090", "P2.030": 5}}}))
     return csv
 
 
@@ -137,6 +137,7 @@ class Check(Base):
         self.assertEqual(post[:3], ("POST", "/api/axis/runs", "Bearer t"))
         doc = json.loads(post[3])
         self.assertEqual((doc["note"], doc["params"]["x"]["P2.089"], doc["program"]["name"]), ("Riemen gespannt", 75.0, "check_x"))
+        self.assertNotIn("P2.030", doc["params"]["x"])
         self.assertAlmostEqual(doc["metrics"]["axes"]["x"]["lag_ms"], 15.28, 1)
         self.assertEqual(put[1], f"/api/axis/runs/check-x-{STAMP}/files/recording.csv.gz")
         self.assertEqual(put[3], (folder / "recording.csv.gz").read_bytes())

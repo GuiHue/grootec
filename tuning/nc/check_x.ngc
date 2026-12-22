@@ -20,6 +20,23 @@ M68 E1 Q1          ( program number )
 F3000
 G53 G1 X336 Y627
 
+( --- not measured: small swings around the middle, getting wider and faster. If new gains ring, it shows here --- )
+G4 P0.5
+F600
+G53 G1 X334
+G53 G1 X338
+F1500
+G53 G1 X326
+G53 G1 X346
+F3000
+G53 G1 X306
+G53 G1 X366
+F6000
+G53 G1 X286
+G53 G1 X386
+F3000
+G53 G1 X336
+
 ( --- 10: slow scan over the full travel, there and back --- )
 G53 G1 X#<lo>
 ( --- warm-up: 10 times over the full travel and back at 6000, about 2 minutes, not measured --- )

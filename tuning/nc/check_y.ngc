@@ -13,12 +13,29 @@ M68 E1 Q2          ( program number )
 
 #<lo>   = 50       ( slow scan start )
 #<hi>   = 1200     ( slow scan end )
-#<p1>   = 400      ( test strokes from here ... )
-#<p2>   = 800      ( ... to here )
+#<p1>   = 427      ( test strokes from here ... )
+#<p2>   = 827      ( ... to here )
 #<vmax> = 9000     ( highest feed, mm/min )
 
 F3000
 G53 G1 X336 Y627
+
+( --- not measured: small swings around the middle, getting wider and faster. If new gains ring, it shows here --- )
+G4 P0.5
+F600
+G53 G1 Y625
+G53 G1 Y629
+F1500
+G53 G1 Y617
+G53 G1 Y637
+F3000
+G53 G1 Y597
+G53 G1 Y657
+F6000
+G53 G1 Y577
+G53 G1 Y677
+F3000
+G53 G1 Y627
 
 ( --- 10: slow scan over the full travel, there and back --- )
 G53 G1 Y#<lo>
