@@ -39,7 +39,7 @@ pin out s32 swing_count_#[3] "longest row of swings since the last reset";
 param rw float torque_max = 200;
 param rw s32 torque_ms = 20;
 param rw float ferr_base = 0.5;
-param rw float ferr_time = 0.04 "s, tighter than FERROR of LinuxCNC (0.05 s) from 50 mm/s on";
+param rw float ferr_time = 0.04 "s, tighter than FERROR in tune-xy.ini (0.06 s, at least 2 mm)";
 param rw float swing_pct = 15;
 param rw s32 swings = 10;
 param rw s32 swing_gap_ms = 50;

@@ -165,7 +165,10 @@ for ax, tuned in TUNE.items():
         for j in joints:
             jb = sections[f"JOINT_{j}"]
             if ax == "xy" and j in tuned + [3]:
-                pass  # homing as in the main config: Z up, Y1+Y2 together, then X
+                # homing as in the main config: Z up, Y1+Y2 together, then X. LinuxCNC's own lag limit is a little wider,
+                # so that the guard (0.5 mm + 40 ms * speed) stops first and can say why.
+                if j in tuned:
+                    jb = setkey(setkey(jb, "FERROR", "12.0"), "MIN_FERROR", "2.0")
             elif j in tuned:
                 jb = setkey(jb, "HOME_SEQUENCE", "-1" if len(tuned) > 1 else "1")
             else:

@@ -19,6 +19,12 @@ claude                                                   # im Hauptordner starte
 
 Dann: „Starte das Tuning“. Vorher die Parameter aller Antriebe in ASDA-Soft in je eine Datei sichern.
 
+## Allererster Start
+
+1. `tuning/run-xy.sh`, F1, F2, Home All. Prüfen: Z fährt zuerst hoch, Y1 und Y2 gemeinsam, die Positionsanzeige stimmt.
+2. Abschaltung prüfen: Achsen stehen, `halcmd setp tune-guard.torque-max -1`. Die Maschine muss sofort ausgehen. LinuxCNC danach neu starten.
+3. `nc/guide_x.ngc` einmal von Hand mit 10 bis 20 % Vorschub-Override fahren, dann erst die erste Freigabe geben. Bei den anderen Programmen ebenso.
+
 ## Eine Runde
 
 1. Claude zeigt alte und neue Werte, den Grund, das Testprogramm und den erlaubten Bereich.
@@ -97,8 +103,9 @@ Fehler dabei hält nichts auf.
 - Geschriebene Werte sind vorläufig, bis sie gesichert werden: `./write_params.py save x --write`, danach `save y1 y2`. Nach dem Aus- und Einschalten
   des Schaltschranks gelten sonst wieder die alten.
 - Die Motorgeber sehen weder Riemendehnung noch Umkehrspiel oder Spindelfehler. Am Ende steht deshalb ein gefrästes und gemessenes Teil.
-- Getestet mit simulierten Antrieben und LinuxCNC 2.9.4 in Simulation, **noch nicht an der echten Maschine**. Offen dort: die Freigabe in
-  Claude Code, das Schreiben mehrerer Werte, das Lesen der Antriebe bei laufendem LinuxCNC (klappt das nicht, warnt `record.sh` nur).
+- Getestet mit simulierten Antrieben und LinuxCNC 2.9.4 in Simulation. An der echten Maschine bestätigt sind bisher nur Freigabe und Schreiben von
+  Werten mit `write_params.py`. **Neu und dort noch nie gelaufen:** Abschaltung, `tune-xy.ini`, Testprogramme, `tune.py step`, das Lesen der Antriebe bei
+  laufendem LinuxCNC (klappt das nicht, warnt `record.sh` nur).
 - Eine Aufnahme hat 21 bis 57 MB. Sie liegen in `tuning/` und nicht in git.
 - Z und A sind nicht enthalten, dafür gibt es `capture.sh` und `analyze_axis.py`.
 
