@@ -75,8 +75,15 @@ Every program ends with M68 E0 Q0, M68 E1 Q0, M2. Feed override must be 100 %; m
 ## Session (`tune.py`)
 
 `sessions/<name>/events.jsonl`, append only. State = fold over the events. Event types: `init` (limits copy, goal), `params` (drive, values read from the drive),
-`record` (csv path, sha256, metrics, the params revision that was active, program), `observe` (noise yes/no, note), `approve` (gate, choice), `goal`, `void` (index, reason).
-Every event has `t` for the log only; decisions never read it.
+`record` (csv path, sha256, metrics file and its sha256, the params revision that was active, program, noise yes/no), `observe` (corrects the noise answer of the newest
+recording, note), `approve` (gate, choice), `goal`, `void` (index, reason).
+Every event has `t` for the log only; decisions never read it. Every event also has the hash of the event before it, its own hash, and the hash of the step that was
+proposed when it was added, so `replay` finds an edited line and a changed decision.
+- `void` only for recordings, and only while no value was changed after them: what was built on a recording can't be undone by removing it.
+- A value that differs from the proposal is `WAIT` until it is corrected. With `--note` it is accepted, and everything starts again at stage 1 with the values now in the
+  drives (new baseline); the limits found so far stay. That is also the way out of a STOP after the user has set a notch filter.
+- `goal` is refused while a SET is open. A new goal after that restarts at MATCH.
+- `add` refuses a file that was already used, a program that isn't due, and a file whose name carries a time before the last `params`.
 
 CLI (all output plain text, `--json` for machine reading):
 
@@ -88,6 +95,8 @@ CLI (all output plain text, `--json` for machine reading):
     tune.py goal --um 20 --feed 1500         feed 1500, 6000 or 8000; replaces the goal at that feed
     tune.py approve <gate> <choice>          tune.py void <n> --reason "..."
     tune.py report                           writes sessions/<name>/report.html (self-contained, no server) and prints the path
+    tune.py observe --noise yes|no           corrects the noise answer of the newest recording
+    tune.py repair                           puts a half-written last line of the ledger aside
     tune.py replay                           recomputes all metrics and all decisions from the files; exit 1 on any difference
 
 `next` refuses to go on (`WAIT`) when parameters in the ledger differ from the last proposal without a note, when a recording is missing, or when a recording was
@@ -103,29 +112,46 @@ P2.007 0..100, P2.089 1..2000, P2.090 500..1999, P2.091/P2.092 0..3000, P1.062 0
 ## Stages: `engine.decide(state) -> Step`, first rule that applies
 
 Groups: X = {x}, Y = {y1, y2}. bw = P2.004 / 2 pi, which is the real speed bandwidth only while P1.037 is right [5.6].
-Before all stages, on the newest recording: *trouble* = vibration > vib_pct, noise heard, overshoot > overshoot_um, or peak torque > peak_torque_pct.
-Trouble after a change = REVERT that change, and the value that caused it is marked as the limit of that group (never proposed again). Trouble without any change
-before it = STOP with the reason (mechanics, notch filter), the user decides.
+"Real gain" = P2.004 * (1 + P1.037), what the machine sees in manual mode.
+On every recording: *trouble* = vibration > vib_pct, noise heard, overshoot > overshoot_um, or peak torque > peak_torque_pct.
+Trouble after a change = REVERT that change, record again, and the value that caused it is marked as the limit of that group (never proposed again; for P1.037 and P2.004 the
+limit is the real gain). Trouble without any change before it, or still there after the revert = STOP with the reason (mechanics, notch filter), the user decides.
+Overshoot is an exception until CHECK: an untuned machine may overshoot, that is what the tuning is for. The baseline only notes it, after that no change may raise it by more
+than repeat_contour_um above the best value so far; from CHECK on the limit counts.
+In every SET (except a revert to values that were clean) P2.000 <= P2.004 / kvp_kpp_ratio and P2.089 <= p2089_kpp_max * P2.000; if P2.004 falls they fall with it, in the same step.
 
-1. SETUP. All required parameters of all three drives known. Fix first, in one step per item: y1 = y2 in every value; P3.018 digit B (manual p. 7-86: U Z Y X are the low, D C B A the high four hex digits, so B = (value >> 20) & 15; verify) = 0;
-   P1.008, P1.036, P1.068, P2.002, P2.091, P2.092 and P2.094 bit 12 the same on all drives [5.8.3]; bit 12 = 1; P2.053 = 0.
-2. BASELINE. Programs x, y, xy, each twice, nothing changed. The two runs must agree within repeat_lag_ms / repeat_contour_um, else STOP: tuning against noise is pointless.
+1. SETUP. All required parameters of all three drives known. Fix first, in one step per item: P2.032 = 0 if it is not 0, 2 or 3 (the other modes change values while measuring);
+   y1 = y2 in every value (gains: the smaller one; a notch is taken as a pair from the side where it is deeper; values the drive calculates itself can't be typed, if they differ P2.032 = 0
+   on Y1 and Y2 at the same time); P3.018 digit B (manual p. 7-86: U Z Y X are the low, D C B A the high four hex digits, so B = (value >> 20) & 15) = 0; P2.094 bit 12 = 1;
+   P1.008, P1.036, P1.068, P2.002 (the smallest), P2.091, P2.092 (1000 if they differ) the same on all drives [5.8.3]; P2.053 = 0.
+2. BASELINE. Programs x, y, xy, each twice, nothing changed. The two runs must agree within repeat_lag_ms and, per line and circle, within repeat_contour_um or min_gain_percent
+   of the value, whichever is larger; else STOP: tuning against noise is pointless.
 3. MANUAL. P2.032 = 0 in all drives, 2DOF stays on (P2.094 bit 12 = 1) [5.7.5.3 describes this combination]. Then read back and enter every gain; values that changed are typed back to the old value.
-   Program xy: lag of each axis within mode_change_lag_dev of the baseline, else STOP.
+   Program xy: lag of each axis within mode_change_lag_dev of the baseline, else STOP. Trouble: back to the old mode, then STOP. Skipped if all drives are already in mode 0.
 4. INERTIA per group, X first. If the measured ratio (Y: mean of both) differs by more than inertia_dev * (1 + P1.037): set P1.037 to it, but change (1 + P1.037) by at most the factor inertia_step per round,
-   because in manual mode this scales the real gain. inertia_ok false: keep P1.037, note it. Program of the group.
-5. SPEED per group. Until bw >= speed_bw_target_hz or a limit is known: P2.004 * speed_step (last step lands on the target), P2.006 = bw [5.5.9.3], P2.025 and P2.049 lowered if above
-   1000 / (6 bw) ms [5.6]. One change = these together. A limit found: P2.004 = max(last clean value before the stage, speed_backoff * limit), once, then the group is done. Program of the group.
-6. POSITION. P2.000 = P2.089 = floor(min over groups P2.004 / kvp_kpp_ratio) on all drives [5.6, 5.8.3], at most position_step per round up. Program xy.
-7. MATCH. Tolerance dT = max(lag_tol_min_ms, min over goals of 2 * lag_goal_share * um / v), v = feed / 60. |Tx - Ty| above it: raise P2.089 of the slower group to old * T_slow / T_fast (rounded), as long as <= p2089_kpp_max * P2.000;
-   otherwise lower the faster group. If rounding gives no change: accept, note the resolution limit. At most 3 rounds.
-8. RESPONSE. A line or circle is judged by the goal with the smallest feed >= its own feed; above all goal feeds it is information only. Compared: |contour error| / goal. All <= 1: go on. Otherwise P2.089 * p2089_step on all drives (keeps the ratio between the groups), cap p2089_kpp_max * P2.000.
-   Then MATCH again. An equal lag T still shrinks circles by about v^2 T^2 / (2 R) for a first-order lag, so matching alone can't reach every goal.
-9. GATE `ff`, only if the goal is missed at the cap: choice `accept` (keep 2DOF) or `try-ff`. try-ff: P2.094 bit 12 = 0, P2.026 = P2.006, P2.007 = 0, P2.002 = ff_steps_pct in order on all drives, lag = (1 - P2.002) / P2.000.
-   Stop at goal or trouble. If worse than the 2DOF result, all values go back to it.
-10. FRICTION per group, if |quad| (mean over the judged circles, both directions) > quadrant_um and positive: P1.062 = friction_start_share * friction_pct, then + friction_step_pct per round,
-    until it is below the limit, turns negative (one step back), improves less than min_gain_percent (one step back) or reaches friction_max_pct. Program xy.
-11. VALIDATE. Program validate twice, repeatability as in 2, goal at all three places. Then DONE: final parameter table, instruction to save all three parameter files, load test (`metrics.contour_free`, information only).
+   because in manual mode this scales the real gain. If raising it would push the real bandwidth above speed_bw_target_hz (or above speed_backoff * a known limit), P2.004 is lowered in the
+   same step so that it doesn't. After trouble one more try under that rule, then P1.037 stays. inertia_ok false: keep P1.037, note it. Program of the group.
+5. SPEED per group. Until bw >= speed_bw_target_hz or a limit is known: P2.004 * speed_step (last step lands on the target, rounded: 314 for 50 Hz), P2.006 = bw [5.5.9.3], P2.025 lowered if above
+   1000 / (6 bw) ms [5.6], P2.049 if above 1000 / (8 bw) ms [5.7.3.1]. One change = these together. The target is lower if an active notch needs it: notch frequency >= 2 bw [5.7.1.1], and with a limit known
+   from before it is speed_backoff * limit. A limit found: P2.004 = max(value at the start of the stage, speed_backoff * limit), once, then the group is done. If nothing is to be raised but P2.006 > 1.5 bw [5.6],
+   a filter or a notch breaks its rule, one step corrects that. Program of the group.
+6. POSITION. Target P2.000 = P2.089 = floor(min over groups P2.004 / kvp_kpp_ratio) on all drives [5.6, 5.8.3]; each group goes there from its own value, at most position_step per round up. Trouble: last clean
+   values, done. Program xy.
+7. MATCH. Tolerance dT = max(lag_tol_min_ms, min over goals of 2 * lag_goal_share * um / v), v = feed / 60. |Tx - Ty| above it: raise P2.089 of the slower group to old * T_slow / T_fast (rounded), at most
+   * p2089_step per round, as long as <= p2089_kpp_max * P2.000; otherwise lower the faster group. If rounding gives no change: accept, note the resolution limit. At most 3 rounds with the full correction.
+8. RESPONSE. A line or circle is judged by the goal with the smallest feed >= its own feed; above all goal feeds it is information only. Compared: |contour error| / goal. All <= 1: go on. Otherwise P2.089 * p2089_step on
+   all drives (keeps the ratio between the groups), cap p2089_kpp_max * P2.000. Then MATCH again. An equal lag T still shrinks circles by about v^2 T^2 / (2 R) for a first-order lag, so matching alone can't reach
+   every goal. Ends at the cap (less than min_gain_percent left), after trouble, or when it made the error worse by more than min_gain_percent (then one step back).
+   CHECK: programs x and y with the result, because only they show overshoot. Trouble: P2.089 / p2089_step on all drives (P2.000 too if it isn't overshoot alone), no more raising, check again; after 6 rounds STOP.
+9. FRICTION per group, if quad (mean over the judged circles, both directions) > quadrant_um, positive only: P1.062 = friction_start_share * friction_pct, then + friction_step_pct per round,
+   until it is below the limit, turns negative beyond it (one step back), improves less than min_gain_percent (one step back) or reaches friction_max_pct or the measured friction_pct. Program xy, then CHECK;
+   trouble there: P1.062 back to the value before the stage.
+10. GATE `ff`, only if the goal is still missed: choice `accept` (keep 2DOF) or `try-ff`. try-ff: P2.094 bit 12 = 0, P2.000 the same on all drives, P2.026 = P2.006, P2.007 = 0, P2.002 = ff_steps_pct in order on all
+    drives, lag = (1 - P2.002) / P2.000. Stop at goal or trouble. The best clean step is kept if it passes CHECK and is better than the 2DOF result, otherwise all values go back to it. Then FRICTION again.
+    Goal still missed: GATE `goal` (`accept`, or change the goal).
+11. VALIDATE. Program validate twice, repeatability as in 2, goal at all three places; missed although it was reached before: GATE `goal`. Then DONE: final parameter table, instruction to save all three parameter
+    files, load test (`metrics.contour_free`, information only).
 
-Step = {"stage","kind":"READ|SET|RECORD|GATE|STOP|WAIT|DONE","title","reason","set":{drive:{param:[old,new]}},"record":program|null,"checks":[str]}.
+Step = {"stage","kind":"READ|SET|RECORD|GATE|STOP|WAIT|DONE","title","reason","set":{drive:{param:[old,new]}},"record":program|null,"checks":[str],
+"gate":{"name","choices"}|null}. In a SET, `set` holds what is still open and `record` the program that follows.
 SET always means: machine off, enter in every listed drive, read back, `params`, only then machine on.

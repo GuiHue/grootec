@@ -1,0 +1,4 @@
+# which session is current is a matter of this computer; reports are generated
+.current
+*/report.html
+*/.lock
