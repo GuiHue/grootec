@@ -11,8 +11,8 @@ Manual = DELTA ASDA-A3-EP user manual (EtherCAT version of the A3), sections giv
 - Joints X=0, Y1=1, Y2=2 (gantry, always identical values), Z=3, A=4. CSP, 1 ms, position loop in the drive.
 - mm per motor rev: X 440/56 = 7.857142857, Y1/Y2 10. Motor 1.27 Nm, 0.277e-4 kg m2 (no brake).
 - Limits X 200 mm/s, 1000 mm/s2, travel 0..672; Y 180 mm/s, 750 mm/s2, travel 0..1254. Never above 150 mm/s in tests.
-- The user approves every set of values together with one test run, switches the machine on and homes it, with the E-stop in hand (decided by the user on
-  Dec 22, 2026). `tune.py step PLAN.json --write` is the only way software writes to a drive (through `../write_params.py`) or starts motion.
+- The user approves every set of values together with one test run, switches the machine on, homes it and starts every program, with the E-stop in hand (decided by the user on
+  Dec 22, 2026). `tune.py step PLAN.json --write` is the only way software writes to a drive (through `../write_params.py`). No software starts motion.
 - A gantry side is never moved or identified alone.
 
 ## Goal (agreed Dec 22, 2026)
@@ -94,8 +94,8 @@ proposed when it was added, so `replay` finds an edited line and a changed decis
 ## Approved runs (`tune.py plan`, `tune.py step`, `runner.py`, `components/tune_guard.comp`)
 
 - The plan holds reason, changes in the notation of `write_params.py`, session, hash of the open step, and the run: program and sha256, axes, highest feed, permitted area. `step`
-  refuses if any of it no longer fits, takes the one-time approval (`../approval.py`), writes, reads back into the ledger, waits for machine on and Home All, counts down
-  10 s, arms the guard, records and runs the program once. P2.032 always goes in a plan of its own, without a run.
+  refuses if any of it no longer fits, takes the one-time approval (`../approval.py`), writes, reads back into the ledger, waits for machine on and Home All, loads
+  the program and starts the recorder. The user starts the program; that arms the guard. Then it evaluates the recording with noise = no, which `observe` corrects. P2.032 always goes in a plan of its own, without a run.
 - Area = reach of the program + 10 mm, at least 40 mm inside the limits of `tune-xy.ini`. Set as LinuxCNC soft limits (`ini.x.min_limit` ...) for the run and in the guard.
 - Guard, every servo cycle, homing included: torque > 200 % for 20 ms; drive following error > 0.5 mm + 40 ms * speed; 10 torque swings in a row beyond +-15 % (above 10 Hz, less than 50 ms
   apart). Armed runs only: area, Z +-0.5 mm, heartbeat of the script 2 s. It drops `motion.enable`. The thresholds are estimates; the X recording of Dec 22, 2026 reached 48 %, 2 swings

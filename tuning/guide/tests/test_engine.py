@@ -281,6 +281,13 @@ class Manual(unittest.TestCase):
         self.assertEqual((s.run()["kind"], s.p["x"]["P2.032"], s.p["y2"]["P2.032"]), ("STOP", 3, 3))
 
 
+class NoMotion(unittest.TestCase):
+    def test_no_script_starts_motion(self):
+        """Guido starts LinuxCNC and every program himself."""
+        for f in [*HERE.parent.glob("*.py"), *HERE.parents[1].glob("*.sh")]:
+            self.assertNotRegex(f.read_text(encoding="utf-8"), r"AUTO_RUN|\.mdi\(|\.jog\(|\bc\.home\(|STATE_ON|program\.run\b.*setp", f.name)
+
+
 class Order(unittest.TestCase):
     def test_x_then_y_then_both(self):
         s = Session()
@@ -949,8 +956,7 @@ class Cli(unittest.TestCase):
             d, _ = self.plan()
             csv = self.recording("x")
             with mock.patch.object(runner, "execute", return_value=csv):
-                self.assertIn("--noise", self.cli("step", d["plan"], "--write"))
-            self.cli("add", csv, "--noise", "no")
+                self.assertIn("observe --noise yes", self.cli("step", d["plan"], "--write"))       # evaluated by itself
             doc = json.loads(next((self.dir / "sessions/a/rounds").glob("*.json")).read_text(encoding="utf-8"))
             self.assertEqual((doc["schema"], doc["program"]["name"], doc["params"]["x"]["P2.091"]), (1, "x", 100))
             self.assertIn("Programm x", doc["approval"]["text"])

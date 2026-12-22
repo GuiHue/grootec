@@ -1,7 +1,8 @@
 # Geführtes Tuning: erst X, dann Y1 + Y2, dann XY
 
-Claude Code auf dem Maschinenrechner schlägt eine Änderung vor und begründet sie. Du gibst sie frei. Dann schreibt Claude die Werte,
-startet genau einen Testlauf und wertet ihn aus. Du hältst dabei den Not-Aus in der Hand.
+Claude Code auf dem Maschinenrechner schlägt eine Änderung vor und begründet sie. Du gibst sie frei. Dann schreibt Claude die Werte und lädt
+das Testprogramm. **LinuxCNC, Referenzfahrt und Testlauf startest immer nur du**, mit dem Not-Aus in der Hand. Claude nimmt auf, wertet aus und kommt von
+selbst mit dem nächsten Vorschlag, bis die Ziele erreicht sind oder weitere Runden nichts mehr bringen.
 Entscheiden tut `tune.py` nach festen Regeln: gleiche Daten, gleiche Schritte. Regeln: [SPEC.md](SPEC.md), Grenzwerte: `limits.json`.
 
 Ziel, gemessen an den Motorgebern: 0,03 mm bis 1,5 m/min (Aluminium) und 0,10 mm bis 6 m/min (Holz, Kunststoff).
@@ -32,8 +33,8 @@ Dann: „Starte das Tuning“. Vorher die Parameter aller Antriebe in ASDA-Soft 
 3. Du gibst den Befehl frei. Das gilt für genau diese Werte und **einen** Lauf.
 4. Die Werte werden geschrieben und zurückgelesen.
 5. **Du** startest LinuxCNC (`tuning/run-xy.sh`), F1, F2, Home All. Z fährt zuerst hoch.
-6. **10 Sekunden nachdem alles referenziert ist, startet der Testlauf von selbst.** Abbrechen: F2 oder Not-Aus.
-7. Claude fragt, ob etwas gepfiffen oder gebrummt hat, wertet aus und nennt den nächsten Schritt.
+6. Das Testprogramm ist dann geladen, die Aufzeichnung wartet (15 Minuten). **Du** startest es (Taste R), Vorschub 100 %.
+7. Claude wertet aus und zeigt den nächsten Vorschlag. Hat es gepfiffen oder gebrummt, sag es, bevor du freigibst.
 
 Vor jedem Lauf: Tisch leer, kein Werkzeug in der Spindel, Z oben. Die INI kennt keine Spannmittel.
 

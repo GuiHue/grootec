@@ -14,7 +14,8 @@
     guide/tune.py goal --um 20 --feed 1500       contour goal for 1500, 6000 or 8000 mm/min
     guide/tune.py approve <gate> <choice>        guide/tune.py void <n> --reason "..."
     guide/tune.py plan                           write the plan file for the next step and show the command that needs the user's yes
-    guide/tune.py step PLAN.json --write         after that yes: values into the drives, wait for homing, ONE test run, recording
+    guide/tune.py step PLAN.json --write         after that yes: values into the drives, wait for homing, record and evaluate
+                                                 the ONE test run that the user starts
     guide/tune.py analysis x --image shot.png --gm 18.7 --pm 67.1 --fc 35.4 --fp 151.9 --shown P2.004=226 P2.006=36 P1.037=37.7
                                                  System Analysis of ASDA-Soft (or: analysis x --skip "reason")
     guide/tune.py upload                         send stored rounds to toolcrib (only if configured)
@@ -22,8 +23,8 @@
     guide/tune.py replay                         recompute everything from the files, exit 1 on any difference
     guide/tune.py repair                         put a half-written last line of the ledger aside
 
---json prints the result for machines. Only `step PLAN --write` changes drives or starts motion, and only with the user's approval of
-exactly that plan (tuning/approval.py). Everything else leaves the drives, HAL and LinuxCNC alone.
+--json prints the result for machines. Only `step PLAN --write` changes drives, and only with the user's approval of
+exactly that plan (tuning/approval.py). Nothing here starts motion. Everything else leaves the drives, HAL and LinuxCNC alone.
 Exit code: 0 = done, 1 = refused or difference found, 2 = recording not usable, 3 = stored, but values deviate.
 """
 import argparse
@@ -641,7 +642,7 @@ def cmd_plan(o):
         cmd = f"./write_params.py --plan {name} --write"
     out += ["", "     " + cmd, ""]
     if run:
-        out += [f"3. {'Danach ' if now else ''}LinuxCNC mit ./run-xy.sh starten, F1, F2, Home All. {runner.COUNTDOWN} s später startet der Lauf von selbst."]
+        out += [f"3. {'Danach ' if now else ''}Du startest: LinuxCNC mit ./run-xy.sh, F1, F2, Home All. Das Programm ist dann geladen, und du startest es."]
     else:
         out += ["3. guide/tune.py read"]
     return out, {"plan": name, "command": cmd, "changes": changes, "run": run}, 0
@@ -697,8 +698,8 @@ def cmd_step(o):
             raise Refused(f"{e}\nDas zählt als Auffälligkeit und ist eingetragen. LinuxCNC schließen, dann: guide/tune.py next", 2) from None
         raise Refused(f"{e}\nDie Werte bleiben, der Lauf muss neu freigegeben werden: guide/tune.py plan", 2) from None
     note(ok=True, csv=rel(csv), csv_sha256=file_sha(csv))
-    return ["Lauf beendet, Aufnahme vollständig.", "Frage an dich: War ein Pfeifen oder Brummen zu hören? Danach:", "",
-            f"     guide/tune.py add {rel(csv)} --noise yes|no"], {"csv": rel(csv)}, 0
+    lines, data, code = cmd_add(argparse.Namespace(csv=str(csv), noise="no"))
+    return ["Lauf beendet und ausgewertet, ohne gemeldetes Geräusch.", "", *lines, "Hat es gepfiffen oder gebrummt: guide/tune.py observe --noise yes"], data, code
 
 
 def cmd_analysis(o):
