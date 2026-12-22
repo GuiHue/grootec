@@ -146,7 +146,7 @@ Two ways to pick the values, switched with the event `lead` (at the start of a p
 VALIDATE, trouble and STOP are the same in both.
 
 LEAD (instead of INERTIA, SPEED for X and Y, and of POSITION to FF for xy). Step PROPOSE; its `lead` holds base values, allowed range, clean recordings and the proposal of the fixed rules, found by running
-them on a copy. Event `propose`: `set`, `back`, `two_dof` or `done`, with a reason; `set` and `two_dof` also with a prediction, compared with the recording. `engine.check_proposal` refuses it before
+them on a copy. Event `propose`: `set`, `back`, `two_dof` or `done`, with a reason (`tune.py` builds it for `set` and `two_dof` from four required texts: finding, cause, why this parameter, what to see or hear afterwards); `set` and `two_dof` also with a prediction, compared with the recording. `engine.check_proposal` refuses it before
 anything is shown for approval. Limits (`engine.LEAD`; estimates, not from the manual unless marked):
 
 | | per step | absolute |

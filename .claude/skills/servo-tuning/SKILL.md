@@ -37,6 +37,7 @@ Work in `tuning/` (`cd tuning`), Claude Code started in the repo root. `guide/tu
 ## Your proposals
 
 The user wants to test how well you tune. They know the basics but can't judge a gain, so they rely on your reasoning and on the limits, not on their approval.
+What frustrated them in servo tuning so far: not knowing which knob to turn. So every proposal teaches that, with the recording as the example.
 
 `next` shows the allowed range of every parameter in this step, the clean recordings and what the fixed rules would do. Then:
 
@@ -45,10 +46,14 @@ The user wants to test how well you tune. They know the basics but can't judge a
 2. Form one hypothesis: what limits the accuracy now, which parameter acts on it. At most 3 parameters. Useful relations (check them against the recordings): with 2DOF the lag goes about
    with 1 / P2.089; P2.000 needs P2.004 at least 4 times as large; P2.004 needs faster filters (P2.025, P2.049) and P2.006 near the bandwidth P2.004 / 2 pi; lag difference X - Y bends diagonals
    and circles; a bump after a reversal is friction, P1.062; shrinking circles are lag.
-3. `guide/tune.py propose x:P2.004=... --predict lag_x=... vib_x=... --reason "..."`. The prediction is your honest best estimate, made before the run. It is compared with the measurement
-   and shown at the end. The reason goes to the user in German: what you see, what you change, what you expect. If you differ from the fixed rules, say why.
+3. `guide/tune.py propose x:P2.004=... --predict lag_x=... vib_x=... --see "..." --cause "..." --why "..." --after "..."`. The prediction is your honest best estimate, made before the run. It is
+   compared with the measurement and shown at the end. The four texts go to the user, German, one or two plain sentences each, no jargon without an explanation:
+   - `--see`: what the recording shows, with the number and where (which axis, at the reversal, while moving, at the stop, on the circle).
+   - `--cause`: which part of the control loop it comes from (position loop, speed loop, filter, command response, friction, inertia value) and how you can tell. Unsure: say so and name the other candidate.
+   - `--why`: why this parameter and not the obvious other one, and why this direction. If you differ from the fixed rules, say why.
+   - `--after`: what they should see or hear in the next run if you are right, and what would show that you are wrong.
 4. Refused: read why, choose again inside the limits. Trouble in a recording is taken back by the tool; a smaller step in the same direction or another parameter comes next.
-5. After each run: was the prediction right? If not, say so and correct your picture of the machine before the next proposal.
+5. After each run: did what `--after` promised happen, was the prediction right? Tell the user both. If not, say so and correct your picture of the machine before the next proposal.
 
 X and Y alone: get P1.037 to the measured inertia and the loops stiff, with reserve. XY: `error` in % of the goal counts, the best clean recording wins at the end.
 `propose --back N --reason` returns to a clean recording. `propose --done --reason` ends the part: when the goal is met with reserve, or two or three proposals in a row bring less than about 5 %.
@@ -60,7 +65,8 @@ The fixed rules instead: `guide/tune.py lead rules` hands over from the next par
 **A round with a test run.** The user says "tune the axis" once. After that keep going by yourself: every evaluation is followed at once by the next plan, until GATE, STOP,
 ANALYSIS or DONE needs the user. Don't ask "shall I go on?".
 
-1. `guide/tune.py plan`. Show the user: old and new values, why, which axes move, the permitted area. With it: table clear there, no tool in the spindle,
+1. `guide/tune.py plan`. Show the user: old and new values, the explanation (finding, cause, why this parameter, what to see or hear afterwards) and what the parameters do, which axes move, the permitted area.
+   For a step of the fixed rules or a revert you give the same four points yourself, in short. With it: table clear there, no tool in the spindle,
    E-stop in hand, LinuxCNC closed if values change.
 2. Say what they do after the approval: start LinuxCNC (`tuning/run-xy.sh`), F1, F2, Home All, then start the loaded program (R). **You never start it.** Homing is the first motion
    with new values, so the E-stop belongs in the hand then too.

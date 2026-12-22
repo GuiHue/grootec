@@ -13,8 +13,9 @@
     guide/tune.py observe --noise yes|no         correct the noise answer of the newest recording
     guide/tune.py goal --um 20 --feed 1500       contour goal for 1500, 6000 or 8000 mm/min
     guide/tune.py approve <gate> <choice>        guide/tune.py void <n> --reason "..."
-    guide/tune.py propose x:P2.004=250 y:P2.089=60 --predict lag_x=13 --reason "..."   Claude's next values, refused beyond the limits per step
-    guide/tune.py propose --back 23 | --two-dof on|off | --done   (each with --reason)
+    guide/tune.py propose x:P2.004=250 y:P2.089=60 --predict lag_x=13 --see "..." --cause "..." --why "..." --after "..."
+                                                 Claude's next values with the explanation for the user, refused beyond the limits per step
+    guide/tune.py propose --back 23 | --done   (each with --reason)     --two-dof on|off   (explained like values)
     guide/tune.py lead claude|rules              who picks the values from the next part on (new sessions: claude)
     guide/tune.py plan                           write the plan file for the next step and show the command that needs the user's yes
     guide/tune.py step PLAN.json --write         after that yes: values into the drives, wait for homing, record and evaluate
@@ -51,6 +52,24 @@ HERE = Path(__file__).resolve().parent
 SESSIONS = Path(os.environ.get("TUNE_SESSIONS") or HERE / "sessions")
 IGNORE = "# which session is current is a matter of this computer; reports are generated\n.current\n*/report.html\n*/.lock\n*/rounds/*.sent\n"
 FIRST = "0" * 64
+EXPLAIN = {"see": "Befund", "cause": "Ursache im Regelkreis", "why": "Warum hier drehen", "after": "Danach zu sehen oder zu hören"}      # required for every proposal of Claude
+# What a parameter does, in plain words. Printed with every plan that changes it.
+KNOBS = {
+    "P1.037": "Sagt dem Antrieb, wie schwer die Achse im Verhältnis zum Motor ist. Zu klein: Die Achse ist weicher als gerechnet. Zu groß: wirkt wie zu viel P2.004.",
+    "P2.004": "Wie hart der Motor eine falsche Drehzahl korrigiert. Höher: steifer, und P2.000 darf mit. Zu hoch: Pfeifen oder Brummen.",
+    "P2.006": "Räumt den Rest aus, den P2.004 stehen lässt, vor allem durch Reibung. Zu hoch: Die Achse schwingt nach.",
+    "P2.000": "Wie hart eine falsche Position korrigiert wird. Höher: Störungen und Reibung lenken weniger ab. Zu hoch gegenüber P2.004: Überschwingen, langsames Schaukeln.",
+    "P2.089": "Wie schnell die Achse dem Befehl folgt. Höher: weniger Nachlauf. Zu hoch: Überschwingen beim Anhalten. X und Y müssen gleich nachlaufen, sonst werden Kreise oval.",
+    "P2.025": "Filter gegen Resonanz. Kleiner Wert: weniger Verzögerung, der Regler hat mehr Reserve, aber hohe Töne kommen eher durch.",
+    "P2.049": "Filter der gemessenen Drehzahl. Kleiner Wert: weniger Verzögerung, der Regler hat mehr Reserve, aber mehr Rauschen im Motorstrom.",
+    "P1.062": "Zusätzliches Moment gegen Reibung beim Richtungswechsel. Höher: kleinere Beule. Zu hoch: Beule zur anderen Seite.",
+    "P2.002": "Gibt dem Lageregler die Geschwindigkeit vorab mit, nur ohne 2DOF. Höher: weniger Nachlauf. Zu hoch: Überschwingen.",
+    "P2.091": "Vorsteuerung bei 2DOF. Kleiner: ruhiger beim Anfahren und Anhalten, dafür mehr Nachlauf.",
+    "P2.092": "Vorsteuerung bei 2DOF. Kleiner: ruhiger beim Anfahren und Anhalten, dafür mehr Nachlauf.",
+    "P2.094": "Schaltet unter anderem 2DOF: Das Folgen auf den Befehl und das Ausregeln von Störungen lassen sich dann getrennt einstellen.",
+    "P2.026": "Unterdrückt Störungen, zum Beispiel Reibung, wirkt nur ohne 2DOF. Höher: Störungen lenken weniger ab. Zu hoch: Die Achse schwingt nach.",
+    "P2.032": "Betriebsart der Verstärkungen. 0 = von Hand: Der Antrieb ändert nichts mehr von selbst.",
+}
 
 
 class Refused(Exception):
@@ -213,6 +232,18 @@ def set_rows(change):
     return out
 
 
+def reason_text(reason):
+    """An explained proposal with one line per part, any other reason as it is."""
+    for label in (*EXPLAIN.values(), "Vorhersage", "Die festen Regeln würden"):
+        reason = reason.replace(f" {label}: ", f"\n  {label}: ")
+    return "Grund: " + reason
+
+
+def knobs_text(params):
+    rows = [f"  {p}  {KNOBS[p]}" for p in PARAMS if p in params and p in KNOBS]
+    return ["", "Was diese Parameter tun:"] + rows if rows else []
+
+
 def params_command(change):
     out, done = [], set()
     for d in DRIVES:
@@ -226,7 +257,7 @@ def params_command(change):
 
 def step_text(step):
     k = step["kind"]
-    out = [f"{step['title']}   [{step['stage']}]", "", "Grund: " + step["reason"], ""]
+    out = [f"{step['title']}   [{step['stage']}]", "", reason_text(step["reason"]), ""]
     if k in ("SET", "RECORD"):
         out += ["Mit Claude: guide/tune.py plan  (zeigt Werte, Fahrbereich und den Befehl zur Freigabe)", "", "Von Hand:"]
     if k == "SET":
@@ -234,6 +265,7 @@ def step_text(step):
         y = any(d in change for d in ("y1", "y2"))
         out += ["1. Maschine AUS.", "2. Diese Werte in die Antriebe eintragen:", ""]
         out += table(set_rows(change), ("Antrieb", "Parameter", "alt", "neu", "Bedeutung"))
+        out += knobs_text({p for c in change.values() for p in c})
         out += ["", "3. Werte aus den Antrieben zurücklesen (Maschine bleibt aus):", "", "     guide/tune.py read", "",
                 "   Falls das nicht geht, in der Antriebssoftware ablesen und melden:", ""] + ["     " + c for c in params_command(change)]
         out += [""]
@@ -294,9 +326,9 @@ def lead_text(lead):
         + "".join(f", {NAME[g]} höchstens bis {de(v, 0)}" for g, v in lead["gain_max"].items() if v < 1e8) + ".",
         f"Saubere Aufnahmen, zu denen es zurück geht: {', '.join(map(str, lead['proven']))}. Noch erlaubte Auffälligkeiten: {lead['trouble_left']}.", "",
         "Die festen Regeln würden: " + rule_text(lead["rule"]), "  Grund: " + lead["rule"]["reason"], "",
-        "     guide/tune.py propose x:P2.004=... --predict lag_x=... --reason \"...\"",
+        "     guide/tune.py propose x:P2.004=... --predict lag_x=... --see \"Befund\" --cause \"Ursache\" --why \"warum dieser Parameter\" --after \"was danach zu sehen oder zu hören ist\"",
         f"     Vorhersagen: {', '.join(engine.PREDICT)} (ms, µm, %, % des Ziels)",
-        "     guide/tune.py propose --back <Aufnahme> | --done, jeweils mit --reason" + ("" if lead["part"] != "xy" else ", oder --two-dof on|off"), ""]
+        "     guide/tune.py propose --back <Aufnahme> | --done, jeweils mit --reason" + ("" if lead["part"] != "xy" else ", oder --two-dof on|off, erklärt wie Werte"), ""]
 
 
 def param_table(params):
@@ -650,9 +682,10 @@ def cmd_plan(o):
     path.parent.mkdir(exist_ok=True)
     write_file(path, json.dumps(plan, indent=1, ensure_ascii=False) + "\n")
     name = rel(path)
-    out = [step["title"], "", "Grund: " + step["reason"], ""]
+    out = [step["title"], "", reason_text(step["reason"]), ""]
     out += table(set_rows({d: {p: [a, b] for q, p, a, b in now if q == d} for d in DRIVES}), ("Antrieb", "Parameter", "alt", "neu", "Bedeutung")) \
         if now else ["Es wird kein Wert geändert."]
+    out += knobs_text({p for _, p, _, _ in now})
     if run:
         a = run["area_abs_mm"]
         out += ["", f"Danach EIN Testlauf: {run['program']}, bewegt {run['axes']}, höchstens {run['max_feed']}.",
@@ -862,7 +895,14 @@ def cmd_propose(o):
             predict[k] = float(v.replace(",", "."))
         except ValueError:
             raise Refused(f"'{a}' verstehe ich nicht. Schreibweise: lag_x=14") from None
-    ev = {"type": "propose", "reason": o.reason}
+    reason = " ".join((o.reason or "").split())
+    if new or o.two_dof:
+        parts = {k: " ".join((getattr(o, k) or "").split()) for k in EXPLAIN}
+        missing = [f"--{k} ({EXPLAIN[k]})" for k, v in parts.items() if not v]
+        if missing:
+            raise Refused("Zu diesem Vorschlag fehlt die Erklärung: " + ", ".join(missing) + ".")
+        reason = " ".join([reason] * bool(reason) + [f"{EXPLAIN[k]}: {v if v[-1] in '.!?' else v + '.'}" for k, v in parts.items()])
+    ev = {"type": "propose", "reason": reason}
     ev |= {"set": new} if new else {}
     ev |= {"predict": predict} if predict else {}
     ev |= {"back": o.back} if o.back is not None else {}
@@ -987,7 +1027,9 @@ def main(argv=None):
     c.add_argument("--back", type=int, metavar="AUFNAHME")
     c.add_argument("--two-dof", choices=["on", "off"])
     c.add_argument("--done", action="store_true")
-    c.add_argument("--reason", required=True)
+    c.add_argument("--reason", help="für --back und --done")
+    for k, label in EXPLAIN.items():
+        c.add_argument("--" + k, help=label)
     c = add("void", cmd_void)
     c.add_argument("n", type=int)
     c.add_argument("--reason", required=True)
