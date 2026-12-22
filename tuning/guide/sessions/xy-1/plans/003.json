@@ -1,0 +1,27 @@
+{
+ "reason": "Ausgangszustand, Programm x (1 von 2). Das Programm läuft zweimal ohne Änderung. Das zeigt den jetzigen Stand und wie genau sich die Messung wiederholt.",
+ "changes": [],
+ "session": "xy-1",
+ "decision": "81818acd8f54e67834dd318785ecd28cc01dca353dd9058280c450978561fd07",
+ "run": {
+  "program": "nc/guide_x.ngc",
+  "program_sha256": "82013f9d300e1733150482323125d071378acfd2741fe6b88c3b1a464e56f64d",
+  "axes": "X. Vorher fahren X und Y mit 50 mm/s in die Mitte",
+  "max_feed": "9000 mm/min",
+  "area_abs_mm": {
+   "x": [
+    226,
+    446
+   ],
+   "y": [
+    617,
+    637
+   ],
+   "z": [
+    -0.5,
+    0.5
+   ]
+  },
+  "before": "Tisch leer, kein Werkzeug in der Spindel, Z oben. Not-Aus in der Hand"
+ }
+}

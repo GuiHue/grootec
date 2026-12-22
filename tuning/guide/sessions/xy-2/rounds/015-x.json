@@ -1,0 +1,214 @@
+{
+ "schema": 1,
+ "id": "groot-xy-2-015-f102eb6b",
+ "machine": "groot",
+ "kind": "tuning",
+ "session": "xy-2",
+ "at": "2026-12-22T23:38:39+01:00",
+ "program": {
+  "name": "x",
+  "version": 2,
+  "sha256": "a179f06a859a8b9ee253df3eba4f29f66ede863d2ab5a5fef19eb417f4ebe27f"
+ },
+ "params": {
+  "x": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 38.2,
+   "P1.062": 8.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 64.0,
+   "P2.002": 0.0,
+   "P2.004": 295.0,
+   "P2.006": 47.0,
+   "P2.007": 0.0,
+   "P2.023": 546.0,
+   "P2.024": 40.0,
+   "P2.025": 3.0,
+   "P2.026": 0.0,
+   "P2.031": 26.0,
+   "P2.032": "0x0000",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 3.0,
+   "P2.053": 0.0,
+   "P2.089": 75.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1010",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  },
+  "y1": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 3.2,
+   "P1.062": 0.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 40.0,
+   "P2.002": 0.0,
+   "P2.004": 163.0,
+   "P2.006": 26.0,
+   "P2.007": 0.0,
+   "P2.023": 1000.0,
+   "P2.024": 0.0,
+   "P2.025": 4.8,
+   "P2.026": 0.0,
+   "P2.031": 19.0,
+   "P2.032": "0x0003",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 4.8,
+   "P2.053": 0.0,
+   "P2.089": 30.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1110",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  },
+  "y2": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 3.2,
+   "P1.062": 0.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 40.0,
+   "P2.002": 0.0,
+   "P2.004": 163.0,
+   "P2.006": 26.0,
+   "P2.007": 0.0,
+   "P2.023": 1000.0,
+   "P2.024": 0.0,
+   "P2.025": 4.8,
+   "P2.026": 0.0,
+   "P2.031": 19.0,
+   "P2.032": "0x0003",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 4.8,
+   "P2.053": 0.0,
+   "P2.089": 30.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1110",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  }
+ },
+ "metrics": {
+  "method": 1,
+  "program": "x",
+  "range": "small",
+  "version": 2,
+  "file": "rec-x-xy-2-20261222-233634.csv",
+  "sha256": "f102eb6b70e8fd001af1210444d7b0cecc223d5bfa4f7958f0acd89912052f3b",
+  "duration_s": 105.0,
+  "notes": [],
+  "axes": {
+   "x": {
+    "lag_ms": 15.28,
+    "lcnc_lag_ms": 18.28,
+    "lag_by_speed": [
+     {
+      "speed": 3.3,
+      "lag_ms": 15.3
+     },
+     {
+      "speed": 37.5,
+      "lag_ms": 15.28
+     },
+     {
+      "speed": 50.0,
+      "lag_ms": 15.28
+     },
+     {
+      "speed": 75.0,
+      "lag_ms": 15.28
+     },
+     {
+      "speed": 112.5,
+      "lag_ms": 15.28
+     },
+     {
+      "speed": 150.0,
+      "lag_ms": 15.28
+     }
+    ],
+    "overshoot_um": 0.538,
+    "settle_ms": 28.0,
+    "vib_pct": 3.282,
+    "vib_hz": 14.73,
+    "peak_torque_pct": 90.1,
+    "rms_torque_pct": 25.93,
+    "friction_pct": 20.4,
+    "inertia_ratio": 38.1,
+    "inertia_se": 0.0805,
+    "inertia_ok": true
+   }
+  },
+  "gantry": null,
+  "contour": null
+ },
+ "goals": [
+  {
+   "feed": 1500,
+   "name": "aluminium",
+   "um": 30
+  },
+  {
+   "feed": 6000,
+   "name": "wood, plastic",
+   "um": 100
+  }
+ ],
+ "noise": false,
+ "decision": {
+  "stage": "LEAD",
+  "title": "X: P2.004 = 295, P2.006 = 47",
+  "reason": "Claude: Befund: Der Nachlauf ist in allen Läufen 15,28 ms und passt zu P2.089 = 75. Die Spindelstörung mit 10 mm Teilung hinterlässt beim gleichmäßigen Fahren bis etwa 1,5 µm Fehler. Pfeifen wurde nicht erkannt, die Analyse zeigt 12,3 dB Reserve. Ursache im Regelkreis: Wie steif X gegen Störungen ist, bestimmt zuerst der Drehzahlregler. Er steht bei etwa 41 Hz Bandbreite, die Trägheit stimmt (gemessen 38,1, eingestellt 38,2). Warum hier drehen: Erst der innere Regler, danach Lage und Nachlauf. P2.004 um 15 % auf 295 (47 Hz), P2.006 dazu passend auf 47. Die festen Regeln würden 20 % gehen und die Filter ändern. Ich bleibe darunter, damit mehr Reserve bleibt und die Filter die Spitze bei 2,9 kHz weiter dämpfen. Danach zu sehen oder zu hören: Der Nachlauf bleibt gleich, denn den ändert dieser Schritt nicht. Der Fehler durch die Spindel sollte etwas kleiner werden. Zu hören sein sollte nichts Neues. Pfeifen oder mehr Rauschen am Motor zeigt, dass es zu viel ist. Vorhersage: lag_x = 15,3, overshoot_x = 0,7, vib_x = 3,4. Die festen Regeln würden: X P2.004 257 -> 308; X P2.006 41 -> 49; X P2.025 3.0 -> 2.5; X P2.049 3.0 -> 2.5.",
+  "changes": {
+   "x": {
+    "P2.004": [
+     257,
+     295
+    ],
+    "P2.006": [
+     41,
+     47
+    ]
+   }
+  }
+ },
+ "approval": {
+  "by": "Bediener, Freigabe in Claude Code",
+  "at": "2026-12-22T23:38:38+01:00",
+  "text": "X: P2.004 = 295, P2.006 = 47. Claude: Befund: Der Nachlauf ist in allen Läufen 15,28 ms und passt zu P2.089 = 75. Die Spindelstörung mit 10 mm Teilung hinterlässt beim gleichmäßigen Fahren bis etwa 1,5 µm Fehler. Pfeifen wurde nicht erkannt, die Analyse zeigt 12,3 dB Reserve. Ursache im Regelkreis: Wie steif X gegen Störungen ist, bestimmt zuerst der Drehzahlregler. Er steht bei etwa 41 Hz Bandbreite, die Trägheit stimmt (gemessen 38,1, eingestellt 38,2). Warum hier drehen: Erst der innere Regler, danach Lage und Nachlauf. P2.004 um 15 % auf 295 (47 Hz), P2.006 dazu passend auf 47. Die festen Regeln würden 20 % gehen und die Filter ändern. Ich bleibe darunter, damit mehr Reserve bleibt und die Filter die Spitze bei 2,9 kHz weiter dämpfen. Danach zu sehen oder zu hören: Der Nachlauf bleibt gleich, denn den ändert dieser Schritt nicht. Der Fehler durch die Spindel sollte etwas kleiner werden. Zu hören sein sollte nichts Neues. Pfeifen oder mehr Rauschen am Motor zeigt, dass es zu viel ist. Vorhersage: lag_x = 15,3, overshoot_x = 0,7, vib_x = 3,4. Die festen Regeln würden: X P2.004 257 -> 308; X P2.006 41 -> 49; X P2.025 3.0 -> 2.5; X P2.049 3.0 -> 2.5."
+ },
+ "plots": null,
+ "note": ""
+}

@@ -1,0 +1,214 @@
+{
+ "schema": 1,
+ "id": "groot-xy-2-019-9fb6ef4e",
+ "machine": "groot",
+ "kind": "tuning",
+ "session": "xy-2",
+ "at": "2026-12-22T23:42:25+01:00",
+ "program": {
+  "name": "x",
+  "version": 2,
+  "sha256": "a179f06a859a8b9ee253df3eba4f29f66ede863d2ab5a5fef19eb417f4ebe27f"
+ },
+ "params": {
+  "x": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 38.2,
+   "P1.062": 8.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 73.0,
+   "P2.002": 0.0,
+   "P2.004": 295.0,
+   "P2.006": 47.0,
+   "P2.007": 0.0,
+   "P2.023": 546.0,
+   "P2.024": 40.0,
+   "P2.025": 3.0,
+   "P2.026": 0.0,
+   "P2.031": 26.0,
+   "P2.032": "0x0000",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 3.0,
+   "P2.053": 0.0,
+   "P2.089": 90.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1010",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  },
+  "y1": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 3.2,
+   "P1.062": 0.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 40.0,
+   "P2.002": 0.0,
+   "P2.004": 163.0,
+   "P2.006": 26.0,
+   "P2.007": 0.0,
+   "P2.023": 1000.0,
+   "P2.024": 0.0,
+   "P2.025": 4.8,
+   "P2.026": 0.0,
+   "P2.031": 19.0,
+   "P2.032": "0x0003",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 4.8,
+   "P2.053": 0.0,
+   "P2.089": 30.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1110",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  },
+  "y2": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 3.2,
+   "P1.062": 0.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 40.0,
+   "P2.002": 0.0,
+   "P2.004": 163.0,
+   "P2.006": 26.0,
+   "P2.007": 0.0,
+   "P2.023": 1000.0,
+   "P2.024": 0.0,
+   "P2.025": 4.8,
+   "P2.026": 0.0,
+   "P2.031": 19.0,
+   "P2.032": "0x0003",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 4.8,
+   "P2.053": 0.0,
+   "P2.089": 30.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1110",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  }
+ },
+ "metrics": {
+  "method": 1,
+  "program": "x",
+  "range": "small",
+  "version": 2,
+  "file": "rec-x-xy-2-20261222-234035.csv",
+  "sha256": "9fb6ef4ebb3c19a408a0c02923e59c3638782e93a192edf21032762fe317edf5",
+  "duration_s": 105.0,
+  "notes": [],
+  "axes": {
+   "x": {
+    "lag_ms": 13.06,
+    "lcnc_lag_ms": 16.06,
+    "lag_by_speed": [
+     {
+      "speed": 3.3,
+      "lag_ms": 13.07
+     },
+     {
+      "speed": 37.5,
+      "lag_ms": 13.06
+     },
+     {
+      "speed": 50.0,
+      "lag_ms": 13.06
+     },
+     {
+      "speed": 75.0,
+      "lag_ms": 13.06
+     },
+     {
+      "speed": 112.5,
+      "lag_ms": 13.06
+     },
+     {
+      "speed": 150.0,
+      "lag_ms": 13.06
+     }
+    ],
+    "overshoot_um": 0.456,
+    "settle_ms": 22.0,
+    "vib_pct": 3.266,
+    "vib_hz": 14.73,
+    "peak_torque_pct": 90.8,
+    "rms_torque_pct": 26.01,
+    "friction_pct": 20.29,
+    "inertia_ratio": 38.1,
+    "inertia_se": 0.0801,
+    "inertia_ok": true
+   }
+  },
+  "gantry": null,
+  "contour": null
+ },
+ "goals": [
+  {
+   "feed": 1500,
+   "name": "aluminium",
+   "um": 30
+  },
+  {
+   "feed": 6000,
+   "name": "wood, plastic",
+   "um": 100
+  }
+ ],
+ "noise": false,
+ "decision": {
+  "stage": "LEAD",
+  "title": "X: P2.000 = 73, P2.089 = 90",
+  "reason": "Claude: Befund: Mit P2.004 = 295 ist der Fehler durch die Spindel von 1,4 bis 1,6 auf 1,3 µm gesunken, der Restfehler etwas kleiner. Der Nachlauf ist mit 15,28 ms gleich, das Überschwingen mit 0,5 µm sehr klein. Ursache im Regelkreis: Der Nachlauf kommt vor allem aus der Befehlsantwort P2.089. Der Drehzahlregler ist jetzt mit 47 Hz schnell genug, dass Lageregler und Befehlsantwort höher dürfen. Warum hier drehen: P2.000 auf 73 ist die Grenze zum jetzigen Drehzahlregler (ein Viertel von 295) und macht die Position steifer. P2.089 auf 90 verkürzt den Nachlauf. Den Drehzahlregler lasse ich: bis 314 wäre wenig zu holen und die Reserve würde kleiner. Danach zu sehen oder zu hören: Der Nachlauf sollte auf etwa 13 ms fallen. Das Anhalten kann eine Spur härter klingen. Überschwingen über einige µm, Brummen oder Pfeifen würden zeigen, dass es zu viel ist. Vorhersage: lag_x = 13,1, overshoot_x = 1,5, vib_x = 3,4. Die festen Regeln würden: X P2.004 295 -> 314; X P2.006 47 -> 50; X P2.025 3.0 -> 2.5; X P2.049 3.0 -> 2.5.",
+  "changes": {
+   "x": {
+    "P2.000": [
+     64,
+     73
+    ],
+    "P2.089": [
+     75,
+     90
+    ]
+   }
+  }
+ },
+ "approval": {
+  "by": "Bediener, Freigabe in Claude Code",
+  "at": "2026-12-22T23:42:23+01:00",
+  "text": "X: P2.000 = 73, P2.089 = 90. Claude: Befund: Mit P2.004 = 295 ist der Fehler durch die Spindel von 1,4 bis 1,6 auf 1,3 µm gesunken, der Restfehler etwas kleiner. Der Nachlauf ist mit 15,28 ms gleich, das Überschwingen mit 0,5 µm sehr klein. Ursache im Regelkreis: Der Nachlauf kommt vor allem aus der Befehlsantwort P2.089. Der Drehzahlregler ist jetzt mit 47 Hz schnell genug, dass Lageregler und Befehlsantwort höher dürfen. Warum hier drehen: P2.000 auf 73 ist die Grenze zum jetzigen Drehzahlregler (ein Viertel von 295) und macht die Position steifer. P2.089 auf 90 verkürzt den Nachlauf. Den Drehzahlregler lasse ich: bis 314 wäre wenig zu holen und die Reserve würde kleiner. Danach zu sehen oder zu hören: Der Nachlauf sollte auf etwa 13 ms fallen. Das Anhalten kann eine Spur härter klingen. Überschwingen über einige µm, Brummen oder Pfeifen würden zeigen, dass es zu viel ist. Vorhersage: lag_x = 13,1, overshoot_x = 1,5, vib_x = 3,4. Die festen Regeln würden: X P2.004 295 -> 314; X P2.006 47 -> 50; X P2.025 3.0 -> 2.5; X P2.049 3.0 -> 2.5."
+ },
+ "plots": null,
+ "note": ""
+}
