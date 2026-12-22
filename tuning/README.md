@@ -71,10 +71,12 @@ halscope: add the signals above, trigger on `<j>-vel-rpm`.
   call, Y1 and Y2 always the same. On an error it puts the old values back.
 - **Temporary:** the script sets P2.030 = 5, so nothing reaches the EEPROM until `save`. A power cycle restores the
   last saved values. This also holds for values typed into ASDA-Soft while P2.030 is 5.
-- **Try the approval once before relying on it:** let Claude Code run a `--write` command and answer No. The values
-  must be shown, and `read_params.py` must still give the old ones. The hook was only tested by calling it directly.
-- **Not verified on the drives:** P2.030 = 5 and 8 over EtherCAT, writing P1.037 (32 bit), `ethercat master` as the
-  test for a running LinuxCNC. Written so far: P2.089 on X by hand (Dec 22, 2026).
+- **Approval tested** in Claude Code on Dec 22, 2026, with P2.089 on X (75 <-> 76) from a plan file, in manual and in
+  auto mode: Yes wrote the value, after No `read_params.py` still gave the old one. Not tested: `save` and
+  `tune.py step`. After changes to the hook or the settings, answer No once again and read the value.
+- **Not verified on the drives:** that a power cycle discards values written with P2.030 = 5 (X accepts the 5 and
+  reads it back), P2.030 = 8 over EtherCAT, writing P1.037 (32 bit), `ethercat master` as the test for a running
+  LinuxCNC. Written so far: P2.089 on X, by hand and with this script (Dec 22, 2026).
 
 ## Tuning the Y gantry (Y1 + Y2)
 
