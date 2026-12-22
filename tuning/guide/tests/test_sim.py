@@ -72,7 +72,7 @@ class Format(unittest.TestCase):
         order = [int(s) for s, prev in zip(a[1:, 3], a[:-1, 3]) if s != prev and s]
         self.assertEqual(order, [110, 111, 120, 121, 112, *range(201, 211), 300])
         self.assertEqual(set(a[a[:, 3] > 0, 1]), {3})
-        self.assertEqual(set(a[a[:, 3] > 0, 2]), {1})
+        self.assertEqual(set(a[a[:, 3] > 0, 2]), {sim.VERSION})
         self.assertEqual((a[-1, 1], a[-1, 3]), (0, 0))
         still = np.abs(np.diff(a[:, [4, 9]], axis=0)).max(axis=1) < 1e-9
         for i in np.where(np.diff(a[:, 3]) != 0)[0]:
@@ -94,7 +94,7 @@ class Trajectory(unittest.TestCase):
             self.assertTrue((xy >= 0).all() and (xy <= [672, 1254]).all())
 
     def test_segments(self):
-        for prog in ("x", "y"):
+        for prog in ("x", "y", "x_large", "y_large"):
             _, m = sim.trajectory(prog)
             self.assertEqual(set(m[:, 2]), {0, 10, 21, 22, 23, 24, 30, 40})
         _, m = sim.trajectory("validate")

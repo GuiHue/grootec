@@ -14,11 +14,12 @@ import json
 import math
 
 ENGINE = 1                       # raise when a rule changes: `replay` of an older session then shows differences
-PROGRAM_VERSION = 1              # version of nc/guide_*.ngc the rules were written for
+PROGRAM_VERSION = 2              # version of nc/guide_*.ngc the rules were written for
 DRIVES = ("x", "y1", "y2")
 GROUPS = {"x": ("x",), "y": ("y1", "y2")}
 NAME = {"x": "X", "y": "Y1 und Y2", "y1": "Y1", "y2": "Y2"}
-PROGRAMS = {"x": 1, "y": 2, "xy": 3, "validate": 4}
+PROGRAMS = {"x": 1, "y": 2, "xy": 3, "validate": 4, "x_large": 5, "y_large": 6}
+SINGLE = {"x": ("x",), "y": ("y1", "y2"), "x_large": ("x",), "y_large": ("y1", "y2")}      # one axis alone
 GOAL_FEEDS = (1500, 6000, 8000)
 KINDS = ("READ", "SET", "RECORD", "ANALYSIS", "GATE", "STOP", "WAIT", "DONE")
 
@@ -166,16 +167,16 @@ def check_metrics(program, m):
         return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
     if not isinstance(m, dict) or m.get("program") != program:
         bad("Programm")
-    need = {"x": ("x",), "y": ("y1", "y2")}.get(program, DRIVES)
+    need = SINGLE.get(program, DRIVES)
     keys = ["lag_ms", "vib_pct", "peak_torque_pct"]
-    if program in ("x", "y"):
+    if program in SINGLE:
         keys += ["overshoot_um", "friction_pct"]
     for a in need:
         ax = (m.get("axes") or {}).get(a) or bad(f"Achse {a.upper()} fehlt")
         for k in keys:
             if not num(ax.get(k)):
                 bad(f"{a.upper()} {k}")
-        if program in ("x", "y") and ax.get("inertia_ok") and not num(ax.get("inertia_ratio")):
+        if program in SINGLE and ax.get("inertia_ok") and not num(ax.get("inertia_ratio")):
             bad(f"{a.upper()} inertia_ratio")
     if program in ("xy", "validate"):
         c = m.get("contour") or bad("Kontur fehlt")
@@ -427,7 +428,7 @@ class Run:
         self.given = {d: set() for d in DRIVES}
         self.caps = {"x": {}, "y": {}}           # values that caused trouble; survive a restart
         self.timeline = []
-        self.jl_noted = False
+        self.jl_noted = self.squared = False
         self.ana = None                          # newest System Analysis of X with the loop values it was made with
         self.reset()
 
@@ -444,6 +445,8 @@ class Run:
             raise Pending(step)
         self.i += 1
         e = self.log[self.i - 1]
+        if e["k"] == "approve" and e["gate"] == "squared":      # stays true when an older recording is voided later
+            self.squared = True
         if e["k"] == "analysis":
             self.ana = {"loop": self.loop(), "v": e["values"], "gain": self.v("x", "P2.004") * (1 + self.v("x", "P1.037"))}
             self.timeline.append({"type": "analysis", "stage": step["stage"], "n": e["n"], "drive": e["drive"], "values": e["values"],
@@ -732,6 +735,8 @@ class Run:
             try:
                 self.setup()
                 for g in GROUPS:                 # X alone, then Y1 + Y2, then both together
+                    if g == "y":
+                        self.square_gantry()
                     self.baseline(g)
                     if g == "x":
                         self.analysis("BASELINE", "Ausgangszustand des Drehzahlreglers: Reserven und Resonanzen. Daraus folgt, wie weit P2.004 "
@@ -848,6 +853,17 @@ class Run:
                       + ". So lässt sich nicht erkennen, ob eine Änderung etwas bewirkt.",
                       ["Lose Teile, Spiel, Schmierung, Kabelschlepp und Temperatur prüfen.",
                        f"Danach die falsche der beiden ungültig machen ('guide/tune.py void {a['n']} --reason \"...\"' oder dasselbe mit {b['n']}) und neu aufnehmen."])
+
+    def square_gantry(self):
+        """Before the first Y run. Asked once: a restart of the tuning doesn't bend the gantry."""
+        if not self.squared:
+            self.gate("SQUARE", "squared", ["done"], "Portal rechtwinklig stellen, bevor Y fährt",
+                      "Steht das Portal schief, drücken Y1 und Y2 gegeneinander. Dann misst jede Y-Aufnahme diese Kraft mit. Die Referenzpunkte müssen stimmen, "
+                      "bevor Y getunt wird.",
+                      ["Referenzpunkte von Y1 und Y2 (HOME_OFFSET) setzen, von Hand, und einmal gegen den Referenzwinkel prüfen.",
+                       "HOME_OFFSET in grootec.ini ändern (JOINT_1 und JOINT_2), dann python3 tuning/gen.py: Das überträgt die Werte nach tune-xy.ini. Dieselben Werte in grootec-axes.ini eintragen.",
+                       "done: Das Portal ist rechtwinklig und geprüft."])
+            self.squared = True
 
     def baseline(self, p):
         a, b = self.ensure("BASELINE", p, 2, f"Ausgangszustand, Programm {p}",
@@ -1253,6 +1269,30 @@ class Run:
 
     def validate(self):
         s = "VALIDATE"
+        sc, item = self.score()                  # clean in the middle with these values, otherwise we wouldn't be here
+        large = self.gate(s, "large", ["run", "skip"], "Entscheidung: Prüfung im großen Bereich",
+                          f"In der Mitte ist alles sauber, größter Fehler: {self.worst(item)}. Bisher fuhren X und Y nur ±100 mm um die Mitte.",
+                          ["run: dieselben Werte im großen Bereich prüfen, X 100 bis 570 und Y 200 bis 1050. Erst X allein, dann Y allein, dann beide an drei Stellen. "
+                           "Jeder Lauf mit eigener Freigabe. Der Tisch muss dort überall frei sein.",
+                           "skip: hier aufhören. Ob es am Rand genauso gut ist, bleibt offen."])
+        if large == "run":
+            sc, item = self.validate_large(s)
+        self.analysis(s, "Der Drehzahlregler von X hat sich seit der letzten Analyse geändert. Sie gehört zum Endstand dazu.")
+        step = make_step(
+            s, "DONE", "Fertig" if sc <= 1 else "Fertig, Ziel nicht erreicht",
+            f"Größter Fehler: {self.worst(item)}." + (" Das Ziel ist " + ("an allen drei Stellen" if large == "run" else "in der Mitte") + " erreicht."
+                                                      if sc <= 1 else " Das Ergebnis wurde so angenommen."),
+            checks=["Die Werte dauerhaft sichern: ./write_params.py save x --write und ./write_params.py save y1 y2 --write",
+                    "In der Antriebssoftware die Parameter von X, Y1 und Y2 jeweils in eine Datei sichern.",
+                    "Zum Schluss ein echtes Teil fräsen und nachmessen: Last beim Zerspanen, Riemendehnung und Umkehrspiel sind in diesen "
+                    "Messungen nicht enthalten."])
+        while True:
+            self.idle(step, safe=True)
+
+    def validate_large(self, s):
+        for g, name, way in (("x", "X", "100 bis 570"), ("y", "Y1 + Y2", "200 bis 1050")):
+            self.ensure(s, f"{g}_large", 1, f"{name} im großen Bereich", f"{name} allein über {way} mm, mit denselben Werten wie in der Mitte. Zeigt, ob "
+                        "die Achse auch auf langen Wegen und bei langer Fahrt mit 9 m/min ruhig bleibt.")
         a, b = self.ensure(s, "validate", 2, "Abnahme an drei Stellen, Programm validate",
                            "Zeigt, ob das Ergebnis im ganzen Arbeitsraum gilt und sich wiederholt.")
         self.same(s, a, b)
@@ -1263,16 +1303,7 @@ class Run:
                       f"Größter Fehler an der Stelle X/Y {place}: {self.worst(item)}. In der Mitte war es besser, das deutet auf die Mechanik "
                       "an dieser Stelle hin.", ["accept: Ergebnis so behalten.", "Oder das Ziel ändern: guide/tune.py goal --um ... --feed ...",
                                                f"Oder nach einer Reparatur beide Aufnahmen ungültig machen (guide/tune.py void {a['n']} --reason \"...\", dann {b['n']}) und neu aufnehmen."])
-        self.analysis(s, "Der Drehzahlregler von X hat sich seit der letzten Analyse geändert. Sie gehört zum Endstand dazu.")
-        step = make_step(
-            s, "DONE", "Fertig" if sc <= 1 else "Fertig, Ziel nicht erreicht",
-            f"Größter Fehler bei der Abnahme: {self.worst(item)}." + (" Das Ziel ist an allen drei Stellen erreicht." if sc <= 1 else
-                                                                       " Das Ergebnis wurde so angenommen."),
-            checks=["In der Antriebssoftware die Parameter von X, Y1 und Y2 jeweils in eine Datei sichern.",
-                    "Zum Schluss ein echtes Teil fräsen und nachmessen: Last beim Zerspanen, Riemendehnung und Umkehrspiel sind in diesen "
-                    "Messungen nicht enthalten."])
-        while True:
-            self.idle(step, safe=True)
+        return sc, item
 
 
 def trace(state):

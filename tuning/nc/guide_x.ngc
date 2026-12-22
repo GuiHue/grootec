@@ -1,5 +1,5 @@
-( Guided XY tuning, program 1 "x", version 1 )
-( WHAT MOVES: first X to 336 and Y to 627 - the middle -, then only X between 50 and 620. Machine coordinates. )
+( Guided XY tuning, program 1 "x", version 2 )
+( WHAT MOVES: first X to 336 and Y to 627 - the middle -, then only X between 236 and 436. Machine coordinates. )
 ( BEFORE: start run-xy.sh, Home All - Z goes up first -, check that Z is up. The whole table must be clear: )
 (         no workpiece, clamps or tools anywhere X and Y can reach. Hand on the E-stop. )
 ( FIRST TIME: run it once at 10 to 20 % feed override without recording and watch it to the end. )
@@ -8,11 +8,11 @@
 
 G17 G21 G40 G49 G61 G80 G90 G94
 M68 E0 Q0          ( segment 0 = not measured )
-M68 E2 Q1          ( program version )
+M68 E2 Q2          ( program version )
 M68 E1 Q1          ( program number )
 
-#<lo>   = 50       ( slow scan start )
-#<hi>   = 620      ( slow scan end )
+#<lo>   = 236      ( slow scan start )
+#<hi>   = 436      ( slow scan end )
 #<p1>   = 236      ( test strokes from here ... )
 #<p2>   = 436      ( ... to here )
 #<vmax> = 9000     ( highest feed, mm/min )
@@ -37,7 +37,7 @@ G53 G1 X386
 F3000
 G53 G1 X336
 
-( --- 10: slow scan over the full travel, there and back --- )
+( --- 10: slow scan, there and back --- )
 G53 G1 X#<lo>
 G4 P0.5
 M68 E0 Q10

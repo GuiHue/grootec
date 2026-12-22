@@ -11,8 +11,8 @@ Manual = DELTA ASDA-A3-EP user manual (EtherCAT version of the A3), sections giv
 - Joints X=0, Y1=1, Y2=2 (gantry, always identical values), Z=3, A=4. CSP, 1 ms, position loop in the drive.
 - mm per motor rev: X 440/56 = 7.857142857, Y1/Y2 10. Motor 1.27 Nm, 0.277e-4 kg m2 (no brake).
 - Limits X 200 mm/s, 1000 mm/s2, travel 0..672; Y 180 mm/s, 750 mm/s2, travel 0..1254. Never above 150 mm/s in tests.
-- The user approves every set of values together with one test run, switches the machine on and homes it, with the E-stop in hand (decided by the user on
-  Dec 22, 2026). `tune.py step PLAN.json --write` is the only way software writes to a drive (through `../write_params.py`) or starts motion.
+- The user approves every set of values together with one test run, switches the machine on, homes it and starts every program, with the E-stop in hand (decided by the user on
+  Dec 22, 2026). `tune.py step PLAN.json --write` is the only way software writes to a drive (through `../write_params.py`). No software starts motion.
 - A gantry side is never moved or identified alone.
 
 ## Goal (agreed Dec 22, 2026)
@@ -25,7 +25,7 @@ encoders can't: belt stretch, backlash, screw error.
 ## Recording
 
 One config `tune-xy.ini` (`run-xy.sh`) for all steps: Z homes to the top first, then Y1 + Y2, then X; Z and A are pinned.
-`record.sh <x|y|xy|validate> [label]` writes `rec-<program>-<label>-<YYYYmmdd-HHMMSS>.csv`, space separated, 1 row per ms:
+`record.sh <x|y|xy|validate|x_large|y_large> [label]` writes `rec-<program>-<label>-<YYYYmmdd-HHMMSS>.csv`, space separated, 1 row per ms:
 
     sample prog ver seg x_pos_cmd x_pos_fb x_ferr_drive x_vel_rpm x_torque_pct y1_pos_cmd ... y1_torque_pct y2_pos_cmd ... y2_torque_pct
 
@@ -35,23 +35,25 @@ G4 P0.5, M68 E0 Q0. Positions are motor coordinates (constant offset to machine 
 Lost samples (halsampler prints "overrun") make a recording unusable. record.sh stops by itself when the program ends
 (seg back to 0 and prog set to 0 by the program's last lines) or at a time limit.
 
-## Programs (`nc/guide_*.ngc`), version 1, G61, G53 G1 to positions, relative arcs from there
+## Programs (`nc/guide_*.ngc`), version 2, G61, G53 G1 to positions, relative arcs from there
 
 | prog | file | segments |
 |---|---|---|
-| 1 | guide_x.ngc | 10 slow scan 50..620 and back at 3000; 21..24 two strokes there and back 236..436 at 2250/4500/6750/9000, G4 P0.5 at each end; 30 ten short moves there and back 236..276 at 9000, G4 P0.3; 40 five slow reversals of 2 mm at 200 |
-| 2 | guide_y.ngc | same for Y: 10 scan 50..1200 at 3000; 21..24 strokes 427..827; 30: 427..467; 40 |
+| 1 | guide_x.ngc | 10 slow scan 236..436 and back at 3000; 21..24 two strokes there and back 236..436 at 2250/4500/6750/9000, G4 P0.5 at each end; 30 ten short moves there and back 236..276 at 9000, G4 P0.3; 40 five slow reversals of 2 mm at 200 |
+| 2 | guide_y.ngc | same for Y: 10 scan 527..727 at 3000; 21..24 strokes 527..727; 30: 527..567; 40 |
 | 3 | guide_xy.ngc | centre X336 Y627: lines through the centre, there and back, 100 mm long: 110 (45 deg), 111 (-45), 120 (30), 121 (60) at 6000, 112 (45 deg) at 1500; circles, 3 full turns each: 201/202 R10 F1500, 203/204 R25 F1500, 205/206 R25 F6000, 207/208 R50 F6000, 209/210 R50 F8000 (odd = G3 CCW, even = G2 CW); 300 square 50 x 50 at 3000 with exact corners |
 | 4 | guide_validate.ngc | segments 110, 111, 112, 203, 204, 205, 206, 207, 208 at three places: 1000+seg at (150,250), 2000+seg at (336,627), 3000+seg at (520,1000) |
+| 5 | guide_x_large.ngc | as 1, scan and strokes 100..570, short moves 100..140 |
+| 6 | guide_y_large.ngc | as 2, scan and strokes 200..1050, short moves 200..240 |
 
-For programs 1 and 2 the other axis stands in the middle, moved there by the program itself before seg 10.
+For programs 1, 2, 5 and 6 the other axis stands in the middle, moved there by the program itself before seg 10.
 Every program first goes to the middle (X336 Y627) and swings around it, +-2 to +-50 mm, slow to fast, with seg 0: new gains show there first.
 Every program ends with M68 E0 Q0, M68 E1 Q0, M2. Feed override must be 100 %; metrics reject a recording whose speed is off by > 2 %.
 
 ## Metrics (`metrics.py`): `evaluate(path) -> dict`, raises `Unusable`
 
 ```
-{"method":1,"program":"x|y|xy|validate","version":1,"file":basename,"sha256":hex,"duration_s":f,"notes":[str],
+{"method":1,"program":"x|y|xy|validate|x_large|y_large","range":"small|large","version":2,"file":basename,"sha256":hex,"duration_s":f,"notes":[str],
  "axes":{"x"|"y1"|"y2":{"lag_ms","lcnc_lag_ms","lag_by_speed":[{"speed","lag_ms"}],"overshoot_um","settle_ms","vib_pct","vib_hz",
          "peak_torque_pct","rms_torque_pct","friction_pct","inertia_ratio","inertia_se","inertia_ok"}},
  "gantry":{"skew_um","fight_pct"} | null,
@@ -60,7 +62,7 @@ Every program ends with M68 E0 Q0, M68 E1 Q0, M2. Feed override must be 100 %; m
             "square":{"max_um"} | null} | null}
 ```
 
-- program x: axes x only. y: y1, y2 and gantry. xy, validate: all three axes with lag (from the lines at constant speed), vibration, peak and RMS torque; the
+- program x, x_large: axes x only. y, y_large: y1, y2 and gantry. xy, validate: all three axes with lag (from the lines at constant speed), vibration, peak and RMS torque; the
   other keys None; plus gantry skew and contour.
 - Definitions of lag, overshoot, settling, vibration, inertia, friction: those of `../analyze_axis.py` (METHOD 1), y with the position polynomial of `../analyze_gantry.py`.
   lag_ms from 0x60F4, sign-corrected; lcnc_lag_ms from cmd - fb.
@@ -94,8 +96,8 @@ proposed when it was added, so `replay` finds an edited line and a changed decis
 ## Approved runs (`tune.py plan`, `tune.py step`, `runner.py`, `components/tune_guard.comp`)
 
 - The plan holds reason, changes in the notation of `write_params.py`, session, hash of the open step, and the run: program and sha256, axes, highest feed, permitted area. `step`
-  refuses if any of it no longer fits, takes the one-time approval (`../approval.py`), writes, reads back into the ledger, waits for machine on and Home All, counts down
-  10 s, arms the guard, records and runs the program once. P2.032 always goes in a plan of its own, without a run.
+  refuses if any of it no longer fits, takes the one-time approval (`../approval.py`), writes, reads back into the ledger, waits for machine on and Home All, loads
+  the program and starts the recorder. The user starts the program; that arms the guard. Then it evaluates the recording with noise = no, which `observe` corrects. P2.032 always goes in a plan of its own, without a run.
 - Area = reach of the program + 10 mm, at least 40 mm inside the limits of `tune-xy.ini`. Set as LinuxCNC soft limits (`ini.x.min_limit` ...) for the run and in the guard.
 - Guard, every servo cycle, homing included: torque > 200 % for 20 ms; drive following error > 0.5 mm + 40 ms * speed; 10 torque swings in a row beyond +-15 % (above 10 Hz, less than 50 ms
   apart). Armed runs only: area, Z +-0.5 mm, heartbeat of the script 2 s. It drops `motion.enable`. The thresholds are estimates; the X recording of Dec 22, 2026 reached 48 %, 2 swings
@@ -140,7 +142,7 @@ Overshoot is an exception until CHECK: an untuned machine may overshoot, that is
 than repeat_contour_um above the best value so far; from CHECK on the limit counts.
 In every SET (except a revert to values that were clean) P2.000 <= P2.004 / kvp_kpp_ratio and P2.089 <= p2089_kpp_max * P2.000; if P2.004 falls they fall with it, in the same step.
 
-Order: SETUP, then BASELINE to SPEED for X alone, the same for Y, then BASELINE xy and everything from POSITION on for both.
+Order: SETUP, then BASELINE to SPEED for X alone, GATE `squared` (gantry squared by hand and checked against the reference square; asked once), the same for Y, then BASELINE xy and everything from POSITION on for both.
 
 1. SETUP. All required parameters of all three drives known. Fix first, in one step per item: P2.032 = 0 if it is not 0, 2 or 3 (the other modes change values while measuring); P2.047 digit X = 0 in mode 0;
    y1 = y2 in every value (gains: the smaller one; a notch is taken as a pair from the side where it is deeper; values the drive calculates itself can't be typed, if they differ P2.032 = 0
@@ -176,7 +178,8 @@ Order: SETUP, then BASELINE to SPEED for X alone, the same for Y, then BASELINE 
 10. GATE `ff`, only if the goal is still missed: choice `accept` (keep 2DOF) or `try-ff`. try-ff: P2.094 bit 12 = 0, P2.000 the same on all drives, P2.026 = P2.006, P2.007 = 0, P2.002 = ff_steps_pct in order on all
     drives, lag = (1 - P2.002) / P2.000. Stop at goal or trouble. The best clean step is kept if it passes CHECK and is better than the 2DOF result, otherwise all values go back to it. Then FRICTION again.
     Goal still missed: GATE `goal` (`accept`, or change the goal).
-11. VALIDATE. Program validate twice, repeatability as in 2, goal at all three places; missed although it was reached before: GATE `goal`. Then DONE: final parameter table, instruction to save all three parameter
+11. GATE `large` (`run` or `skip`): everything so far ran within 100 mm of the middle. `skip` ends with DONE for the middle only.
+    VALIDATE. Programs x_large and y_large once each, trouble there: STOP. Then program validate twice, repeatability as in 2, goal at all three places; missed although it was reached before: GATE `goal`. Then DONE: final parameter table, instruction to save all three parameter
     files, load test (`metrics.contour_free`, information only).
 
 Step = {"stage","kind":"READ|SET|RECORD|ANALYSIS|GATE|STOP|WAIT|DONE","title","reason","set":{drive:{param:[old,new]}},"record":program|null,"checks":[str],

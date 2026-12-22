@@ -202,7 +202,7 @@ class Hook(Case):
         path = self.plan(["x:P2.089=30:31"])
         decision, text = self.hook(f"./guide/tune.py step {path} --write")
         self.assertEqual(decision, "ask")
-        for part in ("X P2.089: 30 -> 31", "X lags 3 ms", "MOVES", "[10, 500]"):
+        for part in ("X P2.089: 30 -> 31", "X lags 3 ms", "START THE TEST RUN", "[10, 500]"):
             self.assertIn(part, text)
         self.assertEqual(len(list(self.dir.glob("groot-approval-*"))), 2)
         code, out = self.run_script(f"--plan {path} --write", approved=False)
