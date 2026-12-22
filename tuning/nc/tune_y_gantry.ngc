@@ -1,0 +1,57 @@
+( Gantry identification run for Y1 + Y2, about 3 minutes at the default values. )
+( Record it with capture-gantry.sh and evaluate it with analyze_gantry.py. )
+( Home first. X in the middle for the first run, Z up. Hand on the E-stop. )
+( Always run the same file before and after a parameter change, otherwise results do not compare. )
+#<lo>    = 50       ( slow scan start, G53 machine coordinates )
+#<hi>    = 1200     ( slow scan end )
+#<p1>    = 400      ( test strokes from here ... )
+#<p2>    = 800      ( ... to here )
+#<vmax>  = 9000     ( highest feed, mm/min. 9000 = 900 rpm. Read the whirl note in README before raising )
+#<dwell> = 0.5      ( s at each end, needed to measure settling )
+
+G21 G90 G94 G61
+F3000
+
+( --- 1: slow scan over the full travel, both directions: friction and Y1/Y2 fighting --- )
+G53 G1 Y#<lo>
+G4 P#<dwell>
+G53 G1 Y#<hi>
+G4 P#<dwell>
+G53 G1 Y#<lo>
+G4 P#<dwell>
+G53 G1 Y#<p1>
+G4 P#<dwell>
+
+( --- 2: strokes at rising speed: following error per speed, inertia, settling --- )
+#<k> = 1
+o100 while [#<k> LE 4]
+  #<f> = [#<vmax> * #<k> / 4]
+  #<n> = 0
+  o110 while [#<n> LT 2]
+    G53 G1 Y#<p2> F#<f>
+    G4 P#<dwell>
+    G53 G1 Y#<p1> F#<f>
+    G4 P#<dwell>
+    #<n> = [#<n> + 1]
+  o110 endwhile
+  #<k> = [#<k> + 1]
+o100 endwhile
+
+( --- 3: short full-acceleration moves: more data for the inertia estimate --- )
+#<n> = 0
+o200 while [#<n> LT 10]
+  G53 G1 Y[#<p1> + 40] F#<vmax>
+  G4 P0.3
+  G53 G1 Y#<p1> F#<vmax>
+  G4 P0.3
+  #<n> = [#<n> + 1]
+o200 endwhile
+
+( --- 4: small slow reversals: stick-slip --- )
+#<n> = 0
+o300 while [#<n> LT 5]
+  G53 G1 Y[#<p1> + 2] F200
+  G53 G1 Y#<p1> F200
+  #<n> = [#<n> + 1]
+o300 endwhile
+M2
