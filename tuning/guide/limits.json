@@ -16,6 +16,7 @@
  "kvp_kpp_ratio": 4.0,
  "p2089_step": 1.25,
  "p2089_kpp_max": 2.0,
+ "p2089_max": 150,
  "lag_tol_min_ms": 0.1,
  "lag_goal_share": 0.25,
  "ff_steps_pct": [50, 75, 90, 100],
