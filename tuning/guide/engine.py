@@ -1016,7 +1016,7 @@ class Run:
 
     def crg_cap(self, g):
         c = down(self.L["p2089_kpp_max"] * self.v(g, "P2.000"))
-        return min(c, self.caps[g].get("P2.089", math.inf) - 1, PARAMS["P2.089"][1])
+        return min(c, self.caps[g].get("P2.089", math.inf) - 1, self.L["p2089_max"])
 
     def match(self):
         s, L = "MATCH", self.L

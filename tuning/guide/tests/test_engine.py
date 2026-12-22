@@ -906,6 +906,22 @@ class Cli(unittest.TestCase):
         self.assertIn("nc/guide_y.ngc", p["run"]["program"])
         self.assertEqual(p["run"]["area_abs_mm"], {"x": [326, 346], "y": [40, 1210], "z": [-0.5, 0.5]})
 
+    def test_the_writer_accepts_every_change(self):
+        """write_params.py has its own ranges and allows gains only 25 % up per call."""
+        sys.path.insert(0, str(HERE.parents[1]))
+        import write_params
+        seen = 0
+        for kw in ({}, {"max_gain": {"x": 250.0, "y": 120.0}}, {"max_crg": {"x": 60, "y": 60}}, {"bump": {"x": 60.0, "y": 60.0}},
+                   {"extra": 90.0}, {"j": {"x": 60, "y": 12}}):
+            s = Session(drive_params(x={"P1.037": 38.2, "P2.031": 26, "P2.000": 64, "P2.089": 75}), Plant(**kw),
+                        {"ff": "try-ff", "goal": "accept"})
+            s.run()
+            for step in s.sets():
+                for _d, p, a, b in self.tune.make_plan(step)[0]:
+                    write_params.check_limits(p, *(write_params.number(p, self.tune.reader_text(p, v)) for v in (a, b)))
+                    seen += 1
+        self.assertGreater(seen, 100)
+
     def test_step_needs_the_yes_and_stores_the_run(self):
         import runner
         self.cli("new", "a")
