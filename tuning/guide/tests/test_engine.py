@@ -1086,21 +1086,31 @@ class Cli(unittest.TestCase):
             self.follow(1)
         text = self.cli("next")
         self.assertIn("Die festen Regeln würden", text)
-        self.assertIn("nur", self.cli("propose", "x:P2.004=900", "--predict", "lag_x=10", "--reason", "zu viel", code=1))
-        self.assertIn("Vorhersage", self.cli("propose", "x:P2.004=230", "--reason", "ohne", code=1))
+        why = ("--see", "Beule nach dem Umkehren", "--cause", "Reibung.", "--why", "Mehr Integral gegen Reibung", "--after", "kleinere Beule, kein Pfeifen")
+        self.assertIn("nur", self.cli("propose", "x:P2.004=900", "--predict", "lag_x=10", *why, code=1))
+        self.assertIn("Vorhersage", self.cli("propose", "x:P2.004=230", *why, code=1))
+        self.assertIn("--after", self.cli("propose", "x:P2.004=230", "--predict", "lag_x=10", *why[:6], code=1))
+        self.assertIn("--see", self.cli("propose", "x:P2.004=230", "--predict", "lag_x=10", "--reason", "nur so", code=1))
+        self.assertIn("Begründung", self.cli("propose", "--done", code=1))
         lead = json.loads(self.cli("next", "--json"))["lead"]
         hi = lead["range"]["x"]["P2.006"][1]
-        self.cli("propose", f"x:P2.006={hi}", "--predict", "lag_x=15", "vib_x=0,5", "--reason", "Mehr Integral gegen Reibung.")
+        self.cli("propose", f"x:P2.006={hi}", "--predict", "lag_x=15", "vib_x=0,5", *why)
         step = json.loads(self.cli("next", "--json"))
         self.assertEqual((step["kind"], step["set"]["x"]["P2.006"][1], step["record"]), ("SET", hi, "x"))
         for part in ("Mehr Integral", "vib_x = 0,5", "Die festen Regeln würden"):
             self.assertIn(part, step["reason"])
-        self.assertIn("P2.006", self.cli("plan"))
+        text = self.cli("plan")
+        for part in ("\n  Befund: Beule nach dem Umkehren.\n", "\n  Ursache im Regelkreis: Reibung.\n", "\n  Danach zu sehen oder zu hören: ", "\n  Vorhersage: ", "P2.006  " + self.tune.KNOBS["P2.006"]):
+            self.assertIn(part, text)
         self.follow(2)
         self.assertIn("Vorhersage gegen Messung", " ".join(t.get("text", "") for t in engine.trace(engine.fold(self.tune.current().events()))["timeline"]))
         self.cli("propose", "--back", lead["recording"], "--reason", "zum Vergleich")
         self.assertEqual(json.loads(self.cli("next", "--json"))["set"]["x"]["P2.006"][1], lead["base"]["x"]["P2.006"])
         self.cli("replay")
+
+    def test_every_knob_is_explained(self):
+        self.assertLessEqual({*engine.LEAD["up"], *engine.LEAD["add"]}, {*self.tune.KNOBS})
+        self.assertLessEqual({*self.tune.KNOBS}, {*engine.PARAMS})
 
     def test_plans(self):
         import runner

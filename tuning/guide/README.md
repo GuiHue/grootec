@@ -95,6 +95,31 @@ Vor jedem Lauf sagt Claude voraus, was herauskommt. Am Ende steht, wie gut das g
 Nur nach festen Regeln: `guide/tune.py new <name> --rules`, oder in einer laufenden Sitzung ab dem nächsten Abschnitt `guide/tune.py lead rules`. Zurück zu Claude: `lead claude`.
 Eine Sitzung aus der Zeit vor dieser Funktion läuft nach festen Regeln weiter.
 
+## Woran drehen?
+
+Zu jedem Vorschlag gehören der Befund, die Ursache im Regelkreis, warum genau dieser Parameter, und was du danach sehen oder hören solltest. Fehlt etwas davon, nimmt das Skript den Vorschlag nicht an.
+Zum Mitdenken, von innen nach außen. Erst wenn der innere Regler stimmt, lohnt sich der nächste:
+
+| Reihenfolge | Parameter | Aufgabe |
+|---|---|---|
+| 1. Trägheit | P1.037 | sagt dem Antrieb, wie schwer die Achse ist |
+| 2. Drehzahlregler | P2.004, P2.006, Filter P2.025 und P2.049 | hält die Drehzahl, macht die Achse steif |
+| 3. Lageregler | P2.000 | hält die Position |
+| 4. Befehlsantwort | P2.089 | bestimmt den Nachlauf |
+| 5. Reibung | P1.062 | glättet den Richtungswechsel |
+
+| Was du siehst oder hörst | Wahrscheinliche Ursache | Zuerst drehen an |
+|---|---|---|
+| Hohes Pfeifen | Drehzahlregler zu hart oder eine Resonanz | P2.004 runter, Notch prüfen |
+| Tiefes Brummen, langsames Schaukeln | Lageregler zu hart für den Drehzahlregler, oder P1.037 stimmt nicht | P1.037 prüfen, P2.000 runter |
+| Überschwingen beim Anhalten | Befehlsantwort zu schnell oder zu viel Integral | P2.089 runter, dann P2.006 runter |
+| Kreis wird oval, Diagonale liegt daneben | X und Y laufen verschieden weit nach | P2.089 der langsameren Achse hoch |
+| Kreis ist rund, aber zu klein | beide laufen gleich, aber zu weit nach | P2.089 von X und Y gemeinsam hoch |
+| Beule am Kreis bei 0, 90, 180 und 270 Grad | Reibung beim Richtungswechsel | erst P2.004 und P2.000 hoch, dann P1.062 |
+| Y1 und Y2 verschieden, obwohl die Werte gleich sind | Mechanik: Lager, Spindel, Ausrichtung | an keinem Parameter |
+
+Die Tabelle ist Faustwissen, kein Messwert von deiner Maschine. Ob eine Ursache stimmt, zeigt erst die nächste Aufnahme.
+
 ## Einmal einrichten
 
 ```
