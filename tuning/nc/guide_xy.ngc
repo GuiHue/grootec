@@ -98,4 +98,12 @@ G4 P0.5
 
 M68 E0 Q0          ( tells record.sh that the program is finished )
 M68 E1 Q0
+
+( --- not measured: close to the home switches, so that the next Home All is short. Only when guide/tune.py step says so: )
+( it sets the input once the recording is complete, and it keeps watching. Without it nothing moves here. --- )
+M66 P0 L3 Q20
+o900 if [#5399 EQ 1]
+  F6000
+  G53 G1 X10 Y10
+o900 endif
 M2

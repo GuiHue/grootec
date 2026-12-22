@@ -253,6 +253,19 @@ class Script(Case):
         self.assertEqual((code, self.value("14", "0x2259")), (2, 30))
         self.assertIn("No tuning value was changed", text)
 
+    def test_auxiliary_function_switched_off(self):
+        """-5 is the manual's 'disable function 5' (Table 7.2.14), read back as 65531 on the mill after ASDA-Soft."""
+        self.drive("14", x221e=65531, x2220=0)
+        code, text = self.run_script("save x --write")
+        self.assertEqual((code, self.log()), (0, [["14", "0x221e", 8]]), text)
+        self.drive("14", x221e=65531)
+        self.assertEqual(self.run_script("x:P2.089=30:31 --write")[0], 0)
+        self.assertEqual(self.value("14", "0x221e"), 5)
+
+    def test_save_refuses_cleared_gains(self):
+        self.drive("14", x2200=0)
+        self.refused("save x --write", "P2.000")
+
     def test_save(self):
         self.assertEqual(self.run_script("save y1 y2 --write")[0], 0)
         self.assertEqual(self.log(), [["13", "0x221e", 8], ["12", "0x221e", 8]])

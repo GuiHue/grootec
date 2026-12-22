@@ -175,7 +175,7 @@ class Path:
 
 def _single(p, y_axis, a, b):
     def at(q):
-        return (336.0, q) if y_axis else (q, 627.0)
+        return (336.0, q) if y_axis else (q, 50.0)
 
     def there_and_back(a, b, feed, n, dwell):
         def go():
@@ -185,7 +185,7 @@ def _single(p, y_axis, a, b):
                     if dwell:
                         p.dwell(dwell)
         return go
-    p.line(336.0, 627.0, 3000)
+    p.line(336.0, 627.0 if y_axis else 50.0, 3000)
     p.test(10, at(a), there_and_back(a, b, 3000, 1, 0.5), approach=3000, end=0)
     for seg, feed in zip((21, 22, 23, 24), (2250, 4500, 6750, 9000)):
         p.test(seg, at(a), there_and_back(a, b, feed, 2, 0.5), approach=3000, end=0)

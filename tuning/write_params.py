@@ -271,8 +271,8 @@ def check_drives(changes, pos):
             if response > 2 * kpp:
                 raise Refused(f"{axis}: P2.089 = {response} would exceed 2 x P2.000 = {2 * kpp}")
         aux = get(pos[axis], "P2.030")[0]
-        if aux not in (0, 5, 8):
-            raise Refused(f"{axis}: P2.030 is {aux}, expected 0, 5 or 8")
+        if aux not in (0, 5, 8, 0xFFFF, 0xFFFB, 0xFFFA):  # the last three: -1, -5, -6 = functions 1, 5, 6 switched off
+            raise Refused(f"{axis}: P2.030 is {aux}, expected 0, 5, 8, -1, -5 or -6")
     return sizes
 
 
@@ -338,6 +338,9 @@ def save(args, pos):
         raise Refused("save x, save z or save y1 y2")
     print(f"Save the present values of {' and '.join(axes)} permanently (P2.030 = 8)")
     before = snapshot(pos, axes)
+    zero = [f"{a} {p}" for a in axes for p in (*NEVER_ZERO, "P1.037", "P2.006") if not before[a][p]]
+    if zero:
+        raise Refused(f"{', '.join(zero)} is 0 or can't be read. Saving would make that permanent")
     if len(axes) == 2:
         differ = [p for p in LIMITS if before["y1"][p] != before["y2"][p]]
         if differ:

@@ -35,6 +35,10 @@ G4 P0.5, M68 E0 Q0. Positions are motor coordinates (constant offset to machine 
 Lost samples (halsampler prints "overrun") make a recording unusable. record.sh stops by itself when the program ends
 (seg back to 0 and prog set to 0 by the program's last lines) or at a time limit.
 
+After `M68 E1 Q0` each program waits up to 20 s for `motion.digital-in-00` (M66) and then goes to X10 Y10 at 6000 mm/min, close to the
+home switches. `step` sets the input only when `record.sh` has ended well, and lowers the area of X and Y to 5 mm just before. The
+guard stays armed until the program has ended. Without `step`, after an abort or with an unusable recording there is no such move.
+
 ## Programs (`nc/guide_*.ngc`), version 2, G61, G53 G1 to positions, relative arcs from there
 
 | prog | file | segments |
@@ -46,8 +50,8 @@ Lost samples (halsampler prints "overrun") make a recording unusable. record.sh 
 | 5 | guide_x_large.ngc | as 1, scan and strokes 100..570, short moves 100..140 |
 | 6 | guide_y_large.ngc | as 2, scan and strokes 200..1050, short moves 200..240 |
 
-For programs 1, 2, 5 and 6 the other axis stands in the middle, moved there by the program itself before seg 10.
-Every program first goes to the middle (X336 Y627) and swings around it, +-2 to +-50 mm, slow to fast, with seg 0: new gains show there first.
+For programs 1, 2, 5 and 6 the other axis stands still, moved there by the program itself before seg 10: X in the middle, Y at 50 (short travel).
+Every program first goes to the middle (X336 Y627, the X programs X336 Y50) and swings around it, +-2 to +-50 mm, slow to fast, with seg 0: new gains show there first.
 Every program ends with M68 E0 Q0, M68 E1 Q0, M2. Feed override must be 100 %; metrics reject a recording whose speed is off by > 2 %.
 
 ## Metrics (`metrics.py`): `evaluate(path) -> dict`, raises `Unusable`
@@ -98,7 +102,7 @@ proposed when it was added, so `replay` finds an edited line and a changed decis
 - The plan holds reason, changes in the notation of `write_params.py`, session, hash of the open step, and the run: program and sha256, axes, highest feed, permitted area. `step`
   refuses if any of it no longer fits, takes the one-time approval (`../approval.py`), writes, reads back into the ledger, waits for machine on and Home All, loads
   the program and starts the recorder. The user starts the program; that arms the guard. Then it evaluates the recording with noise = no, which `observe` corrects. P2.032 always goes in a plan of its own, without a run.
-- Area = reach of the program + 10 mm, at least 40 mm inside the limits of `tune-xy.ini`. Set as LinuxCNC soft limits (`ini.x.min_limit` ...) for the run and in the guard.
+- Area = reach of the program + 10 mm, at least 40 mm inside the limits of `tune-xy.ini`. Set in the guard before the run and as LinuxCNC soft limits (`ini.x.min_limit` ...) once the program has started: earlier, AXIS would warn "program exceeds machine minimum" because of the way from X0 Y0.
 - Guard, every servo cycle, homing included: torque > 200 % for 20 ms; drive following error > 0.5 mm + 40 ms * speed; 10 torque swings in a row beyond +-15 % (above 10 Hz, less than 50 ms
   apart). Armed runs only: area, Z +-0.5 mm, heartbeat of the script 2 s. It drops `motion.enable`. The thresholds are estimates; the X recording of Dec 22, 2026 reached 48 %, 2 swings
   and a quarter of the lag limit.

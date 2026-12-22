@@ -68,7 +68,7 @@ ANALYSIS or DONE needs the user. Don't ask "shall I go on?".
 1. `guide/tune.py plan`. Show the user: old and new values, the explanation (finding, cause, why this parameter, what to see or hear afterwards) and what the parameters do, which axes move, the permitted area.
    For a step of the fixed rules or a revert you give the same four points yourself, in short. With it: table clear there, no tool in the spindle,
    E-stop in hand, LinuxCNC closed if values change.
-2. Say what they do after the approval: start LinuxCNC (`tuning/run-xy.sh`), F1, F2, Home All, then start the loaded program (R). **You never start it.** Homing is the first motion
+2. Say what they do after the approval: start LinuxCNC (`tuning/run-xy.sh`), F1, F2, Home All, wait for "Aufzeichnung bereit", then start the loaded program (R). **You never start it.** While your step waits, `run-xy.sh` shows the program right at the start: so start the step before they start LinuxCNC. Homing is the first motion
    with new values, so the E-stop belongs in the hand then too.
 3. Run the printed command `./guide/tune.py step guide/sessions/<name>/plans/NNN.json --write` as a Bash call of its own, nothing chained, **in the background**
    (`run_in_background`), because it waits for the user. The permission prompt is the approval. It records and evaluates by itself.

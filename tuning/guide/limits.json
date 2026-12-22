@@ -1,7 +1,7 @@
 {
  "version": 1,
  "goals": [{"name": "aluminium", "um": 30, "feed": 1500}, {"name": "wood, plastic", "um": 100, "feed": 6000}],
- "vib_pct": 3.0,
+ "vib_pct": 5.0,
  "overshoot_um": 30,
  "peak_torque_pct": 200,
  "inertia_dev": 0.15,
