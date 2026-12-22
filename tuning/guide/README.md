@@ -150,7 +150,9 @@ ausführen, dieselben Werte in `grootec-axes.ini` eintragen, neu referenzieren u
 3. Du gibst den Befehl frei. Das gilt für genau diese Werte und **einen** Lauf.
 4. Die Werte werden geschrieben und zurückgelesen.
 5. **Du** startest LinuxCNC (`tuning/run-xy.sh`), F1, F2, Home All. Z fährt zuerst hoch.
-6. Das Testprogramm ist dann geladen, die Aufzeichnung wartet (15 Minuten). **Du** startest es (Taste R), Vorschub 100 %.
+   Wartet Claude schon auf den Lauf, zeigt LinuxCNC das richtige Testprogramm gleich beim Start an. Sonst wird nichts geladen.
+6. Auf „Aufzeichnung bereit“ warten (bis zu 15 Minuten Zeit). Dann startest **du** das Programm (Taste R), Vorschub 100 %.
+   Startest du zu früh, stoppt das Skript das Programm sofort wieder, und du wartest auf die Meldung.
 7. Claude wertet aus und zeigt den nächsten Vorschlag. Hat es gepfiffen oder gebrummt, sag es, bevor du freigibst.
 
 Vor jedem Lauf: Tisch leer, kein Werkzeug in der Spindel, Z oben. Die INI kennt keine Spannmittel.

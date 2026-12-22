@@ -3,6 +3,7 @@
 Used by `tune.py step PLAN.json --write` and nothing else. It never starts motion: the user presses Cycle Start, always.
 Texts are German (read at the machine).
 """
+import contextlib
 import fcntl
 import hashlib
 import json
@@ -17,6 +18,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TUNING = HERE.parent
+WAITING = TUNING / ".waiting-program"      # read by run-xy.sh, see announced()
 MARGIN = 40          # mm the permitted area stays away from the travel limits of tune-xy.ini
 OUT = 10             # mm the area is wider than what the program does
 WAIT_HOME = 900      # s for: start LinuxCNC, machine on, home all
@@ -113,6 +115,18 @@ class Mill:
         axis = AXIS.get(int(self.getp("tune-guard.joint") or -1), "")
         return code, f"{TRIPS.get(code, 'unbekannt')} {axis} (Wert {float(self.getp('tune-guard.value') or 0):.1f})"
 
+    def stop_early(self):
+        """The program is visible before the recorder and the guard are ready. Started too early it must not go on."""
+        s, l = self.s, self.l
+        s.poll()
+        if s.interp_state == l.INTERP_IDLE or not Path(s.file or "").name.startswith("guide_") or s.task_mode != l.MODE_AUTO:
+            return False
+        c = l.command()
+        c.abort()
+        c.wait_complete(5)
+        c.error_msg("Zu früh gestartet und gestoppt. Auf die Meldung 'Aufzeichnung bereit' warten.")
+        return True
+
     def missing(self):
         """What the user still has to do before the run, None = ready."""
         s, l = self.s, self.l
@@ -135,6 +149,25 @@ class Mill:
         return None
 
 
+@contextlib.contextmanager
+def announced(program):
+    """While a step waits, ../run-xy.sh finds its program here and shows it at the start of LinuxCNC. The lock tells
+    it that the step is alive: a file left behind by a crash loads nothing."""
+    with open(WAITING, "a+") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:                                       # only a convenience: the step loads the program itself anyway
+            yield
+            return
+        f.truncate(0)
+        f.write(program_file(program).name + "\n")
+        f.flush()
+        try:
+            yield
+        finally:
+            f.truncate(0)
+
+
 def wait_ready(say, timeout=WAIT_HOME):
     t0, told, mill = time.time(), None, None
     while time.time() - t0 < timeout:
@@ -143,6 +176,8 @@ def wait_ready(say, timeout=WAIT_HOME):
         else:
             try:
                 mill = mill or Mill()
+                if mill.stop_early():
+                    say("ZU FRÜH GESTARTET, das Programm ist gestoppt: Aufzeichnung und Abschaltung waren noch nicht bereit. Warte auf die Meldung.")
                 need = mill.missing()
             except (ImportError, RuntimeError) as e:          # still starting up
                 if isinstance(e, ImportError):
@@ -178,7 +213,8 @@ def execute(program, limits, label, say):
 
 
 def _execute(program, limits, label, say):
-    mill = wait_ready(say)
+    with announced(program):
+        mill = wait_ready(say)
     l, s, c = mill.l, mill.s, mill.c
     rec, moved, old = None, False, {}
     signal.signal(signal.SIGTERM, signal.default_int_handler)

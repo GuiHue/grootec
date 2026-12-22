@@ -8,3 +8,4 @@ capture-*.json
 rec-*.csv
 rec-*.params.json
 check/runs/
+.waiting-program
