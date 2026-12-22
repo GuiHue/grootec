@@ -27,7 +27,7 @@ def record(folder, axis="x", strokes=None, feed=6000, hold=0, stamp=STAMP, plant
     measured = sim._single
     n, lo, hi, _ = check.WARMUP[axis]
 
-    def with_warmup(p, y_axis):
+    def with_warmup(p, y_axis, a, b):
         def go(q):
             p.line(*((336.0, q) if y_axis else (q, 627.0)), feed)
         p.line(336.0, 627.0, 3000)
@@ -36,7 +36,7 @@ def record(folder, axis="x", strokes=None, feed=6000, hold=0, stamp=STAMP, plant
             go(hi)
             go(lo)
             p.dwell(hold if i == 2 else 0)
-        measured(p, y_axis)
+        measured(p, y_axis, a, b)
     csv = Path(folder) / f"rec-{axis}-check-{stamp}.csv"
     with mock.patch.object(sim, "_single", with_warmup):
         sim.simulate(axis, plant=plant, out=csv)
@@ -85,7 +85,7 @@ class Base(unittest.TestCase):
 class Programs(unittest.TestCase):
     def test_measurement_is_the_one_of_the_guide(self):
         """Without header and warm-up the check program is the guide program, line by line."""
-        for axis in "xy":
+        for axis in check.WARMUP:
             guide = (TUNING / "nc" / f"guide_{axis}.ngc").read_text().split("\n\n", 1)[1]
             text = (TUNING / "nc" / f"check_{axis}.ngc").read_text().split("\n\n", 1)[1]
             a, b = text.index("( --- warm-up"), text.index("( --- end of warm-up --- )\n")
@@ -96,7 +96,7 @@ class Programs(unittest.TestCase):
             self.assertIn(f"LT {strokes // 2}]", warm)
             self.assertTrue(warm.endswith("F3000\n"))
             for q in (lo, hi):
-                self.assertIn(f"\n  G53 G1 {axis.upper()}{q}\n", warm)
+                self.assertIn(f"\n  G53 G1 {axis[0].upper()}{q}\n", warm)
 
 
 class Record(unittest.TestCase):
@@ -146,6 +146,18 @@ class Check(Base):
         code, out, _ = self.main("run", "y", csv=record(self.tmp, "y"))
         self.assertEqual(code, 0)
         self.assertIn("Portal", out)
+
+    def test_large_range_is_a_program_of_its_own(self):
+        for axis in "xy":
+            code, _, err = self.main("run", axis, "--large", csv=record(self.tmp, f"{axis}_large"))
+            self.assertEqual((code, err), (0, ""))
+        names = [json.loads(g[3]).get("program", {}).get("name") for g in self.server.got if g[0] == "POST"]
+        self.assertEqual(names, ["check_x_large", "check_y_large"])
+
+    def test_small_recording_is_refused_as_large(self):
+        code, _, err = self.main("run", "x", "--large", csv=record(self.tmp))
+        self.assertEqual(code, 1)
+        self.assertFalse((self.tmp / "runs").exists() or self.server.got)
 
     def test_toolcrib_away_keeps_the_check(self):
         code, _, err = self.main("run", "x", csv=record(self.tmp), url="http://127.0.0.1:1")

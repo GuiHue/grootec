@@ -12,6 +12,15 @@ check/check.py run          # zweites Terminal, führt durch X und dann Y, zusam
 Vorher: Tisch ganz frei, kein Werkzeug in der Spindel, Z oben, Vorschub-Override 100 %, Hand am Not-Aus.
 **Beim allerersten Mal** `nc/check_x.ngc` und `nc/check_y.ngc` je einmal mit 10 bis 20 % Vorschub ohne Aufnahme fahren und zusehen.
 
+## Großer Bereich
+
+```
+check/check.py run --large  # X 100 bis 570, Y 200 bis 1050, zusammen etwa 12 Minuten
+```
+
+Erst nach einem sauberen kleinen Check, und auch hier beim ersten Mal ohne Aufnahme mit 10 bis 20 % Vorschub zusehen.
+Klein und groß werden nie miteinander verglichen: Jeder Bereich braucht in toolcrib seine eigene Referenz.
+
 ## Einmal einrichten
 
 Die Abschaltung `tune_guard` muss installiert und geprüft sein, siehe [guide/README.md](../guide/README.md), „Einmal einrichten“ und
@@ -28,12 +37,12 @@ Mit anderen Antriebswerten ist ein Check „nicht vergleichbar“, kein Fehler.
 
 ## Was gemessen wird
 
-Das Programm pendelt kurz in der Mitte, fährt die Achse dann etwa 2 Minuten warm (27-mal X 236 bis 436 oder Y 527 bis 727 und zurück mit 6 m/min), und danach folgt genau die Messung von
-`guide_x.ngc` / `guide_y.ngc`. Fehlt das Warmfahren oder war der Override verstellt, wird die Aufnahme abgelehnt.
+Das Programm pendelt kurz in der Mitte, fährt die Achse dann etwa 2 Minuten warm (im selben Bereich wie die Messung, mit 6 m/min), und danach folgt genau die Messung von
+`guide_x.ngc` / `guide_y.ngc` (groß: `guide_x_large.ngc` / `guide_y_large.ngc`). Fehlt das Warmfahren oder war der Override verstellt, wird die Aufnahme abgelehnt.
 Ausgewertet wird mit `guide/metrics.py`: Reibung, bewegte Masse, Nachlauf, Überschwingen, Schwingen, Spitzenmoment, dazu Y1 gegen Y2.
 
 - Die Toleranzen in toolcrib sind **geschätzt**. Fünf Checks an zwei, drei Tagen zeigen die echte Streuung, danach anpassen.
-- Gefahren wird nur ±100 mm um die Mitte: X 236 bis 436, Y 527 bis 727. Verschleiß außerhalb davon sieht der Check nicht.
+- Ohne Zusatz wird nur ±100 mm um die Mitte gefahren: X 236 bis 436, Y 527 bis 727. Verschleiß außerhalb davon sieht nur `run --large`.
 - Die Motorgeber sehen kein Umkehrspiel und keine Riemendehnung.
 - Zwei Minuten Warmfahren sind ebenfalls eine Annahme. Ändert sich die Reibung noch deutlich zwischen zwei Checks direkt nacheinander, ist es zu kurz.
 

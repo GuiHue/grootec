@@ -3,9 +3,10 @@
 
     check/check.py run          X and then Y, about 8 minutes
     check/check.py run x        only X (or: y)
+    check/check.py run --large  the large range, X 100..570 and Y 200..1050, after a clean small check
     check/check.py send         sends checks that toolcrib doesn't have yet
 
-Records one run of nc/check_x.ngc / nc/check_y.ngc, evaluates it with guide/metrics.py, keeps it in check/runs/ and
+Records one run of nc/check_<program>.ngc (x, y, x_large, y_large), evaluates it with guide/metrics.py, keeps it in check/runs/ and
 sends it to toolcrib, which compares it with the reference and shows the history.
 
 It never moves the machine and never writes to a drive: YOU start the program in LinuxCNC with Cycle Start.
@@ -40,9 +41,8 @@ import metrics  # noqa: E402
 RUNS = Path(os.environ.get("CHECK_RUNS") or HERE / "runs")
 CONFIG = Path.home() / ".config" / "groot" / "toolcrib.json"      # the guided tuning uses the same file
 MACHINE = "groot"
-NUMBER = {"x": 1, "y": 2}
 # warm-up of nc/check_*.ngc: strokes, from, to (machine coordinates), mm/s
-WARMUP = {"x": (54, 236, 436, 100), "y": (54, 527, 727, 100)}
+WARMUP = {"x": (54, 236, 436, 100), "y": (54, 527, 727, 100), "x_large": (24, 100, 570, 100), "y_large": (14, 200, 1050, 100)}
 PAUSE = 3               # s the axis may stand still during the warm-up (feed hold)
 
 AXES = {"x": "X", "y1": "Y1", "y2": "Y2", "gantry": "Portal"}
@@ -81,6 +81,7 @@ def record(axis):
                     if m:
                         out = TUNING / m[1]
                         print(f"\n>>> Jetzt in LinuxCNC nc/check_{axis}.ngc laden und mit Cycle Start starten.\n"
+                              + "    GROSSER BEREICH: X 100 bis 570 oder Y 200 bis 1050. Ganzer Weg frei?\n" * axis.endswith("_large") +
                               "    Tisch frei, Vorschub-Override 100 %, Hand am Not-Aus. Abbrechen: Strg-C", flush=True)
                     elif line.startswith("program is running"):
                         print("Programm läuft ...", flush=True)
@@ -106,7 +107,7 @@ def discard(csv):
 def check_warmup(csv, axis):
     """The program does the warm-up itself. This finds a changed feed override or a long feed hold in it."""
     names = metrics.COLS
-    cols = [names.index("seg"), names.index("x_pos_cmd" if axis == "x" else "y1_pos_cmd")]
+    cols = [names.index("seg"), names.index("x_pos_cmd" if axis[0] == "x" else "y1_pos_cmd")]
     seg, pos = np.loadtxt(csv, skiprows=1, usecols=cols, unpack=True)
     pos = pos[:int(np.argmax(seg != 0))]
     speed = np.abs(np.diff(pos)) / 0.001
@@ -252,12 +253,14 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
     r.add_argument("axis", nargs="?", choices=("x", "y"))
+    r.add_argument("--large", action="store_true", help="großer Fahrbereich, erst nach einem sauberen kleinen Check")
     r.add_argument("--note", default="", help="z. B. was seit dem letzten Check gemacht wurde")
     sub.add_parser("send")
     o = ap.parse_args(argv)
     try:
         if o.cmd == "run":
             for axis in (o.axis,) if o.axis else ("x", "y"):
+                axis += "_large" * o.large
                 csv = record(axis)
                 try:
                     folder = store(csv, axis, o.note)
