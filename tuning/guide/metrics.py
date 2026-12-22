@@ -36,9 +36,9 @@ AXES = ("x", "y1", "y2")
 SIGNALS = ("pos_cmd", "pos_fb", "ferr_drive", "vel_rpm", "torque_pct")
 COLS = ["sample", "prog", "ver", "seg"] + [f"{a}_{s}" for a in AXES for s in SIGNALS]
 UPR = {"x": 440 / 56, "y1": 10.0, "y2": 10.0}      # mm per motor rev
-VERSIONS = {1: 2, 2: 2, 3: 2, 4: 2}                # program number: version these definitions belong to
-NAMES = {1: "x", 2: "y", 3: "xy", 4: "validate"}
-MOVING = {1: ("x",), 2: ("y1", "y2"), 3: AXES, 4: AXES}
+VERSIONS = {1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2}                # program number: version these definitions belong to
+NAMES = {1: "x", 2: "y", 3: "xy", 4: "validate", 5: "x_large", 6: "y_large"}
+MOVING = {1: ("x",), 2: ("y1", "y2"), 3: AXES, 4: AXES, 5: ("x",), 6: ("y1", "y2")}
 
 SPEED_TOL = 0.02      # relative, feed override
 SPAN_TOL = 0.5        # mm
@@ -50,10 +50,8 @@ QUAD = 15.0           # deg behind a reversal
 BACK, AHEAD = 150, 5  # ms of commanded path in which the nearest point is searched
 
 # --- what the programs do (SPEC.md "Programs")
-STROKES = {1: {10: (200, 3000), 40: (2, 200), 30: (40, 9000)}, 2: {10: (200, 3000), 40: (2, 200), 30: (40, 9000)}}
-for _i, _f in enumerate((2250, 4500, 6750, 9000)):
-    STROKES[1][21 + _i] = (200, _f)
-    STROKES[2][21 + _i] = (200, _f)
+STROKES = {_p: {10: (_mm, 3000), 21: (_mm, 2250), 22: (_mm, 4500), 23: (_mm, 6750), 24: (_mm, 9000), 30: (40, 9000), 40: (2, 200)}
+           for _p, _mm in ((1, 200), (2, 200), (5, 470), (6, 850))}      # {program: {segment: (mm, feed)}}
 TRIPS = {10: 1, 21: 2, 22: 2, 23: 2, 24: 2, 30: 10, 40: 5}       # there and back
 LINES = {110: (45, 6000), 111: (-45, 6000), 112: (45, 1500), 120: (30, 6000), 121: (60, 6000)}      # deg, feed
 CIRCLES = {201: (10, 1500), 203: (25, 1500), 205: (25, 6000), 207: (50, 6000), 209: (50, 8000)}     # R, feed
@@ -61,7 +59,7 @@ CIRCLES.update({k + 1: v for k, v in CIRCLES.items()})                          
 SQUARE = {300: (50, 3000)}
 LINE_LEN, TURNS = 100, 3
 VALIDATE = (110, 111, 112, 203, 204, 205, 206, 207, 208)
-EXPECTED = {1: sorted(STROKES[1]), 2: sorted(STROKES[2]), 3: sorted([*LINES, *CIRCLES, *SQUARE]),
+EXPECTED = {**{_p: sorted(_s) for _p, _s in STROKES.items()}, 3: sorted([*LINES, *CIRCLES, *SQUARE]),
             4: [1000 * p + s for p in (1, 2, 3) for s in VALIDATE]}
 
 
@@ -168,7 +166,7 @@ def check_motion(d, prog, segs):
         dy = (d["y1_pos_cmd"] - d["y2_pos_cmd"])[on]
         if np.ptp(dy) > SYNC_TOL:
             raise Unusable(f"the commands of Y1 and Y2 do not move together ({np.ptp(dy):.3f} mm apart)")
-    still = {1: ("y1", "y2"), 2: ("x",)}.get(prog, ())
+    still = [a for a in AXES if a not in MOVING[prog]]
     for a in still:
         if np.ptp(d[f"{a}_pos_cmd"][on]) > SYNC_TOL:
             raise Unusable(f"{a} moves during the measurement of program {NAMES[prog]}")
@@ -187,7 +185,7 @@ def check_motion(d, prog, segs):
         kind = s % 1000
         span = np.ptp(cx[a:b]), np.ptp(cy[a:b])
         if prog in STROKES:
-            want = (STROKES[prog][s][0], 0) if prog == 1 else (0, STROKES[prog][s][0])
+            want = (STROKES[prog][s][0], 0) if MOVING[prog] == ("x",) else (0, STROKES[prog][s][0])
             least = 2 * TRIPS[s] * max(want)
         elif kind in LINES:
             w = np.radians(LINES[kind][0])
@@ -439,9 +437,9 @@ def evaluate(path):
             notes.append(f"the feedback of X is {dif:.1f} ms older than that of Y: the contour shows an error "
                          "of the bus that the machine does not have")
     return rounded(dict(
-        method=METHOD, program=NAMES[prog], version=VERSIONS[prog], file=Path(path).name,
+        method=METHOD, program=NAMES[prog], range="large" if prog in (4, 5, 6) else "small", version=VERSIONS[prog], file=Path(path).name,
         sha256=hashlib.sha256(raw).hexdigest(), duration_s=duration, notes=notes, axes=axes,
-        gantry=gantry_metrics(d, on, segs.get(10)) if prog != 1 else None,
+        gantry=gantry_metrics(d, on, segs.get(10)) if "y1" in MOVING[prog] else None,
         contour=None if full else contour_metrics(d, segs, const)))
 
 

@@ -1,17 +1,17 @@
 #!/bin/sh
 # Record X, Y1 and Y2 while one of the guided tuning programs runs (LinuxCNC started with ./run-xy.sh).
-#   ./record.sh x|y|xy|validate [label]   -> rec-<program>-<label>-<time>.csv   (1 row per servo cycle = 1 ms)
+#   ./record.sh x|y|xy|validate|x_large|y_large [label]   -> rec-<program>-<label>-<time>.csv   (1 row per servo cycle = 1 ms)
 # Start it FIRST, then run nc/guide_<program>.ngc in LinuxCNC at 100 % feed override. It stops by itself when the
 # program ends. Ctrl-C ends it early and still cleans up. It only adds the HAL component "sampler", nothing else.
 set -eu
-usage="usage: $0 x|y|xy|validate [label]"
+usage="usage: $0 x|y|xy|validate|x_large|y_large [label]"
 prog="${1:-}"; label="${2:-run}"
 wait_s=900      # the program must start within this time ...
 run_s=900       # ... and be finished within this time (at 100 % the longest takes 5 minutes)
 
 die() { echo "$*" >&2; exit 1; }
 case "$prog" in
-    x) num=1 ;; y) num=2 ;; xy) num=3 ;; validate) num=4 ;;
+    x) num=1 ;; y) num=2 ;; xy) num=3 ;; validate) num=4 ;; x_large) num=5 ;; y_large) num=6 ;;
     *) die "unknown program '$prog' - $usage" ;;
 esac
 case "$label" in *[!A-Za-z0-9._-]*|'') die "label: only letters, digits, dot, _ and - ($usage)" ;; esac

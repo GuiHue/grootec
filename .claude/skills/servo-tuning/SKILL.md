@@ -27,6 +27,7 @@ Work in `tuning/` (`cd tuning`), Claude Code started in the repo root. `guide/tu
 | READ | LinuxCNC closed. `guide/tune.py read` |
 | SET, RECORD | `guide/tune.py plan`, see below |
 | ANALYSIS | pass on the instructions, wait for the screenshot, see below |
+| GATE `squared` | before the first Y run: the user squares the gantry by hand. Approve only after they say it is square and checked against the reference square |
 | GATE | explain the choices with their consequences, then `guide/tune.py approve <gate> <choice>` with the user's choice |
 | STOP | show the reason; no way around it by changing gains |
 | WAIT | say exactly which drive and parameter differs; `guide/tune.py read` after it is corrected |

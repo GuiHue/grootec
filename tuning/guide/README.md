@@ -26,6 +26,11 @@ Dann: „Starte das Tuning“. Vorher die Parameter aller Antriebe in ASDA-Soft 
 2. Abschaltung prüfen: Achsen stehen, `halcmd setp tune-guard.torque-max -1`. Die Maschine muss sofort ausgehen. LinuxCNC danach neu starten.
 3. `nc/guide_x.ngc` einmal von Hand mit 10 bis 20 % Vorschub-Override fahren, dann erst die erste Freigabe geben. Bei den anderen Programmen ebenso.
 
+## Vor dem ersten Y-Lauf: Portal rechtwinklig stellen
+
+Nach X fragt der Ablauf danach und plant vorher keinen Y-Lauf. `HOME_OFFSET` von Y1 und Y2 in `grootec.ini` (`JOINT_1`, `JOINT_2`) setzen, `python3 tuning/gen.py`
+ausführen, dieselben Werte in `grootec-axes.ini` eintragen, neu referenzieren und einmal gegen den Referenzwinkel prüfen. Dann „ist rechtwinklig“ sagen.
+
 ## Eine Runde
 
 1. Claude zeigt alte und neue Werte, den Grund, das Testprogramm und den erlaubten Bereich.
@@ -48,6 +53,8 @@ Werten, nach sauberen Läufen in der Mitte und mit eigener Freigabe.
 | x | X 236 bis 436, Y 627 | X 226 / 446 | 9 m/min |
 | y | Y 527 bis 727, X 336 | Y 517 / 737 | 9 m/min |
 | xy | X 286 bis 386, Y 577 bis 677 | 10 mm weiter | 8 m/min |
+| x_large (groß) | X 100 bis 570, Y 627 | 10 mm weiter | 9 m/min |
+| y_large (groß) | Y 200 bis 1050, X 336 | 10 mm weiter | 9 m/min |
 | validate (groß) | X 100 bis 570, Y 200 bis 1050 | 10 mm weiter | 6 m/min |
 
 Vorher fährt die Maschine mit 50 mm/s von der Referenzposition in die Mitte. Dort pendelt sie mit 2, 10, 30 und 50 mm, bevor die Messung anfängt.
