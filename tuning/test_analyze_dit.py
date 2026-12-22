@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""python3 test_analyze_dit.py: the file of X is compared with what ASDA-Soft showed for it (analysis/x-baseline.png)."""
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+import analyze_dit as dit
+
+DATA = (Path(__file__).resolve().parent / "analysis" / "x-baseline.dit").read_bytes()
+
+
+class Dit(unittest.TestCase):
+    def setUp(self):
+        self.d = dit.read(DATA)
+        self.f, self.loop = self.d["loop"]
+
+    def test_parameters(self):
+        shown = {"P2.000": 64, "P2.002": 0, "P2.004": 257, "P2.006": 41, "P2.026": 0, "P1.037": 38.2, "P2.031": 26, "P2.032": 3, "P2.089": 75,
+                 "P2.023": 546, "P2.024": 40, "P2.043": 1000, "P2.101": 1000, "P2.025": 3, "P2.049": 3}
+        self.assertEqual({k: self.d["params"][k] for k in shown}, shown)
+
+    def test_cursor(self):
+        k = np.argmin(abs(self.f - 135.74))
+        self.assertAlmostEqual(dit.db(self.loop[k]), -11.47, delta=0.005)
+        self.assertAlmostEqual(np.degrees(np.angle(self.loop[k])), -161, delta=0.5)
+
+    def test_margins(self):
+        m = dit.margins(self.f, self.loop)
+        self.assertAlmostEqual(m["fc"], 46.39, delta=0.25)
+        self.assertAlmostEqual(m["pm"], 61.74, delta=1)
+        self.assertAlmostEqual(m["gm"], 12.3, delta=0.1)
+        self.assertTrue(120 < m["fp"] < 200)
+
+    def test_resonance(self):
+        f, top = dit.peak(self.f, self.loop)
+        self.assertTrue(2850 < f < 2950 and -14 < top < -12)
+
+    def test_known_margins(self):
+        f = np.linspace(1, 4000, 80000)
+        s = 2j * np.pi * f
+        m = dit.margins(f, 300 / s * np.exp(-s * 0.001))              # integrator with 1 ms delay: -180 degrees at 250 Hz
+        self.assertAlmostEqual(m["fc"], 300 / 2 / np.pi, delta=0.1)
+        self.assertAlmostEqual(m["pm"], 90 - np.degrees(0.3), delta=0.2)
+        self.assertAlmostEqual(m["fp"], 250, delta=0.2)
+        self.assertAlmostEqual(m["gm"], 20 * np.log10(2 * np.pi * 250 / 300), delta=0.05)
+
+    def test_refuses(self):
+        for bad, word in ((b"", "keine"), (b"[Header]\nFileCode=27184", ".txt"), (DATA[:5000], "Aufbau"), (DATA[:0x100] + b"\x02" + DATA[0x101:], "Analysis Type")):
+            with self.assertRaisesRegex(dit.BadFile, word):
+                dit.read(bad)
+
+
+if __name__ == "__main__":
+    unittest.main()
