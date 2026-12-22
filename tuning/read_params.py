@@ -23,6 +23,9 @@ CONF = Path(__file__).resolve().parent.parent / "lib" / "ethercat-conf.xml"
 AXES = ("x", "y1", "y2", "z")
 VENDOR, PRODUCT = 0x1DD, 0x6010  # Delta, ASDA-A3-E
 
+# P2.025 and P2.049 are no time constants although Delta gives them in ms: the cutoff is 1000/x Hz (A3-EP manual
+# 5.7.2 for P2.025). With that for both, X (P2.004 226, P2.006 36, both 3.4) calculates to the phase margin of
+# 67 degrees that System Analysis measured; as time constants it would be 7 degrees.
 # parameter: (format, unit, name); format is a scale, or "hex". None of them can be negative.
 PARAMS = {
     "P0.000": (1, "", "firmware"),
@@ -41,9 +44,9 @@ PARAMS = {
     "P2.003": (1, "ms", "feed forward smoothing"),
     "P2.007": (1, "%", "speed feed forward"),
     "P2.053": (1, "rad/s", "position integral"),
-    "P2.025": (0.1, "ms", "resonance low-pass"),
+    "P2.025": (0.1, "(cutoff = 1000/x Hz)", "resonance low-pass"),
     "P2.026": (1, "rad/s", "anti-interference gain"),
-    "P2.049": (0.1, "ms", "speed detection filter"),
+    "P2.049": (0.1, "(cutoff = 1000/x Hz)", "speed detection filter"),
     "P1.062": (1, "%", "friction compensation"),
     "P1.063": (1, "%", "friction compensation time"),
     "P2.047": ("hex", "", "auto resonance suppression"),
