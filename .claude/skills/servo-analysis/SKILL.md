@@ -1,8 +1,11 @@
 ---
 name: servo-analysis
-description: Evaluate servo recordings (capture-*.csv) of the groot mill and derive the next drive setting. Use for following error, lag, overshoot, vibration, inertia ratio, P1.037/P2.031/P2.089, comparing before and after a parameter change, or "analyse the capture".
+description: Evaluate a single servo recording (capture-*.csv) of the groot mill. Use for one axis incl. Z and A, following error, lag, overshoot, vibration, inertia ratio, or comparing two captures. For tuning X, Y or the XY plane step by step use servo-tuning.
 ---
 # Servo analysis, groot mill
+
+To tune X, Y1/Y2 or the XY plane use the skill `servo-tuning`: there `tuning/guide/tune.py` keeps the ledger and decides. While such a session is
+open, don't propose parameter changes from here. This skill is for single recordings and for Z and A.
 
 All numbers come from the two scripts in `tuning/`. Do not write your own evaluation, change
 thresholds or compute a figure by hand: results only compare when the method stays the same. If a script
@@ -21,15 +24,15 @@ Run everything in `tuning/`. Needs `python3-numpy`; for the gantry plot also `py
   at the machine, with a hand on the E-stop.
 - Never run `halcmd setp/sets/net/loadrt` yourself. The only thing that touches HAL is the capture script,
   and only when the user asks for a recording.
-- Never write drive parameters. You propose, the user types them in with ASDA-Soft and the servo off.
+- Drive parameters only through `./write_params.py`, one proposed change per call, and only after the user's approval in the permission prompt.
 - Do not analyse Y1 or Y2 alone to tune them. They are coupled and always get identical values.
 
 ## Steps
 
 1. **Pick the file.** Newest `capture-*.csv` unless the user names one. Say which one you use.
 2. **Get the drive values that were active during the recording:** P1.037, P2.000, P2.004, P2.006, P2.031,
-   P2.089. Ask for the missing ones, once. Never take them from an old result or from the
-   script's defaults. The recording does not contain them.
+   P2.089. `./read_params.py` reads X, Y1, Y2 and Z (LinuxCNC closed); ask whether anything changed since the recording. For A ask
+   the user. Never take them from an old result or from the script's defaults.
 3. **Evaluate.**
    ```
    ./analyze_axis.py capture-x-<time>.csv --param P1.037=.. --param P2.000=.. --param P2.031=.. --param P2.089=.. \

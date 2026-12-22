@@ -57,21 +57,27 @@ def runs(mask, minlen):
     return [(a, b) for a, b in zip(np.where(d == 1)[0], np.where(d == -1)[0]) if b - a >= minlen]
 
 
-def load(path):
-    lines = [ln.split() for ln in Path(path).read_text().splitlines() if ln.strip()]
-    if not lines or lines[0] != COLS:
-        raise Unusable(f"not a capture.sh file: the header must be '{' '.join(COLS)}'")
+def read_table(path, cols, made_by):
+    """The recording as an array with one column per name in cols. Raises Unusable if samples are missing."""
+    lines = [ln.split() for ln in Path(path).read_text(errors="replace").splitlines() if ln.strip()]
+    if not lines or lines[0] != cols:
+        raise Unusable(f"not a {made_by} file: the header must be '{' '.join(cols)}'")
     # halsampler prints the word "overrun" when samples were lost; an interrupted run can end in half a line
     if any(r[0] == "overrun" for r in lines[1:]):
         raise Unusable("samples were lost (overrun)")
     try:
-        a = np.array([r for r in lines[1:] if len(r) == len(COLS)], dtype=float)
+        a = np.array([r for r in lines[1:] if len(r) == len(cols)], dtype=float)
     except ValueError as e:
         raise Unusable(f"unreadable number: {e}")
     if len(a) < 2000:
         raise Unusable(f"only {len(a)} samples, at least 2000 needed")
     if np.any(np.diff(a[:, 0]) != 1):
         raise Unusable("gap in the sample numbers")
+    return a
+
+
+def load(path):
+    a = read_table(path, COLS, "capture.sh")
     if not a[:, 1:].any():
         raise Unusable("every value is zero: wrong axis name in capture.sh, or the signals were not connected")
     d = {n: a[:, i] for i, n in enumerate(COLS)}
@@ -90,20 +96,32 @@ def load(path):
     return {k: v[lo:hi] for k, v in d.items()}, notes
 
 
-def analyse(d, upr, motor):
-    """All definitions of the method. upr = machine units per motor revolution."""
+def inertia_ok(r):
+    """Is the inertia ratio of an analyse() result good enough to set P1.037 to it?"""
+    j = r["inertia_ratio"]
+    return bool(r["torque_fit_r2"] > 0.8 and 0 < j and r["inertia_ratio_se"] < 0.25 * (1 + j))
+
+
+def analyse(d, upr, motor, keep=None, poly=0, ferr_sign=None):
+    """All definitions of the method. upr = machine units per motor revolution.
+    keep: evaluate only the samples where it is True (d stays one gapless recording, so nothing is
+    differentiated across a cut). poly: degree of the position polynomial in the torque fit; a gantry needs 4,
+    because Y1 and Y2 push against each other with a force that changes along the travel.
+    ferr_sign: +1 if ferr_drive is command - feedback, -1 if reversed; None = the sign that makes the lag positive."""
+    if keep is None:
+        keep = np.ones(len(d["pos_cmd"]), dtype=bool)
     v_raw = np.gradient(d["pos_cmd"], DT)
     v = smooth(v_raw, 5)
     acc = smooth(np.gradient(v, DT), 5)
-    if np.ptp(d["pos_cmd"]) < 1:
+    if np.ptp(d["pos_cmd"][keep]) < 1:
         raise Unusable("the axis was not commanded to move during the recording")
-    cv = runs((np.abs(acc) < 5) & (np.abs(v) > 2), 400)
+    cv = runs((np.abs(acc) < 5) & (np.abs(v) > 2) & keep, 400)
     if not cv:
         raise Unusable("no move with at least 0.4 s of constant speed")
     err = d["pos_cmd"] - d["pos_fb"]
 
     # --- scaling: motor speed from the drive against motor speed from position
-    fast = np.abs(v) > 0.5 * np.abs(v).max()
+    fast = keep & (np.abs(v) > 0.5 * np.abs(v[keep]).max())
     rpm_pos = np.gradient(smooth(d["pos_fb"], 5), DT) / upr * 60
     scale = float(np.polyfit(rpm_pos[fast], d["vel_rpm"][fast], 1)[0])
     if not 0.95 < abs(scale) < 1.05:
@@ -115,8 +133,9 @@ def analyse(d, upr, motor):
         s = slice((a + b) // 2, b - 20)
         legs.append((v[s].mean(), d["ferr_drive"][s].mean(), err[s].mean()))
     legs = np.array(legs)
-    if np.sum(legs[:, 0] * legs[:, 1]) < 0:
-        legs[:, 1] *= -1          # drive counts feedback - command
+    if ferr_sign is None:         # negative: drive counts feedback - command
+        ferr_sign = -1 if np.sum(legs[:, 0] * legs[:, 1]) < 0 else 1
+    legs[:, 1] *= ferr_sign
     speeds = []
     for sp in sorted({round(abs(x), 1) for x in legs[:, 0]}):
         m = np.abs(np.abs(legs[:, 0]) - sp) < 0.06
@@ -131,7 +150,7 @@ def analyse(d, upr, motor):
 
     # --- stops: from the last commanded movement, worst stop counts
     over, tset, n_stop = 0.0, 0.0, 0
-    for a, b in runs(np.abs(v_raw) < 1e-3, 250):
+    for a, b in runs((np.abs(v_raw) < 1e-3) & keep, 250):
         sgn = np.sign(v[a - 15]) if a >= 20 else 0
         if sgn == 0:
             continue
@@ -169,18 +188,20 @@ def analyse(d, upr, motor):
     w = smooth(np.gradient(d["pos_fb"], DT), n) / upr * 2 * np.pi
     al = smooth(np.gradient(w, DT), n)
     tq = smooth(smooth(d["torque_pct"], n), n)
-    m = np.abs(w) > 0.05 * np.abs(w).max()
-    A = np.column_stack([al, w, np.sign(w), np.ones(len(w))])[m]
+    m = keep & (np.abs(w) > 0.05 * np.abs(w[keep]).max())
+    p = d["pos_fb"]
+    u = 2 * (p - p[keep].min()) / np.ptp(p[keep]) - 1
+    A = np.column_stack([al, w, np.sign(w)] + [u ** k for k in range(poly + 1)])[m]
     x, *_ = np.linalg.lstsq(A, tq[m], rcond=None)
     r = tq[m] - A @ x
     J_pct = float(x[0])                                       # % rated torque per rad/s^2
     se = float(np.sqrt(np.linalg.inv(A.T @ A)[0, 0] * r.var() * 4 * n))
-    top = float(np.abs(w).max())
+    top = float(np.abs(w[keep]).max())
     res = dict(
         rpm_scale=scale, speeds=speeds, stops=n_stop, overshoot=over, settle_ms=tset, vibration=osc,
-        max_accel=float(np.abs(acc).max()),
-        peak_torque_pct=float(np.abs(d["torque_pct"]).max()),
-        rms_torque_pct=float(np.sqrt(np.mean(d["torque_pct"] ** 2))),
+        max_accel=float(np.abs(acc[keep]).max()),
+        peak_torque_pct=float(np.abs(d["torque_pct"][keep]).max()),
+        rms_torque_pct=float(np.sqrt(np.mean(d["torque_pct"][keep] ** 2))),
         friction_pct=float(x[2] + x[1] * top),                # at the highest speed of the run
         torque_fit_r2=float(1 - r.var() / tq[m].var()),
         inertia_pct_per_rad_s2=J_pct, inertia_ratio=None, inertia_ratio_se=None)
@@ -214,7 +235,7 @@ def assess(r, p, target):
     j = r["inertia_ratio"]
     if j is None:
         out.append(("OPEN", "inertia ratio: motor data unknown, pass --trated and --jm"))
-    elif not (r["torque_fit_r2"] > 0.8 and 0 < j and r["inertia_ratio_se"] < 0.25 * (1 + j)):
+    elif not inertia_ok(r):
         out.append(("OPEN", "inertia ratio: torque fit not trustworthy, keep P1.037"))
     elif "P1.037" not in p:
         out.append(("OPEN", f"inertia ratio {j:.1f} measured, P1.037 of the drive not given"))

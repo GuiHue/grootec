@@ -1,0 +1,118 @@
+# Geführtes Tuning: erst X, dann Y1 + Y2, dann XY
+
+Claude Code auf dem Maschinenrechner schlägt eine Änderung vor und begründet sie. Du gibst sie frei. Dann schreibt Claude die Werte,
+startet genau einen Testlauf und wertet ihn aus. Du hältst dabei den Not-Aus in der Hand.
+Entscheiden tut `tune.py` nach festen Regeln: gleiche Daten, gleiche Schritte. Regeln: [SPEC.md](SPEC.md), Grenzwerte: `limits.json`.
+
+Ziel, gemessen an den Motorgebern: 0,03 mm bis 1,5 m/min (Aluminium) und 0,10 mm bis 6 m/min (Holz, Kunststoff).
+Ändern: `guide/tune.py goal --um 20 --feed 1500`.
+
+## Einmal einrichten
+
+```
+cd ~/linuxcnc/configs/grootec
+sudo apt install python3-numpy
+sudo halcompile --install components/groot_error.comp
+sudo halcompile --install components/tune_guard.comp     # die Abschaltung
+claude                                                   # im Hauptordner starten, sonst gibt es keine Freigabe
+```
+
+Dann: „Starte das Tuning“. Vorher die Parameter aller Antriebe in ASDA-Soft in je eine Datei sichern.
+
+## Allererster Start
+
+1. `tuning/run-xy.sh`, F1, F2, Home All. Prüfen: Z fährt zuerst hoch, Y1 und Y2 gemeinsam, die Positionsanzeige stimmt.
+2. Abschaltung prüfen: Achsen stehen, `halcmd setp tune-guard.torque-max -1`. Die Maschine muss sofort ausgehen. LinuxCNC danach neu starten.
+3. `nc/guide_x.ngc` einmal von Hand mit 10 bis 20 % Vorschub-Override fahren, dann erst die erste Freigabe geben. Bei den anderen Programmen ebenso.
+
+## Eine Runde
+
+1. Claude zeigt alte und neue Werte, den Grund, das Testprogramm und den erlaubten Bereich.
+2. LinuxCNC schließen. Nur dann werden Werte geschrieben.
+3. Du gibst den Befehl frei. Das gilt für genau diese Werte und **einen** Lauf.
+4. Die Werte werden geschrieben und zurückgelesen.
+5. **Du** startest LinuxCNC (`tuning/run-xy.sh`), F1, F2, Home All. Z fährt zuerst hoch.
+6. **10 Sekunden nachdem alles referenziert ist, startet der Testlauf von selbst.** Abbrechen: F2 oder Not-Aus.
+7. Claude fragt, ob etwas gepfiffen oder gebrummt hat, wertet aus und nennt den nächsten Schritt.
+
+Vor jedem Lauf: Tisch leer, kein Werkzeug in der Spindel, Z oben. Die INI kennt keine Spannmittel.
+
+## Fahrbereiche (Maschinenkoordinaten, mm)
+
+| Programm | fährt | erlaubt | höchstens | Dauer |
+|---|---|---|---|---|
+| x | X 50 bis 620, Y 627 | X 40 bis 630 | 9 m/min | 2 min |
+| y | Y 50 bis 1200, X 336 | Y 40 bis 1210 | 9 m/min | 3,5 min |
+| xy | X 286 bis 386, Y 577 bis 677 | je 10 mm mehr | 8 m/min | 3 min |
+| validate | X 100 bis 570, Y 200 bis 1050 | je 10 mm mehr | 6 m/min | 5 min |
+
+Grundlage sind die Grenzen der INI (X 0 bis 672, Y 0 bis 1254) mit mindestens 40 mm Abstand. Jeder Lauf beginnt in der Mitte
+(X 336, Y 627) und pendelt mit 2, 10, 30 und 50 mm, bevor die Messung anfängt.
+
+## Die Abschaltung
+
+`tune_guard` läuft im Echtzeittakt und schaltet die Maschine aus bei
+
+- Schwingen: 10 Momentwechsel über ±15 % in Folge,
+- Moment über 200 % für 20 ms,
+- Schleppfehler über 0,5 mm + 40 ms × Geschwindigkeit,
+- Verlassen des erlaubten Bereichs oder Z nicht oben,
+- Ausfall des Startskripts.
+
+Die ersten drei gelten immer, auch beim Referenzieren. Danach F1 und F2. Die Werte sind Schätzungen: Deine X-Aufnahme vom 22.12. kam auf
+2 Momentwechsel und 48 % Moment. Es gibt keine geführte Bremsung, der Antrieb wird abgeschaltet. Der Not-Aus bleibt nötig.
+
+## Ablauf
+
+| Stufe | Inhalt |
+|---|---|
+| SETUP | Werte auslesen und angleichen |
+| BASELINE, MANUAL, INERTIA, SPEED | für X allein, dann dasselbe für Y1 + Y2: Ausgangszustand, P2.032 = 0, Trägheit, Drehzahlregler |
+| BASELINE, POSITION, MATCH, RESPONSE | XY gemeinsam: Lageregler, gleicher Nachlauf, Bahnfehler. Dabei kann sich P2.000 und P2.089 von X noch einmal ändern |
+| FRICTION | Beulen beim Richtungswechsel (P1.062) |
+| FF | nur auf deine Entscheidung: 2DOF aus und klassische Vorsteuerung P2.002 |
+| VALIDATE | Kreise und Diagonalen an drei Stellen, zweimal |
+
+## System Analysis von X (Screenshot)
+
+Claude fragt danach
+
+- am Anfang, im Ausgangszustand,
+- wenn der Drehzahlregler von X fertig ist,
+- später nur, wenn sich P1.037, P2.004, P2.006, ein Filter oder ein Notch seit dem letzten Bild geändert hat.
+
+Nicht nach jeder Stufe: Aus der ersten Messung lässt sich ausrechnen, wie viel Amplitudenreserve bei höherem P2.004 bleibt (mindestens 10 dB, am Ende
+auch 45° Phasenreserve). Und jede Analyse kostet dich LinuxCNC schließen und neu referenzieren. Für P2.089 ist sie nutzlos.
+Einstellung: `[1]: Speed Open-loop`, Haken bei „Enable Low Frequency Analysis“, Rated Current 50 %.
+
+**Nicht für Y1/Y2.** Das Handbuch sagt nichts zu zwei gekoppelten Motoren, und ASDA-Soft regt nur einen an. Dort bleibt die Schwingungsfrequenz
+aus der Aufnahme, die bei 1 ms Takt nur bis 500 Hz reicht.
+
+Ein Screenshot der „Inertia Estimation“ von X ist als einmalige Gegenprobe möglich (`--inertia 38.3`). Es gilt trotzdem die Aufnahme.
+
+## Dateien einer Sitzung (`sessions/<name>/`)
+
+`events.jsonl` Protokoll, `plans/` freigegebene Pläne und zurückgelesene Werte, `metrics/` Auswertungen, `analysis/` Screenshots,
+`rounds/` ein Dokument je Aufnahme für toolcrib. `guide/tune.py report` schreibt eine HTML-Seite, `guide/tune.py replay` rechnet alles nach.
+
+Übertragung zu toolcrib: `~/.config/groot/toolcrib.json` mit `{"url": "...", "token": "..."}`. Ohne Datei wird nichts übertragen, ein
+Fehler dabei hält nichts auf.
+
+## Grenzen
+
+- Geschriebene Werte sind vorläufig, bis sie gesichert werden: `./write_params.py save x --write`, danach `save y1 y2`. Nach dem Aus- und Einschalten
+  des Schaltschranks gelten sonst wieder die alten.
+- Die Motorgeber sehen weder Riemendehnung noch Umkehrspiel oder Spindelfehler. Am Ende steht deshalb ein gefrästes und gemessenes Teil.
+- Getestet mit simulierten Antrieben und LinuxCNC 2.9.4 in Simulation. An der echten Maschine bestätigt sind bisher nur Freigabe und Schreiben von
+  Werten mit `write_params.py`. **Neu und dort noch nie gelaufen:** Abschaltung, `tune-xy.ini`, Testprogramme, `tune.py step`, das Lesen der Antriebe bei
+  laufendem LinuxCNC (klappt das nicht, warnt `record.sh` nur).
+- Eine Aufnahme hat 21 bis 57 MB. Sie liegen in `tuning/` und nicht in git.
+- Z und A sind nicht enthalten, dafür gibt es `capture.sh` und `analyze_axis.py`.
+
+## Notiz für V2 (nicht gebaut)
+
+Glasmaßstäbe an X, Y1 und Y2: verbaut, nicht angeschlossen. Sie würden Riemendehnung, Spiel und Spindelfehler zeigen.
+
+## Tests
+
+`python3 -m unittest discover -s guide/tests` (etwa 3 Minuten), der ganze Ablauf gegen die Simulation mit `GUIDE_E2E=1` (etwa 12 Minuten).

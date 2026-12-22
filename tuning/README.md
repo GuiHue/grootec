@@ -17,10 +17,12 @@ everything else (spindle, air, TLS, probe, pendant, Probe Basic) is out. GUI: st
 | `write_params.py <drive:Pn.nnn=old:new ...>` | change tuning parameters of the A3 drives after approval, see "Writing drive parameters" |
 | `test_write_params.py` | tests of the above against simulated drives |
 | `analyze_axis.py <csv>` | evaluate a `capture.sh` recording, always with the same method; `--compare` checks it against an earlier result |
+| `run-xy.sh`, `record.sh`, `nc/guide_*.ngc`, `guide/` | guided tuning of X, Y and the XY plane, see [guide/README.md](guide/README.md) |
+| `guard.hal`, `../components/tune_guard.comp` | real-time shutdown for the guided tuning, install once: `sudo halcompile --install components/tune_guard.comp` |
 | `results/` | results kept for comparison, e.g. the X baseline |
 
 Claude Code: start it in the repo root and ask for the analysis. The skill `.claude/skills/servo-analysis`
-sets the procedure, the scripts give the numbers.
+sets the procedure, the scripts give the numbers. For the guided tuning of X and Y say "weiter mit dem Tuning" (skill `servo-tuning`).
 
 After changing scaling/homing/limits in `../grootec.ini`: `python3 gen.py`.
 
@@ -28,7 +30,8 @@ After changing scaling/homing/limits in `../grootec.ini`: `python3 gen.py`.
 
 Only the tuned axis homes on its switch. The other joints stay **enabled and holding**, "home" in
 place at their current position and are pinned there by ±0.001 soft limits, so they cannot be
-commanded. Move Z out of the way in joint mode **before** homing when tuning X/Y.
+commanded. Because of these limits they can't be jogged before homing either (only 0.002 mm): bring Z up and the
+other axes into position with `../grootec-axes.ini` first. `tune-xy.ini` has no such trap, there Z homes to the top by itself.
 
 ## Measurement pins (per drive, `lcec.0.<x|y1|y2|z|a>-axis.`)
 
@@ -85,7 +88,7 @@ and records both drives, and the Delta software is only used to type in values.
 
 Before the first run:
 
-- X in the middle of its travel, Z up, both jogged there **before** homing (they are pinned afterwards).
+- X in the middle of its travel, Z up: bring both there with `../grootec-axes.ini` first, `tune-y.ini` can't move them.
 - P2.032 = 3 and all values below identical in Y1 and Y2. Save both parameter sets to a file.
 - Never use the drive's inertia estimation or auto tuning on one side while the gantry is coupled.
 

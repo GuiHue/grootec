@@ -5,3 +5,5 @@ tune-position.txt
 capture-*.csv
 capture-*.png
 capture-*.json
+rec-*.csv
+rec-*.params.json

@@ -1,0 +1,66 @@
+---
+name: servo-tuning
+description: Guide the user step by step through tuning X, then the Y1/Y2 gantry, then the XY plane of the groot mill (contour, circles, diagonals, following error, P-parameters). Use for "tune the axes", "Achsen tunen", "weiter mit dem Tuning", "nächster Schritt", a rec-*.csv recording or an ASDA-Soft System Analysis screenshot.
+---
+# Guided tuning, groot mill
+
+`tuning/guide/tune.py` decides, the user approves, you carry out exactly what was approved. Speak the user's language, short sentences:
+they stand at the machine. Rules and reasons: `tuning/guide/SPEC.md`; read it before you explain a decision.
+
+## What you must not do
+
+- Change drives or move the machine in any way except the one command that `guide/tune.py plan` prints. No `ethercat download`, `halcmd setp/sets/net`,
+  MDI, homing, `linuxcnc.command`, no other program, no own script for it. Starting LinuxCNC, machine on and Home All are the user's.
+- Run that command without having shown the user the plan first. One approval = this set of values and one run. A refused or failed run needs a new plan.
+- Decide yourself. No parameter value, limit or evaluation of your own; no edit of plans, `limits.json`, `engine.py`, `metrics.py`, `runner.py`,
+  the guard or `sessions/` during a session. If you think a step is wrong, say why and let the user decide; don't work around the tool.
+- Fill in a value the user or the drive hasn't given.
+
+## The loop
+
+Work in `tuning/` (`cd tuning`), Claude Code started in the repo root. `guide/tune.py status` first. No session yet: `guide/tune.py new <name>`, e.g. `xy-1`.
+
+`guide/tune.py next` gives the step. One step per message.
+
+| Kind | What to do |
+|---|---|
+| READ | LinuxCNC closed. `guide/tune.py read` |
+| SET, RECORD | `guide/tune.py plan`, see below |
+| ANALYSIS | pass on the instructions, wait for the screenshot, see below |
+| GATE | explain the choices with their consequences, then `guide/tune.py approve <gate> <choice>` with the user's choice |
+| STOP | show the reason; no way around it by changing gains |
+| WAIT | say exactly which drive and parameter differs; `guide/tune.py read` after it is corrected |
+| DONE | `guide/tune.py replay`, `report`; then `./write_params.py save x --write` and `save y1 y2 --write` (each needs the user's yes); offer to commit `sessions/<name>/` |
+
+**A round with a test run**
+
+1. `guide/tune.py plan`. Show the user: old and new values, why, which axes move, the permitted area. Ask for: table clear, no tool in the spindle,
+   E-stop in hand. If values change, LinuxCNC must be closed first.
+2. Say before you ask for the approval: "Danach startest du LinuxCNC, F1, F2, Home All. 10 Sekunden später fährt die Maschine von selbst."
+3. Run the printed command `./guide/tune.py step guide/sessions/<name>/plans/NNN.json --write` as a Bash call of its own, nothing chained, **in the background**
+   (`run_in_background`), because it waits for homing and takes up to 20 minutes. The permission prompt is the approval.
+4. When it has ended: ask "Hat etwas gepfiffen oder gebrummt?" Don't assume "no", the answer changes the decision. Then `guide/tune.py add <csv> --noise yes|no`.
+5. Two or three lines with the key figures and what they mean, then the next step.
+
+A plan without a run (setup, mode change) prints `./write_params.py --plan ... --write` instead; afterwards `guide/tune.py read`.
+
+**The guard has switched the machine off** (oscillation, torque, following error): it is entered already, the next step takes the change back. Tell the
+user which axis and why. After F2 or E-stop by the user because of noise or shaking: `guide/tune.py abort --reason "..."`. Stopped for another reason: plan again.
+
+**The writer refuses a value** (more than 25 % up, out of its range): show its message. The user can enter the value in ASDA-Soft, then `guide/tune.py read`.
+
+## System Analysis screenshot (X only)
+
+- Read off: Gain Margin, Phase Margin, Gain Crossover Frequency, Phase Crossover Frequency, P2.004, P2.006 and P1.037 from the A-Line column, and
+  peaks that stick out above 100 Hz (frequency and dB, by eye). Show what you read as a table and let the user confirm, then
+  `guide/tune.py analysis x --image ... --gm ... --pm ... --fc ... --fp ... --shown P2.004=... P2.006=... P1.037=... --peak ...`.
+- The analysis type must be `[1]: Speed Open-loop` with low frequency analysis on, otherwise ask for a new one.
+- The tool refuses a picture whose parameters aren't the present ones. Don't bend them.
+- The user can't or doesn't want to: `--skip "reason"`.
+- Never ask for it, or for inertia estimation or auto tuning, on Y1 or Y2: ASDA-Soft drives one motor of the coupled gantry.
+
+## Limits of the method
+
+- All values come from the motor encoders. Belt stretch, backlash and screw error don't show. A measured part comes at the end.
+- `sim.py` is a test bench for the software. Never quote its numbers as a forecast for the mill.
+- Z, A, a single axis or an older `capture-*.csv`: skill `servo-analysis`.
