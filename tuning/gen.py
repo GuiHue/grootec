@@ -179,9 +179,9 @@ for ax, tuned in TUNE.items():
                 jb = "# NOT tuned in this config: homes in place, pinned by soft limits\n" + jb
             out += f"[JOINT_{j}]\n" + jb + "\n"
     (HERE / f"tune-{ax}.ini").write_text(out)
-    sh = HERE / f"run-{ax}.sh"
-    what = "axes X and Y" if ax == "xy" else f"axis {AX}"
-    sh.write_text(f'#!/bin/sh\n# Servo tuning, {what}\ncd "$(dirname "$0")" && exec linuxcnc tune-{ax}.ini "$@"\n')
-    sh.chmod(0o755)
+    if ax != "xy":                           # run-xy.sh is written by hand: it also loads the program of the waiting step
+        sh = HERE / f"run-{ax}.sh"
+        sh.write_text(f'#!/bin/sh\n# Servo tuning, axis {AX}\ncd "$(dirname "$0")" && exec linuxcnc tune-{ax}.ini "$@"\n')
+        sh.chmod(0o755)
 
 print("written:", ", ".join(["ethercat-tuning.xml"] + [f"tune-{a}.ini" for a in TUNE]))
