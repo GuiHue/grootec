@@ -1,6 +1,11 @@
 """Tests of metrics.py against signals whose answer is known analytically. Run:
     python3 -m unittest discover -s tuning/guide/tests -p test_metrics.py
 """
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import nomill  # noqa: E402,F401  no tests on the mill's computer
+
 import contextlib
 import hashlib
 import io

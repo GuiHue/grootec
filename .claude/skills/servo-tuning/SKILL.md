@@ -14,6 +14,7 @@ they stand at the machine. Rules and reasons: `tuning/guide/SPEC.md`; read it be
 - Run that command without having shown the user the plan first. One approval = this set of values and one run. A refused or failed run needs a new plan.
 - Change values outside `propose`, or get around a refusal: no splitting of a refused jump into steps without a recording between them. No edit of plans, `limits.json`, `engine.py`, `metrics.py`, `runner.py`,
   the guard or `sessions/` during a session. If you think a limit is wrong, say why and let the user decide.
+- Run tests on the mill's computer (`unittest`, `test_*.py`, `sim.py`): they load all cores for minutes. After a change to a G-code file `guide/tune.py plan` checks it, nothing else is needed.
 - Fill in a value the user or the drive hasn't given.
 
 ## The loop
@@ -83,6 +84,16 @@ user which axis and why. After F2 or E-stop by the user because of noise or shak
 **Gains at 0 after the change to manual mode** are expected on this machine: `guide/tune.py read`, then `plan` puts the old values back in one step. The machine stays off until then.
 
 **The writer refuses a value** (more than 25 % up, out of its range): show its message. The user can enter the value in ASDA-Soft, then `guide/tune.py read`.
+
+## Feed-forward instead of 2DOF, and switching between the two
+
+- `guide/tune.py new <name> --mode feedforward`, only when the user asks for it, best after the 2DOF session is done and stored. It is a session of its own; 2DOF can't be switched on in it.
+- Knobs there: P2.002 (share of feed-forward), P2.003 (its smoothing in ms), P2.026; P2.089 has no effect. The lag goes about with (1 - P2.002) / P2.000. P2.000, P2.002, P2.003 must be the same on all axes.
+- Don't chase the lag. Judge by overshoot at the stop and by circles (`mean_um` > 0: too large). A simple model expects the best contour near 50 to 75 %, not at 100 %. That is unproven, so measure.
+- The speed loop is the same with and without 2DOF: with P1.037, P2.004, P2.006 and the filters unchanged, the last `.dit` still holds.
+- A finished session: `./sets.py save 2dof` or `./sets.py save feedforward`, commit `sets/`. Compare: `./sets.py compare 2dof feedforward`; explain contour errors first, lag last.
+- Switch: LinuxCNC closed, `./write_params.py set NAME` (shows the differences, show them to the user), then the same with `--write` as a Bash call of its own. Then `guide/tune.py use <session>` and `read`.
+  It is temporary: a power cycle brings back what was last saved with `save`. Never edit a set by hand. Say when Z isn't in a set.
 
 ## System Analysis screenshot (X only)
 

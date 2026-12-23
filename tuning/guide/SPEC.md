@@ -97,6 +97,17 @@ proposed when it was added, so `replay` finds an edited line and a changed decis
 - `run` (plan, its sha256, ok, text, trip code, csv): what was approved and how the run ended. Never read by a decision. A trip of the guard for oscillation, torque or
   lag also adds an `abort`.
 
+## Mode feedforward and sets
+
+- `init` may carry `"mode": "feedforward"`; without it the session is 2DOF. P2.003 is kept only in feed-forward ledgers, so older ledgers decide exactly as before.
+- SETUP switches P2.094 bit 12 off with P2.026 = P2.006, P2.007 = 0, P2.002 = 0. Before the first XY run P2.000 (min), P2.002 (min) and P2.003 (max) are made equal [5.8.3].
+  POSITION leaves P2.089 alone. Claude may change P2.002 (25 points), P2.003 (3 ms, 2 to 50) and P2.026 on single axes too. `two_dof` is refused.
+- The session can't end before XY was recorded with P2.002 > 0. The fixed rules try all of ff_steps_pct and keep the best clean one, or 0.
+- P2.003: how the drive filters is not documented; `sim.py` assumes a first-order low-pass.
+- A set (`sets.py`, `sets/NAME.json`) names a session and a clean `xy` recording. `write_params.py set` takes the values from the ledger (hash chain checked) and refuses if the file differs.
+  Because they ran together, the limit of +25 % per write doesn't apply to X and Y; absolute ranges, Y1 = Y2, P2.089 <= 2 x P2.000 (with 2DOF) and the roll-back do. Z keeps the step limit.
+- `runner.check_program` compares positions, feeds and the ending of the program file with REACH at every plan. Lines it can't read are refused.
+
 ## Approved runs (`tune.py plan`, `tune.py step`, `runner.py`, `components/tune_guard.comp`)
 
 - The plan holds reason, changes in the notation of `write_params.py`, session, hash of the open step, and the run: program and sha256, axes, highest feed, permitted area. `step`

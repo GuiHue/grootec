@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 """Tests of the simulated mill: python3 -m unittest tuning/guide/tests/test_sim.py"""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import nomill  # noqa: E402,F401  no tests on the mill's computer
+
 import subprocess
 import sys
 import tempfile

@@ -64,6 +64,7 @@ KNOBS = {
     "P2.049": "Filter der gemessenen Drehzahl. Kleiner Wert: weniger Verzögerung, der Regler hat mehr Reserve, aber mehr Rauschen im Motorstrom.",
     "P1.062": "Zusätzliches Moment gegen Reibung beim Richtungswechsel. Höher: kleinere Beule. Zu hoch: Beule zur anderen Seite.",
     "P2.002": "Gibt dem Lageregler die Geschwindigkeit vorab mit, nur ohne 2DOF. Höher: weniger Nachlauf. Zu hoch: Überschwingen.",
+    "P2.003": "Glättet die Vorsteuerung P2.002. Kleiner: Sie kommt früher, weniger Überschwingen beim Anhalten. Zu klein: rauer Lauf, Geräusch.",
     "P2.091": "Vorsteuerung bei 2DOF. Kleiner: ruhiger beim Anfahren und Anhalten, dafür mehr Nachlauf.",
     "P2.092": "Vorsteuerung bei 2DOF. Kleiner: ruhiger beim Anfahren und Anhalten, dafür mehr Nachlauf.",
     "P2.094": "Schaltet unter anderem 2DOF: Das Folgen auf den Befehl und das Ausregeln von Störungen lassen sich dann getrennt einstellen.",
@@ -97,6 +98,9 @@ def write_file(path, text):
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, path)
+
+
+MODE_NAME = {"2dof": "2DOF", "feedforward": "Feedforward, 2DOF aus"}
 
 
 # ------------------------------------------------------------------ ledger
@@ -133,6 +137,9 @@ class Session:
             prev = h
         self.prev = prev
         return out
+
+    def mode(self):
+        return self.raw()[0].get("mode", "2dof")
 
     def events(self):
         """Events with the metrics filled in from their files."""
@@ -335,6 +342,8 @@ def param_table(params):
     rows = []
     for p, spec in PARAMS.items():
         v = [params[d].get(p) for d in DRIVES]
+        if p in engine.FF_ONLY and v == [None] * 3:
+            continue
         rows.append((p, *[show(p, x) for x in v], spec[3] + ("   <-- Y1 und Y2 verschieden!" if v[1] != v[2] else "")))
     return table(rows, ("Parameter", "X", "Y1", "Y2", "Bedeutung"))
 
@@ -415,7 +424,8 @@ def cmd_new(o):
     (s.dir / "metrics").mkdir(parents=True)
     if not (SESSIONS / ".gitignore").exists():
         write_file(SESSIONS / ".gitignore", IGNORE)
-    _, t = s.append([], {"type": "init", "engine": engine.ENGINE, "limits": limits, **({} if o.rules else {"lead": "claude"})})
+    _, t = s.append([], {"type": "init", "engine": engine.ENGINE, "limits": limits, **({} if o.rules else {"lead": "claude"}),
+                         **({"mode": o.mode} if o.mode != "2dof" else {})})
     write_file(SESSIONS / ".current", o.name + "\n")
     return [f"Sitzung '{o.name}' angelegt.", "", *step_text(t["step"])], {"session": o.name, "step": t["step"]}, 0
 
@@ -433,7 +443,7 @@ def cmd_status(o):
     s = current()
     t = engine.trace(engine.fold(s.events()))
     step = t["step"]
-    out = [f"Sitzung {s.name}, Stufe {step['stage']}, nächster Schritt: {step['title']}",
+    out = [f"Sitzung {s.name} ({MODE_NAME[t['mode']]}), Stufe {step['stage']}, nächster Schritt: {step['title']}",
            "Ziele: " + ", ".join(f"{de(g['um'], 0)} µm bis F{g['feed']}" for g in t["goals"]), "", *param_table(t["params"])]
     last = {}
     for r in t["timeline"]:
@@ -496,13 +506,13 @@ def cmd_params(o):
 READER_UNIT = {"P2.091": 10, "P2.092": 10, "P2.090": 1000, "P1.008": 0.1}      # ledger = reader * this: %, %, -, ms there; raw steps here
 
 
-def from_reader(doc):
-    """Output of ../read_params.py --json -> ledger values (raw drive units where the ledger uses them)."""
+def from_reader(doc, mode="2dof"):
+    """Output of ../read_params.py --json -> ledger values (raw drive units where the ledger uses them), as far as this mode keeps them."""
     out, missing = {}, []
     for d in DRIVES:
         got = (doc.get("drives") or {}).get(d) or {}
         out[d] = {}
-        for p, spec in PARAMS.items():
+        for p in engine.names(mode):
             v = got.get(p)
             if v is None:
                 missing.append(f"{NAME[d]} {p}")
@@ -515,7 +525,7 @@ def from_reader(doc):
     return out, missing
 
 
-def read_drives(save=None):
+def read_drives(save=None, mode="2dof"):
     """Values of the drives now. Refused with code 4 if they can't be read. Only reads (`ethercat upload`)."""
     script = os.environ.get("TUNE_READER") or str(HERE.parent / "read_params.py")
     with tempfile.TemporaryDirectory() as tmp:
@@ -523,7 +533,7 @@ def read_drives(save=None):
         try:
             r = subprocess.run([sys.executable, script, *DRIVES, "--json", str(f)], capture_output=True, text=True, timeout=120)
             text = f.read_text(encoding="utf-8")
-            out = from_reader(json.loads(text))
+            out = from_reader(json.loads(text), mode)
         except (OSError, subprocess.TimeoutExpired, ValueError) as e:
             why = (r.stderr.strip() or str(e)) if isinstance(e, FileNotFoundError) and "r" in locals() else str(e)
             raise Refused(f"Die Antriebe lassen sich nicht auslesen: {why}\nDie Werte stattdessen mit 'guide/tune.py params' melden.", 4) from None
@@ -539,7 +549,13 @@ def ledger_rows(ledger, drives):
 
 
 def cmd_read(o):
-    drives, missing = read_drives(o.save)
+    try:
+        mode = current().mode()
+    except Refused:
+        if not o.check:
+            raise
+        mode = "2dof"
+    drives, missing = read_drives(o.save, mode)
     pairs = [p for p in PARAMS if p in drives["y1"] and p in drives["y2"] and drives["y1"][p] != drives["y2"][p]]
     lines = ["!! Y1 UND Y2 SIND VERSCHIEDEN: " + ", ".join(f"{p} ({show(p, drives['y1'][p])} / {show(p, drives['y2'][p])})" for p in pairs),
              "!! MASCHINE AUS LASSEN, bis beide gleich sind."] if pairs else []
@@ -611,7 +627,7 @@ def cmd_add(o):
                               "Werten. Bitte neu aufnehmen.")
         side = path.with_suffix(".params.json")   # written by record.sh right before the recording
         if side.is_file():
-            rows = ledger_rows(engine.fold(evs)["params"], from_reader(json.loads(side.read_text(encoding="utf-8")))[0])
+            rows = ledger_rows(engine.fold(evs)["params"], from_reader(json.loads(side.read_text(encoding="utf-8")), s.mode())[0])
             if rows:
                 raise Refused("Während der Aufnahme standen andere Werte in den Antrieben als im Protokoll:\n  " + "\n  ".join(rows)
                               + "\nZuerst 'guide/tune.py read', dann neu aufnehmen.")
@@ -810,12 +826,13 @@ def round_doc(s, evs, n):
     sets = [t for t in before["timeline"] if t["type"] in ("set", "record")]
     last = sets[-2] if len(sets) > 1 and sets[-2]["type"] == "set" else None
     run = next((e for e in reversed(evs[:n - 1]) if e["type"] == "run" and e.get("csv_sha256") == rec["sha256"]), None)
-    return {"schema": 1, "id": f"groot-{s.name}-{n:03d}-{rec['sha256'][:8]}", "machine": "groot", "kind": "tuning", "session": s.name, "at": rec["t"],
+    return {"schema": 1, "id": f"groot-{s.name}-{n:03d}-{rec['sha256'][:8]}", "machine": "groot", "kind": "tuning", "session": s.name, "set": before["mode"], "at": rec["t"],
             "program": {"name": rec["program"], "version": rec["version"], "sha256": run["plan"]["run"]["program_sha256"] if run else None},
             "params": {d: {p: t if (t := reader_text(p, v)).startswith("0x") else float(t) for p, v in c.items()}
                        for d, c in params.items()},
             "metrics": rec["metrics"], "goals": before["goals"], "noise": rec["noise"],
-            "decision": last and {"stage": last["stage"], "title": last["title"], "reason": last["reason"], "changes": last["set"]},
+            "decision": last and {"stage": last["stage"], "title": last["title"], "reason": last["reason"], "changes": last["set"],
+                                  **next(({"predict": v["predict"]} for v in before["verdicts"] if v["n"] == n), {})},
             "approval": run and {"by": "Bediener, Freigabe in Claude Code", "at": run["t"], "text": run["plan"]["reason"]},
             "plots": None, "note": "; ".join(next(t for t in before["timeline"] if t["type"] == "record" and t["n"] == n)["trouble"])}
 
@@ -994,6 +1011,7 @@ def main(argv=None):
         return c
     c = add("new", cmd_new)
     c.add_argument("name")
+    c.add_argument("--mode", choices=engine.MODES, default="2dof", help="feedforward: 2DOF aus, Vorsteuerung P2.002; bekommt eine eigene Sitzung")
     c.add_argument("--rules", action="store_true", help="die festen Regeln wählen die Werte, nicht Claude")
     add("use", cmd_use).add_argument("name")
     add("status", cmd_status)

@@ -1,9 +1,14 @@
 """The whole loop against the simulated mill (sim.py), through the command line, as the user would do it.
 
     GUIDE_E2E=1 python3 -m unittest tuning/guide/tests/test_e2e.py        takes minutes, needs numpy
-    GUIDE_E2E=default,ringing ...                                         only these plants
+    GUIDE_E2E=default,ringing ...                                         only these plants, "feedforward" = default without 2DOF
     GUIDE_E2E_DIR=/tmp/x ...                                              keeps the sessions there (30 MB per recording)
 """
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import nomill  # noqa: E402,F401  no tests on the mill's computer
+
 import json
 import os
 import subprocess
@@ -19,7 +24,7 @@ WANT = os.environ.get("GUIDE_E2E", "")
 MAX_STEPS = 150
 
 
-def session(folder, plant, choice="try-ff", goals=()):
+def session(folder, plant, choice="try-ff", goals=(), mode="2dof"):
     """Follow `next` to the end. Returns (last step, values in the drives, decisions, log lines)."""
     import engine
     import sim
@@ -33,7 +38,10 @@ def session(folder, plant, choice="try-ff", goals=()):
         return json.loads(r.stdout)
 
     p, log, decisions, seed = sim.default_params(), [], [], 0
-    tune("new", "e2e", "--rules")
+    for v in p.values():
+        for k in {*v} - {*engine.names(mode)}:
+            del v[k]
+    tune("new", "e2e", "--rules", "--mode", mode)
     for um, feed in goals:
         tune("goal", "--um", um, "--feed", feed)
     for _ in range(MAX_STEPS):
@@ -79,10 +87,12 @@ class EndToEnd(unittest.TestCase):
         import engine
         import sim
         names = list(sim.VARIANTS) if WANT == "1" else WANT.split(",")
-        jobs = {n: (n, {}) for n in names}
+        jobs = {n: (n, {}) for n in names if n != "feedforward"}
         if "default" in names:
             jobs["default-again"] = ("default", {})
             jobs["strict-ff"] = ("default", {"goals": [(10, 1500), (8, 6000)]})
+        if WANT == "1" or "feedforward" in names:
+            jobs["feedforward"] = ("default", {"mode": "feedforward"})
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(os.environ.get("GUIDE_E2E_DIR") or tmp)
             with ThreadPoolExecutor(3) as ex:
@@ -97,7 +107,7 @@ class EndToEnd(unittest.TestCase):
                         continue
                     self.assertEqual(s["kind"], "DONE", s["reason"])
                     self.assertEqual(p["y1"], p["y2"])
-                    if name != "strict-ff":
+                    if name not in ("strict-ff", "feedforward"):
                         self.assertEqual(s["title"], "Fertig", s["reason"])
                     self.assertEqual(tune("replay")["differences"], [])
                     self.assertTrue(Path(tune("report")["report"]).stat().st_size > 10000)
