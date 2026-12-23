@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """python3 tuning/test_send_report.py - a second, needs neither LinuxCNC nor a network."""
+import nomill  # noqa: F401  no tests on the mill's computer
+
 import contextlib
 import gzip
 import hashlib
