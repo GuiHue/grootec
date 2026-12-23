@@ -15,7 +15,8 @@ everything else (spindle, air, TLS, probe, pendant, Probe Basic) is out. GUI: st
 | `capture.sh <x\|y1\|y2\|z\|a> [n]` | record n servo cycles (1 ms) to CSV while a test move runs |
 | `read_params.py [axis ...]` | read P1.037, P2.xxx etc. of the A3 drives over EtherCAT, side by side; warns when Y1 and Y2 differ; read only; `--json` saves them |
 | `write_params.py <drive:Pn.nnn=old:new ...>` | change tuning parameters of the A3 drives after approval, see "Writing drive parameters" |
-| `test_write_params.py` | tests of the above against simulated drives |
+| `sets.py`, `sets/` | complete tunings (2DOF, feed-forward): save, list, compare. Switch with `write_params.py set NAME`, see [guide/README.md](guide/README.md) |
+| `test_write_params.py` | tests of the above against simulated drives. No test runs on the mill's computer (`nomill.py`) |
 | `analyze_axis.py <csv>` | evaluate a `capture.sh` recording, always with the same method; `--compare` checks it against an earlier result |
 | `run-xy.sh`, `record.sh`, `nc/guide_*.ngc`, `guide/` | guided tuning of X, Y and the XY plane, see [guide/README.md](guide/README.md) |
 | `guard.hal`, `../components/tune_guard.comp` | real-time shutdown for the guided tuning, install once: `sudo halcompile --install components/tune_guard.comp` |

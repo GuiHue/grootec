@@ -24,7 +24,7 @@ OUT = 10             # mm the area is wider than what the program does
 PARK, PARK_MIN = 10, 5            # X and Y after the recording (last lines of nc/guide_*.ngc), and the area's lower end for it, mm
 PARK_PIN = "motion.digital-in-00"        # the program waits for it before it parks; free in tune-xy.ini
 WAIT_HOME = 900      # s for: start LinuxCNC, machine on, home all
-# what each program reaches in machine coordinates (nc/guide_*.ngc, checked by tests/test_runner.py), highest feed
+# what each program reaches in machine coordinates (nc/guide_*.ngc, compared by check_program), highest feed
 REACH = {"x": ({"x": (236, 436), "y": (50, 50)}, 9000), "y": ({"x": (336, 336), "y": (527, 727)}, 9000),
          "xy": ({"x": (286, 386), "y": (577, 677)}, 8000), "validate": ({"x": (100, 570), "y": (200, 1050)}, 6000),
          "x_large": ({"x": (100, 570), "y": (50, 50)}, 9000), "y_large": ({"x": (336, 336), "y": (200, 1050)}, 9000)}
@@ -69,7 +69,52 @@ def area(program):
     return {**out, "z": [-0.5, 0.5]}
 
 
+def check_program(program):
+    """Cheap look at the program file, on every plan: no position and no feed beyond REACH, and the known last lines. This replaces
+    running the tests on the mill after a change to the G-code."""
+    head, end, tail = program_file(program).read_text(encoding="utf-8").partition("\nM68 E1 Q0\n")
+    code = [ln for ln in (re.sub(r"\(.*?\)", "", ln).strip() for ln in tail.splitlines()) if ln]
+    if not end or code != ["M66 P0 L3 Q20", "o900 if [#5399 EQ 1]", "F6000", f"G53 G1 X{PARK} Y{PARK}", "o900 endif", "M2"]:
+        raise Problem(f"guide_{program}.ngc: Die letzten Zeilen (Ende der Aufnahme, Fahrt nach X{PARK} Y{PARK}) sind verändert.")
+    reach, fmax = REACH[program]
+    known, seen = {}, {"x": [], "y": []}
+
+    def value(text):
+        text = re.sub(r"#<(\w+)>", lambda m: str(known[m[1]]), text).replace("[", "(").replace("]", ")")
+        if not re.fullmatch(r"[-+*/(). \d]+", text):
+            raise KeyError(text)
+        return float(eval(text, {"__builtins__": {}}))                  # digits and + - * / only, see above
+    inside_sub = False
+    for raw in head.splitlines():
+        ln = re.sub(r"\(.*?\)", "", raw).strip()
+        if re.fullmatch(r"o<\w+> (sub|endsub)", ln):
+            inside_sub = ln.endswith(" sub")
+        if inside_sub or not ln:
+            continue
+        try:
+            if m := re.fullmatch(r"#<(\w+)>\s*=\s*(.+)", ln):
+                if m[1] not in known:                                    # later ones only count loops
+                    known[m[1]] = value(m[2])
+            elif m := re.match(r"o<guide_\w+> call \[(.+?)\]\s+\[(.+?)\]\s", ln):
+                for a, c in zip("xy", (value(m[1]), value(m[2]))):
+                    seen[a] += [c - 50, c + 50]                         # the longest line and the largest circle
+            elif ln.startswith("G53 G1 "):
+                for a, v in re.findall(r"([XYZ])(\[.*?\]|[^XYZ]+)", ln[7:]):
+                    seen[a.lower()].append(value(v.strip()))            # Z: KeyError, none of these programs moves it
+            elif re.search(r"\bG(0?[0-3]|28|30|38\.\d|53|8[1-9]|92)\b|[XYZ]", ln):
+                raise KeyError(ln)
+            elif (m := re.fullmatch(r"F(.+)", ln)) and "#<k>" not in ln and value(m[1]) > fmax:
+                raise Problem(f"guide_{program}.ngc: Vorschub {ln} ist höher als {fmax}.")
+        except KeyError:
+            raise Problem(f"guide_{program}.ngc: Diese Zeile lässt sich nicht prüfen: {ln}") from None
+    for a, v in seen.items():
+        if not v or min(v) < reach[a][0] - 0.01 or max(v) > reach[a][1] + 0.01:
+            raise Problem(f"guide_{program}.ngc fährt {a.upper()} {min(v, default=0):g} bis {max(v, default=0):g}, eingetragen ist {reach[a][0]} bis {reach[a][1]} "
+                          "(REACH in guide/runner.py).")
+
+
 def run_block(program):
+    check_program(program)
     f = program_file(program)
     return {"program": f"nc/{f.name}", "program_sha256": sha(f),
             "axes": {"x": "X", "y": "Y1 + Y2", "x_large": "X", "y_large": "Y1 + Y2"}.get(program, "X, Y1 + Y2")

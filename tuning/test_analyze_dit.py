@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 """python3 test_analyze_dit.py: the file of X is compared with what ASDA-Soft showed for it (analysis/x-baseline.png)."""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import nomill  # noqa: E402,F401  no tests on the mill's computer
+
 import unittest
 from pathlib import Path
 

@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 """Tests of the quick check with the simulated mill: python3 -m unittest discover -s tuning/check/tests"""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import nomill  # noqa: E402,F401  no tests on the mill's computer
+
 import contextlib
 import io
 import json
@@ -84,9 +89,12 @@ class Base(unittest.TestCase):
 
 class Programs(unittest.TestCase):
     def test_measurement_is_the_one_of_the_guide(self):
-        """Without header and warm-up the check program is the guide program, line by line."""
+        """Without header and warm-up the check program is the guide program, line by line. Two differences are meant: the guide
+        runs X at Y50 and parks near the home switches afterwards; neither changes what is measured on the axis."""
         for axis in check.WARMUP:
             guide = (TUNING / "nc" / f"guide_{axis}.ngc").read_text().split("\n\n", 1)[1]
+            guide = guide.partition("\n( --- not measured: close to the home switches")[0] + "M2\n"
+            guide = guide.replace("X336 Y50\n", "X336 Y627\n")
             text = (TUNING / "nc" / f"check_{axis}.ngc").read_text().split("\n\n", 1)[1]
             a, b = text.index("( --- warm-up"), text.index("( --- end of warm-up --- )\n")
             warm = text[a:b]

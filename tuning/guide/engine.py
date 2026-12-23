@@ -33,6 +33,7 @@ PARAMS = {
     "P1.068": (0, 100, "int", "Befehlsfilter gleitend (ms)"),
     "P2.000": (0, 2047, "int", "Lageregler Verstärkung"),
     "P2.002": (0, 100, "int", "Lage-Vorsteuerung (%)"),
+    "P2.003": (0, 100, "int", "Glättung der Lage-Vorsteuerung (ms)"),      # only in sessions with mode "feedforward", see names()
     "P2.004": (0, 8191, "int", "Drehzahlregler Verstärkung"),
     "P2.006": (0, 1023, "int", "Drehzahlregler Integral"),
     "P2.007": (0, 100, "int", "Drehzahl-Vorsteuerung (%)"),
@@ -78,9 +79,9 @@ MIN_WINS = ("P1.008", "P1.036", "P1.037", "P1.062", "P1.068", "P2.000", "P2.002"
 LEAD = {
     "up": {"P1.037": 1.25, "P2.004": 1.2, "P2.006": 1.2, "P2.000": 1.25, "P2.089": 1.25, "P2.025": 1.25, "P2.049": 1.25, "P2.026": 1.2},     # P1.037: of 1 + P1.037
     "down": 1.25,
-    "add": {"P1.062": 2, "P2.002": 25, "P2.091": 100, "P2.092": 100},
-    "low": {"P1.037": 0.5, "P2.004": 20, "P2.000": 5, "P2.089": 5, "P2.091": 500, "P2.092": 500, "P2.025": 0.1, "P2.049": 0.1, "P2.006": 1},
-    "high": {"P2.000": 150, "P2.006": 300, "P2.025": 5, "P2.049": 5, "P2.091": 1000, "P2.092": 1000, "P1.037": 60, "P2.026": 300},
+    "add": {"P1.062": 2, "P2.002": 25, "P2.003": 3, "P2.091": 100, "P2.092": 100},
+    "low": {"P1.037": 0.5, "P2.004": 20, "P2.000": 5, "P2.089": 5, "P2.091": 500, "P2.092": 500, "P2.025": 0.1, "P2.049": 0.1, "P2.006": 1, "P2.003": 2},
+    "high": {"P2.000": 150, "P2.006": 300, "P2.025": 5, "P2.049": 5, "P2.091": 1000, "P2.092": 1000, "P1.037": 60, "P2.026": 300, "P2.003": 50},
     "gain": 1.25,                # P2.004 * (1 + P1.037) per step
     "params": 3,                 # changed per step, X and Y counted apart
     "inertia": 0.2,              # at the end (1 + P1.037) within this of the measured one
@@ -89,7 +90,15 @@ LEAD = {
 }
 LEAD_AXIS = ("P1.037", "P2.004", "P2.006", "P2.025", "P2.049", "P2.000", "P2.089")
 SAME = ("P2.002", "P2.091", "P2.092")                 # the same on all drives, or the contour is distorted [5.8.3]
+MODES = ("2dof", "feedforward")
+FF_ONLY = ("P2.003",)                                # sessions with 2DOF were made without it and must stay as they are
+FF_AXIS = ("P2.002", "P2.003", "P2.026")             # what Claude may also change on a single axis without 2DOF
 PREDICT = ("lag_x", "lag_y", "overshoot_x", "overshoot_y", "vib_x", "vib_y", "error")      # ms, um, %, % of the goal
+
+
+def names(mode):
+    """The parameters a session with this mode keeps track of."""
+    return [p for p in PARAMS if mode == "feedforward" or p not in FF_ONLY]
 
 
 class StateError(ValueError):
@@ -229,7 +238,9 @@ def apply(state, ev, n):
     if state is None:
         if t != "init":
             raise StateError("Die Sitzung beginnt nicht mit 'init'.")
-        return {"engine": ev["engine"], "limits": copy.deepcopy(ev["limits"]), "goals": copy.deepcopy(ev["limits"]["goals"]),
+        if ev.get("mode", "2dof") not in MODES:
+            raise StateError(f"Den Modus '{ev['mode']}' gibt es nicht.")
+        return {"engine": ev["engine"], "mode": ev.get("mode", "2dof"), "limits": copy.deepcopy(ev["limits"]), "goals": copy.deepcopy(ev["limits"]["goals"]),
                 "params": {d: {} for d in DRIVES}, "log": [{"k": "lead", "n": n, "on": True}] if ev.get("lead") == "claude" else [], "n": n}
     s = {**state, "log": list(state["log"]), "n": n}
     log = s["log"]
@@ -241,6 +252,8 @@ def apply(state, ev, n):
             if d not in GROUPS and d not in DRIVES:
                 raise StateError(f"Antrieb '{d}' gibt es hier nicht (x, y, y1, y2).")
             vals = {k: check_read(k, v) for k, v in vals.items()}
+            if other := [k for k in vals if k not in names(s["mode"])]:
+                raise StateError(f"{', '.join(other)} gehört nur zu Sitzungen mit Feedforward.")
             if not vals:
                 raise StateError("Keine Werte angegeben.")
             given.update({q: dict(vals) for q in GROUPS.get(d, (d,))})
@@ -416,6 +429,8 @@ def check_proposal(lead, ev):
     if ev.get("back") is not None:
         return [] if ev["back"] in lead["proven"] else [f"Zurück geht es nur zu einer sauberen Aufnahme dieses Abschnitts: {', '.join(map(str, lead['proven'])) or 'keine'}."]
     if ev.get("two_dof") is not None:
+        if "P2.003" in lead["base"]["x" if "x" in lead["base"] else "y"]:
+            return ["Diese Sitzung tunt ohne 2DOF. Für 2DOF gibt es eine eigene Sitzung, umgeschaltet wird mit write_params.py set."]
         if lead["part"] != "xy":
             return ["2DOF lässt sich nur im gemeinsamen Teil XY umschalten."]
         if bool(ev["two_dof"]) == lead["two_dof"]:
@@ -443,7 +458,7 @@ def check_proposal(lead, ev):
         had = broken_rules(old, lead["two_dof"])
         bad += [f"{NAME[g]}: {text}" for rule, (far, text) in broken_rules(new[g], lead["two_dof"]).items() if far > had.get(rule, (1, ""))[0] + 1e-9]
     if len(new) == 2:
-        bad += [f"{p} muss auf allen Achsen gleich sein [5.8.3]." for p in SAME + (() if lead["two_dof"] else ("P2.000",)) if new["x"][p] != new["y"][p]]
+        bad += [f"{p} muss auf allen Achsen gleich sein [5.8.3]." for p in SAME + (() if lead["two_dof"] else ("P2.000", *FF_ONLY)) if new["x"].get(p) != new["y"].get(p)]
     if new in lead["failed"]:
         bad.append("Genau diese Werte sind schon aufgefallen.")
     return bad
@@ -539,6 +554,8 @@ def make_step(stage, kind, title, reason, set=None, record=None, checks=(), gate
 class Run:
     def __init__(self, state):
         self.L = state["limits"]
+        self.ff = state["mode"] == "feedforward"
+        self.names = names(state["mode"])
         self.goals = self.L["goals"]             # later goals come from the log, at the place where they were set
         self.log, self.i = state["log"], 0
         self.cur = {d: {} for d in DRIVES}
@@ -804,7 +821,7 @@ class Run:
         else:
             t, why2 = "Änderung zurücknehmen", ("Die letzten Werte ohne Auffälligkeit gelten wieder; der verworfene Wert wird nicht "
                                                 "mehr vorgeschlagen.")
-            back = {d: {p: old[d][p] for p in PARAMS if self.cur[d][p] != old[d][p]} for d in DRIVES}
+            back = {d: {p: old[d][p] for p in self.names if self.cur[d][p] != old[d][p]} for d in DRIVES}
         self.set(stage, t, why + " " + why2, back, then=program)
         r = self.record(stage, program, "Kontrolle nach dem Zurücknehmen", "Prüft, ob die Auffälligkeit damit weg ist.")
         if r["trouble"]:
@@ -825,7 +842,7 @@ class Run:
     def auto(self):
         """Parameters the drives calculate themselves in the present mode."""
         modes = {self.cur[d]["P2.032"] for d in DRIVES}
-        return () if modes == {0} else AUTO + (("P2.089",) if modes - {0, 3} else ())
+        return () if modes == {0} else AUTO + (("P2.089",) if modes - {0, 3} or self.ff else ())      # mode 3 without 2DOF works like mode 2
 
     def two_dof(self):
         return bool(self.cur["x"]["P2.094"] & TWO_DOF)
@@ -862,7 +879,7 @@ class Run:
     def run(self):
         self.read("SETUP", "Parameter aller drei Antriebe auslesen",
                   "Ohne die jetzigen Werte lässt sich nichts vergleichen und nichts zurücknehmen. Bitte so eintragen, wie sie im "
-                  "Antrieb stehen.", list(PARAMS))
+                  "Antrieb stehen.", self.names)
         while True:
             try:
                 self.setup()
@@ -881,6 +898,8 @@ class Run:
                         self.speed(g)
                     if g == "x":
                         self.margins()
+                if self.ff:
+                    self.level()
                 self.baseline("xy")
                 if not self.lead:
                     self.position()
@@ -905,7 +924,7 @@ class Run:
         if not self.auto():
             self.no_auto_notch(s)
         for _ in range(4):
-            diff = [p for p in PARAMS if self.cur["y1"][p] != self.cur["y2"][p]]
+            diff = [p for p in self.names if self.cur["y1"][p] != self.cur["y2"][p]]
             if not diff:
                 break
             a, b = self.cur["y1"], self.cur["y2"]
@@ -944,13 +963,15 @@ class Run:
         self.set(s, "P3.018 Stelle B auf 0", "Nur dann zeigt 0x60F4 den ganzen Schleppfehler gegen den Sollwert (Handbuch 7-86). Die "
                  "Stelle B ist die dritte der acht Hex-Stellen von links.",
                  {d: {"P3.018": self.cur[d]["P3.018"] & ~(15 << 20)} for d in DRIVES}, loose=auto)
-        if self.set(s, "P2.094 Bit 12 = 1 (2DOF ein)", "Die Bahnsteuerung braucht auf allen Achsen dieselbe Einstellung [5.8.3]; "
+        if self.ff:
+            self.no_2dof(s)
+        elif self.set(s, "P2.094 Bit 12 = 1 (2DOF ein)", "Die Bahnsteuerung braucht auf allen Achsen dieselbe Einstellung [5.8.3]; "
                     "das Verfahren beginnt mit 2DOF.", {d: {"P2.094": self.cur[d]["P2.094"] | TWO_DOF}
                      | ({"P2.089": max(1, min(self.cur[d]["P2.089"], self.cur[d]["P2.000"]))}      # had no effect until now
                         if self.cur[d]["P2.032"] in (0, 3) and not self.cur[d]["P2.094"] & TWO_DOF else {}) for d in DRIVES},
                     loose=auto) and auto:
             self.read(s, "Verstärkungen erneut auslesen", "Mit 2DOF kann der Antrieb andere Werte berechnet haben.", AUTO)
-        for p in ("P1.008", "P1.036", "P1.068", "P2.002", "P2.091", "P2.092"):
+        for p in ("P1.008", "P1.036", "P1.068", "P2.002", "P2.091", "P2.092") + (FF_ONLY if self.ff else ()):
             v = [self.cur[d][p] for d in DRIVES]
             if p in ("P1.008", "P1.036", "P1.068") and min(v) > 0:
                 self.note(f"{p} ist auf keiner Achse 0. Dieser Befehlsfilter kostet Genauigkeit; das Verfahren lässt ihn stehen.", s)
@@ -959,6 +980,22 @@ class Run:
                      self.everywhere({p: v[0] if len(set(v)) == 1 else 1000 if p in ("P2.091", "P2.092") else min(v)}), loose=auto)
         self.set(s, "P2.053 auf 0", "Ein Integralanteil im Lageregler führt zu Überschwingen und verdeckt den Schleppfehler.",
                  self.everywhere({"P2.053": 0}), loose=auto)
+
+    def no_2dof(self, s):
+        """Feed-forward sessions: 2DOF off on all drives before the baseline, P2.002 starts at 0 and is raised in steps."""
+        loose = AUTO + ("P2.089",) if any(self.cur[d]["P2.032"] for d in DRIVES) else ()
+        if self.set(s, "P2.094 Bit 12 = 0 (2DOF aus)", "Diese Sitzung tunt mit Feedforward statt 2DOF. Beides zusammen geht nicht: Mit 2DOF wirkt P2.002 "
+                    "nicht. Die Vorsteuerung beginnt bei 0 und steigt erst, wenn die Regler stimmen. P2.026 wirkt ohne 2DOF wieder.",
+                    {d: {"P2.094": self.cur[d]["P2.094"] & ~TWO_DOF, "P2.026": self.cur[d]["P2.006"], "P2.007": 0, "P2.002": 0}
+                     if self.cur[d]["P2.094"] & TWO_DOF else {} for d in DRIVES}, loose=loose) and loose:
+            self.read(s, "Verstärkungen erneut auslesen", "Ohne 2DOF kann der Antrieb andere Werte berechnet haben.", loose)
+
+    def level(self):
+        """Feed-forward sessions, before the first run of X and Y together: without 2DOF these must be the same everywhere [5.8.3]."""
+        v = {p: [self.cur[d][p] for d in DRIVES] for p in ("P2.000", "P2.002", "P2.003")}
+        self.set("POSITION", "Lageregler und Vorsteuerung auf allen Achsen gleich", "Ohne 2DOF müssen P2.000, P2.002 und P2.003 für Bahnen auf allen Achsen "
+                 "gleich sein, sonst verzerrt die Kontur [5.8.3]. Es gilt die langsamere Achse.",
+                 self.everywhere({"P2.000": min(v["P2.000"]), "P2.002": min(v["P2.002"]), "P2.003": max(v["P2.003"])}))
 
     def no_auto_notch(self, s):
         """P2.047 digit X = 0: otherwise each drive looks for resonances and changes its own notch filters [p. 7-58]."""
@@ -1014,11 +1051,11 @@ class Run:
             return
         base = [r["m"] for r in self.recs if r["program"] == g][-2:]
         # Beyond what the manual lists, the A3 of this machine clears further values. P2.031 has no effect in mode 0 and can't be written there.
-        names = tuple(p for p in PARAMS if p not in ("P2.032", "P2.047", "P2.031") + NOT_WRITABLE)
+        names = tuple(p for p in self.names if p not in ("P2.032", "P2.047", "P2.031") + NOT_WRITABLE)
         old = {d: {p: self.cur[d][p] for p in names} for d in on}
         level = {d: {"P2.031": self.cur[d]["P2.031"]} for d in on}
         self.set(s, f"{NAME[g]}: Verstärkungsmodus auf 0 (manuell)", "Im jetzigen Modus berechnet der Antrieb die Verstärkungen selbst. Für gezielte "
-                 "Einzeländerungen müssen sie fest eingetragen sein. 2DOF bleibt ein [5.7.5.3]. P2.047 auf 0, damit der "
+                 "Einzeländerungen müssen sie fest eingetragen sein. " + ("2DOF bleibt aus." if self.ff else "2DOF bleibt ein [5.7.5.3].") + " P2.047 auf 0, damit der "
                  "Antrieb seine Notch-Filter nicht selbst verstellt.",
                  {d: {"P2.032": 0, "P2.047": self.cur[d]["P2.047"] & ~15} for d in on}, loose=names + ("P2.031",))
         self.read(s, "Verstärkungen erneut auslesen", "Prüft, ob der Antrieb beim Moduswechsel Werte geändert hat.", names,
@@ -1140,13 +1177,15 @@ class Run:
         # P2.089 has its own limit after trouble; the same for all axes, MATCH does the rest
         crg_top = max(1, min(target, *(self.caps[g].get("P2.089", math.inf) - 1 for g in GROUPS)))
         want = {"P2.000": target, "P2.089": crg_top}
+        if not self.two_dof():                   # P2.089 has no effect then
+            del want["P2.089"]
         step = L["position_step"]
         for _ in range(60):
             new = {}
             for g in GROUPS:
                 kpp, crg = self.v(g, "P2.000"), self.v(g, "P2.089")
                 k = min(target, max(kpp + 1, down(kpp * step)))
-                new[g] = {"P2.000": k, "P2.089": min(k, crg_top, max(crg + 1, down(crg * step)))}
+                new[g] = {"P2.000": k, "P2.089": min(k, crg_top, max(crg + 1, down(crg * step))) if "P2.089" in want else crg}
             if all(self.v(g, p) == w for g in GROUPS for p, w in want.items()):
                 return
             old = {g: {p: self.v(g, p) for p in new[g]} for g in GROUPS}
@@ -1353,7 +1392,7 @@ class Run:
             if r is None:
                 break
             tried.append((self.score(r)[0], snap(self.cur)))
-            if tried[-1][0] <= 1:
+            if tried[-1][0] <= 1 and not self.ff:         # a feed-forward session looks for the best share, not the first good one
                 break
         names = ("P2.000", "P2.094", "P2.026", "P2.007", "P2.002")
         while tried:
@@ -1383,6 +1422,8 @@ class Run:
         names = LEAD_AXIS + (("P1.062",) if part == "xy" else ())
         if part == "xy":
             names += ("P2.091", "P2.092") if self.two_dof() else ("P2.002", "P2.026")
+        if self.ff:
+            names = tuple(dict.fromkeys(names + FF_AXIS))
         if not self.two_dof():
             names = tuple(p for p in names if p != "P2.089")
         for p in names:
@@ -1441,7 +1482,9 @@ class Run:
             m, v = self.measured_inertia(g), self.v(g, "P1.037")
             if part != "xy" and m is not None and abs(v - m) > LEAD["inertia"] * (1 + m):
                 open_.append(f"P1.037 = {show('P1.037', v)} liegt noch zu weit neben der gemessenen Trägheit {de(m)}.")
-        names = tuple(dict.fromkeys(LEAD_AXIS + ("P1.062", "P2.026") + SAME))
+        if part == "xy" and self.ff_untried():
+            open_.append("Diese Sitzung soll Feedforward erproben, aber mit P2.002 über 0 gibt es noch keine Aufnahme von XY.")
+        names = tuple(dict.fromkeys(LEAD_AXIS + ("P1.062", "P2.026") + SAME + (FF_ONLY if self.ff else ())))
         lead = {"part": part, "round": rounds + 1, "rounds": LEAD["rounds"][part], "trouble_left": LEAD["trouble"] - bad, "recording": now["n"],
                 "two_dof": self.two_dof(), "base": {g: {p: self.v(g, p) for p in names} for g in groups},
                 "range": {g: self.lead_range(g, part) for g in groups},
@@ -1575,7 +1618,7 @@ class Run:
                 self.stop_trouble("CHECK", r)
         self.friction()
         sc, item = self.score()
-        if sc > 1:
+        if sc > 1 or self.ff_untried():
             choice = "try-ff"
             if self.two_dof():
                 choice = self.gate(
@@ -1592,6 +1635,10 @@ class Run:
                 self.gate_goal("FF", sc, item)
             self.accepted = sc if sc > 1 else None
         self.validate()
+
+    def ff_untried(self):
+        """A feed-forward session must at least have tried feed-forward before it ends."""
+        return self.ff and not any(r["program"] == "xy" and r["values"]["x"]["P2.002"] > 0 for r in self.recs)
 
     def gate_goal(self, stage, sc, item):
         self.gate(stage, "goal", ["accept"], "Entscheidung: Ziel nicht erreicht",
@@ -1656,7 +1703,7 @@ def trace(state):
     except Pending as p:
         step = p.step
     return {"step": step, "timeline": run.timeline, "caps": run.caps, "params": state["params"], "goals": state["goals"],
-            "lead": run.lead, "verdicts": run.verdicts}
+            "lead": run.lead, "verdicts": run.verdicts, "mode": state["mode"]}
 
 
 def decide(state):

@@ -1,4 +1,9 @@
 """Around the test program: run-xy.sh shows the one of the waiting step, and its last lines park X and Y."""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import nomill  # noqa: E402,F401  no tests on the mill's computer
+
 import os
 import subprocess
 import sys

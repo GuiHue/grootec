@@ -6,6 +6,7 @@
     ./write_params.py y1:P2.031=19:20 y2:P2.031=19:20 --write gantry: always both drives
     ./write_params.py --plan plan.json --write                the "changes" of a plan file (list of strings as above)
     ./write_params.py save y1 y2 --write                      keep the present values after a power cycle
+    ./write_params.py set feedforward --write                 all drives to a stored set (sets.py save), 2DOF or feed-forward
 
 drive:parameter=old:new, values as read_params.py prints them. Options: --json FILE saves all values
 read back. Exit code: 0 done, 1 refused and nothing written, 2 failed midway (see the message).
@@ -22,6 +23,9 @@ so a power cycle restores the last saved values. That also holds for changes mad
 
 A gain that reads 0 (the drive clears gains when P2.032 goes to manual) has no step to measure from. It may go
 back at once, up to the last value other than 0 that the current tuning session read from this drive, not above it.
+
+A set may differ by more than one step from the present values. Its X and Y values are taken from the ledger of its
+session and only if a clean recording of X and Y together was made with exactly them.
 """
 import argparse
 import datetime
@@ -49,6 +53,7 @@ LIMITS = {
     "P2.053": (0, 50, None),
     "P2.026": (0, 300, None),
     "P2.002": (0, 100, None),
+    "P2.003": (2, 50, None),
     "P2.007": (0, 100, None),
     "P2.091": (0, 100, None),
     "P2.092": (0, 100, None),
@@ -88,11 +93,19 @@ class Failed(Exception):
 
 # ------------------------------------------------------------------ approval
 
+def set_file(args):
+    """The approval of a set counts for the content of its file, like that of a plan."""
+    if args.what[:1] != ["set"]:
+        return None
+    import sets
+    return sets.path(args.what[1])
+
+
 def approve(args):
     if sys.stdin.isatty():
         if input('Type "yes" to write: ').strip().lower() != "yes":
             raise Refused("not approved")
-    elif not approval.take("write", Path(args.plan) if args.plan else sys.argv[1:]):
+    elif not approval.take("write", Path(args.plan) if args.plan else set_file(args) or sys.argv[1:]):
         raise Refused("no approval. Run this command by itself as one Bash call, with Claude Code started in the "
                       "repo root, or type it in a terminal")
 
@@ -234,7 +247,7 @@ def check_steps(changes, plan):
             check_limits(param, old, new)
 
 
-def check_limits(param, old, new):
+def check_limits(param, old, new, step=True):
     if rp.PARAMS[param][0] == "hex":
         allowed, mask = LIMITS[param]
         if (old ^ new) & ~mask:
@@ -246,7 +259,7 @@ def check_limits(param, old, new):
     fmt = rp.PARAMS[param][0]
     if not low <= round(new * fmt, 3) <= high:
         raise Refused(f"{param} = {shown(param, new)} is outside {low} to {high}")
-    if factor and new > max(old + 1, old * factor):
+    if step and factor and new > max(old + 1, old * factor):
         raise Refused(f"{param}: at most {shown(param, int(max(old + 1, old * factor)))} in one step "
                       f"from {shown(param, old)}")
 
@@ -266,7 +279,8 @@ def check_drives(changes, pos):
         if mode != 0 and AUTO_IN_MODE_3 & set(new):
             raise Refused(f"{axis}: the drive calculates {', '.join(sorted(AUTO_IN_MODE_3 & set(new)))} itself in "
                           f"mode {mode}, switch P2.032 to 0x0000 first")
-        if {"P2.000", "P2.089"} & set(new):
+        special = new["P2.094"] if "P2.094" in new else get(pos[axis], "P2.094")[0]
+        if {"P2.000", "P2.089", "P2.094"} & set(new) and special & 0x1000:       # without 2DOF P2.089 has no effect
             kpp, response = (new[p] if p in new else get(pos[axis], p)[0] for p in ("P2.000", "P2.089"))
             if response > 2 * kpp:
                 raise Refused(f"{axis}: P2.089 = {response} would exceed 2 x P2.000 = {2 * kpp}")
@@ -309,13 +323,56 @@ def write_all(changes, pos, sizes):
 def change(args, pos):
     changes = parse(args.what)
     check_steps(changes, args.plan)
+    carry_out(changes, args, pos)
+
+
+def use_set(args, pos):
+    """All drives to a stored set. What is in the drives now doesn't matter, except the gain mode."""
+    import sets
+    if len(args.what) != 2:
+        raise Refused("set NAME")
+    try:
+        doc, target = sets.proven(args.what[1])
+    except sets.Problem as err:
+        raise Refused(str(err)) from None
+    changes, stuck = [], []
+    for axis, values in target.items():
+        for param, text in values.items():
+            new, old = number(param, text), get(pos[axis], param)[0]
+            if new == old or param == "P2.031":  # the level has no effect in manual mode and can't be written there
+                continue
+            if param == "P2.032":
+                raise Refused(f"{axis} is not in manual mode (P2.032 = {shown(param, old)}). Change that first: {axis}:P2.032={shown(param, old)}:0x0000")
+            if param not in LIMITS or rp.PARAMS[param][0] == "hex" and (old ^ new) & ~LIMITS[param][1]:
+                stuck.append(f"{axis} {param}: {shown(param, old)} in the drive, {shown(param, new)} in the set")
+                continue
+            check_limits(param, old, new, step=axis == "z")
+            changes.append((axis, param, old, new))
+    if stuck:
+        raise Refused(f"this script may not change {'; '.join(stuck)}. Set it in ASDA-Soft first")
+    changes.sort(key=lambda c: c[1] != "P2.094")  # 2DOF first, in case the drive reacts to it
+    print(f"Set {doc['name']}: {doc['mode']}, session {doc['session']}, recording {doc['recording']}, drives {', '.join(target)}")
+    if not changes:
+        print("The drives already hold this set.")
+        return
+    after = carry_out(changes, args, pos)
+    if after:
+        wrong = [f"{a} {p}" for a, values in target.items() for p, text in values.items()
+                 if p != "P2.031" and number(p, text) != get(pos[a], p)[0]]
+        if wrong:
+            raise Failed(f"the drive changed {', '.join(wrong)} by itself. Leave the machine off and run the same command again")
+        print(f"Next: guide/tune.py use {doc['session']}, so that the guide compares with the right session")
+
+
+def carry_out(changes, args, pos):
+    """Show, approve, write, read back. Returns the values afterwards, None without --write."""
     check_drives(changes, pos)
     for axis, param, old, new in changes:
         print(f"  {axis:3} position {pos[axis]}  {param} {rp.PARAMS[param][2]:30} "
               f"{shown(param, old)} -> {shown(param, new)}")
     if not args.write:
         print("Checked, nothing written. Add --write to write it.")
-        return
+        return None
     approve(args)
     check_standstill(pos)  # again: the approval may have taken a while
     sizes = check_drives(changes, pos)
@@ -330,6 +387,7 @@ def change(args, pos):
             if (axis, p) not in asked and p != "P2.030" and before[axis][p] != after[axis][p]:
                 print(f"  {axis}: the drive also changed {p} from {before[axis][p]} to {after[axis][p]}")
     report(args, axes, after)
+    return after
 
 
 def save(args, pos):
@@ -380,7 +438,7 @@ def report(args, axes, after):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("what", nargs="*", metavar="drive:Pn.nnn=old:new", help="or: save x | save z | save y1 y2")
+    ap.add_argument("what", nargs="*", metavar="drive:Pn.nnn=old:new", help="or: save x | save z | save y1 y2 | set NAME")
     ap.add_argument("--plan", metavar="FILE", help="take the changes from this JSON file")
     ap.add_argument("--write", action="store_true", help="write after approval; without it only check")
     ap.add_argument("--json", metavar="FILE", help="save the values read back")
@@ -399,7 +457,7 @@ def main():
             raise Refused(f"expected the drives {', '.join(rp.AXES)} in {rp.CONF.name}")
         rp.check_identity(pos, list(pos))
         check_standstill(pos)
-        (save if args.what[:1] == ["save"] and not args.plan else change)(args, pos)
+        ({"save": save, "set": use_set}.get(args.what[0], change) if args.what and not args.plan else change)(args, pos)
     except Failed as err:
         print("FAILED:", err, file=sys.stderr)
         return 2
