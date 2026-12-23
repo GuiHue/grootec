@@ -1,6 +1,6 @@
 ( Quick check of X, large range. Same measurement as guide_x_large.ngc, version 2, with a fixed warm-up in front. About 5 minutes. )
 ( LARGE RANGE: only after a clean small check, check_x.ngc. )
-( WHAT MOVES: first X to 336 and Y to 627 - the middle -, then only X between 100 and 570. Machine coordinates. )
+( WHAT MOVES: first X to 336 - the middle - and Y to 50, then only X between 100 and 570. Machine coordinates. )
 ( BEFORE: start run-xy.sh, Home All - Z goes up first -, check that Z is up. The whole table must be clear: )
 (         no workpiece, clamps or tools anywhere X and Y can reach. Hand on the E-stop. )
 ( FIRST TIME: run it once at 10 to 20 % feed override without recording and watch it to the end. )
@@ -19,7 +19,7 @@ M68 E1 Q5          ( program number )
 #<vmax> = 9000     ( highest feed, mm/min )
 
 F3000
-G53 G1 X336 Y627
+G53 G1 X336 Y50
 
 ( --- not measured: small swings around the middle, getting wider and faster. If new gains ring, it shows here --- )
 G4 P0.5
