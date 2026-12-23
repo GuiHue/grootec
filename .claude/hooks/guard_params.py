@@ -11,6 +11,7 @@
 This stops mistakes and shortcuts. It is no barrier against a program that hides what it does.
 """
 import json
+import os
 import re
 import shlex
 import sys
@@ -19,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 WRITER = ROOT / "tuning" / "write_params.py"
 RUNNER = ROOT / "tuning" / "guide" / "tune.py"
-GUARDED = ("write_params.py", "read_params.py", "approval.py", "guard_params.py", "settings.json",
+GUARDED = ("write_params.py", "read_params.py", "approval.py", "sets.py", "guard_params.py", "settings.json",
            "settings.local.json")
 RAW_WRITE = re.compile(r"ethercat\b[^|;&\n]{0,80}?\b(download|reg_write|sii_write|foe_write|soe_write|alias)\b")
 MOTION = re.compile(r"linuxcnc\.command|axis-remote|linuxcncrsh")
@@ -52,6 +53,14 @@ def describe_plan(path, with_run):
         run = "\n".join(f"  {k}: {v if isinstance(v, str) else json.dumps(v)}" for k, v in plan["run"].items())
         text += f"\nTHEN YOU START THE TEST RUN YOURSELF. Hand on the E-stop.\n{run}"
     return text
+
+
+def describe_set(path):
+    doc = json.loads(path.read_text())
+    name = path.stem
+    show = ("P2.094", "P2.000", "P2.002", "P2.003", "P2.004", "P2.006", "P2.089", "P1.037")
+    return (f"WRITE A WHOLE SET OF DRIVE PARAMETERS: {name} ({doc['mode']}, session {doc['session']})\n"
+            + "\n".join(f"{d.upper()}: " + ", ".join(f"{p} = {v[p]}" for p in show if p in v) for d, v in doc["drives"].items()))
 
 
 def check_bash(command, cwd):
@@ -87,6 +96,12 @@ def check_bash(command, cwd):
         plan = base / args[args.index("--plan") + 1]
         text = "WRITE DRIVE PARAMETERS\n" + describe_plan(plan, False)
         approval.grant("write", plan)
+    elif args[0] == "set":
+        if len(args) != 3 or args[2] != "--write" or not re.fullmatch(r"[\w-]+", args[1]):
+            answer("deny", "The form is: write_params.py set NAME --write")
+        path = Path(os.environ.get("TUNE_SETS") or ROOT / "tuning" / "sets") / f"{args[1]}.json"
+        text = describe_set(path)
+        approval.grant("write", path)
     else:
         approval.grant("write", args)
         text = (f"SAVE PERMANENTLY: {' '.join(args[1:-1])}" if args[0] == "save" else

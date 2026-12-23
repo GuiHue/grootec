@@ -221,6 +221,30 @@ aus der Aufnahme, die bei 1 ms Takt nur bis 500 Hz reicht.
 
 Ein Screenshot der „Inertia Estimation“ von X ist als einmalige Gegenprobe möglich (`--inertia 38.3`). Es gilt trotzdem die Aufnahme.
 
+## Zweites Verfahren: Feedforward statt 2DOF
+
+`guide/tune.py new xy-ff --mode feedforward` beginnt eine eigene Sitzung. Sie schaltet 2DOF aus (P2.094 Bit 12 = 0), setzt P2.000, P2.002 und P2.003 auf
+allen Achsen gleich und beginnt bei P2.002 = 0. Danach läuft alles wie sonst: X, Y1 + Y2, XY. Drehknöpfe sind hier P2.002 (wie viel Vorsteuerung), P2.003
+(wie stark sie geglättet wird) und P2.026; P2.089 wirkt ohne 2DOF nicht.
+
+Mit viel Vorsteuerung wird der Nachlauf fast null. Das sieht gut aus, ist aber nicht das Ziel: Dieselbe Vorsteuerung lässt die Achse beim Anhalten eher
+überschwingen und kann Kreise zu groß machen. Es zählen Bahnfehler und Überschwingen.
+
+### Zwei Sätze speichern, umschalten, vergleichen
+
+Ein Satz sind alle Werte von X, Y1 und Y2 zusammen, belegt durch eine saubere Aufnahme von XY mit genau diesen Werten.
+
+1. Am Ende der 2DOF-Sitzung: `./sets.py save 2dof`. Am Ende der Feedforward-Sitzung: `./sets.py save feedforward`. Beide Dateien (`sets/`) committen.
+2. `./sets.py compare 2dof feedforward` stellt die Messwerte nebeneinander. Dafür muss die Maschine nicht laufen.
+3. LinuxCNC schließen. `./write_params.py set feedforward` zeigt, was sich ändern würde. Mit `--write` schreibt es alles nach deiner Freigabe und liest es zurück.
+   Klappt ein Wert nicht, kommen alle alten zurück.
+4. `guide/tune.py use <Sitzung>` nennt der Schreiber am Ende, damit die Führung mit dem richtigen Protokoll vergleicht.
+
+Umgeschaltet wird nur vorübergehend: Nach dem Aus- und Einschalten der Antriebe gilt wieder der Satz, den du zuletzt mit `save` dauerhaft gesichert hast.
+
+Z hat noch kein geführtes Tuning. Ist Z im manuellen Modus und hat 2DOF wie der Satz, kommt es mit hinein, sonst bleibt es beim Umschalten, wie es ist. Für
+Taschen und Konturen in XY reicht das. Für 3D-Flächen nicht, dort muss Z zum Verfahren passen.
+
 ## Dateien einer Sitzung (`sessions/<name>/`)
 
 `events.jsonl` Protokoll, `plans/` freigegebene Pläne und zurückgelesene Werte, `metrics/` Auswertungen, `analysis/` Screenshots,
@@ -246,4 +270,9 @@ Glasmaßstäbe an X, Y1 und Y2: verbaut, nicht angeschlossen. Sie würden Riemen
 
 ## Tests
 
-`python3 -m unittest discover -s guide/tests` (etwa 3 Minuten), der ganze Ablauf gegen die Simulation mit `GUIDE_E2E=1` (etwa 12 Minuten).
+**Nie am Maschinenrechner.** Sie simulieren ganze Aufnahmen: minutenlang Volllast auf mehreren Kernen und bis 600 MB. Dort überspringen sie sich selbst
+(`nomill.py` erkennt EtherCAT oder den Echtzeitkern). Nach einer Änderung am G-Code genügt `guide/tune.py plan`: Es prüft Positionen, Vorschübe und das Ende des
+Programms gegen `REACH` in `runner.py`, in Millisekunden.
+
+Auf einem anderen Rechner, in `tuning/`: `python3 -m unittest discover -s guide/tests` (etwa 3 Minuten) und `python3 test_write_params.py`. Der ganze Ablauf gegen die
+Simulation: `GUIDE_E2E=1` (etwa 12 Minuten), nur Feedforward: `GUIDE_E2E=feedforward`.

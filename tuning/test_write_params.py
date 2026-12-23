@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 """Tests of write_params.py and the approval hook against simulated drives:  python3 test_write_params.py"""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import nomill  # noqa: E402,F401  no tests on the mill's computer
+
 import json
 import os
 import subprocess

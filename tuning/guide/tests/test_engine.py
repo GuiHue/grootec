@@ -2,6 +2,11 @@
 
     python3 -m unittest discover -s tuning/guide/tests
 """
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import nomill  # noqa: E402,F401  no tests on the mill's computer
+
 import contextlib
 import copy
 import importlib
@@ -27,7 +32,7 @@ MAX_STEPS = 400
 
 
 def drive_params(x=None, y=None):
-    base = {p: 0 for p in PARAMS}
+    base = {p: 0 for p in engine.names("2dof")}
     base |= {"P1.063": 100, "P2.031": 19, "P2.032": 3, "P2.090": 850, "P2.091": 1000, "P2.092": 1000, "P2.047": 1, "P2.094": 0x1090,
              "P3.018": 0x2000, **{hz: 1000 for hz, _ in NOTCHES}}
     x = {**base, "P1.037": 37.7, "P2.000": 56, "P2.004": 226, "P2.006": 36, "P2.089": 56, "P2.025": 3.4, "P2.049": 3.4,
@@ -104,10 +109,10 @@ class Plant:
 class Session:
     """Follows the steps like a user who types in exactly what is proposed."""
 
-    def __init__(self, params=None, plant=None, choices=None, limits=None):
+    def __init__(self, params=None, plant=None, choices=None, limits=None, mode=None):
         self.p, self.plant = copy.deepcopy(params or drive_params()), plant or Plant()
         self.choices = {"ff": "accept", "goal": "accept", "large": "run", "squared": "done"} | (choices or {})
-        self.ev = [{"type": "init", "engine": engine.ENGINE, "limits": limits or LIMITS}]
+        self.ev = [{"type": "init", "engine": engine.ENGINE, "limits": limits or LIMITS} | ({"mode": mode} if mode else {})]
         self.state = engine.fold(self.ev)
         self.steps, self.known = [], (None, None)
         self.after_set = lambda s: None
@@ -277,7 +282,7 @@ class Manual(unittest.TestCase):
                 for d in on:
                     if me.steps[-1]["stage"] == "MANUAL" and "P2.032" in me.steps[-1]["set"].get(d, {}):
                         before[d] = dict(me.p[d])
-                        me.p[d].update({p: 0 for p in engine.PARAMS if p not in ("P2.032", "P2.047") + engine.NOT_WRITABLE})
+                        me.p[d].update({p: 0 for p in me.p[d] if p not in ("P2.032", "P2.047") + engine.NOT_WRITABLE})
                 if "P2.032" in str(me.steps[-1]["set"]):
                     me.add({"type": "params", "drives": {q: dict(me.p[q]) for q in DRIVES}})
             s.after_set = drive
@@ -794,9 +799,9 @@ class Random(unittest.TestCase):
                 self.assertNotEqual(a, b)
                 self.assertEqual(engine.check_value(p, b), b)
                 after[d][p] = b
-        apart = {p for p in PARAMS if after["y1"][p] != after["y2"][p]}
+        apart = {p for p in s.p["x"] if after["y1"][p] != after["y2"][p]}
         if step["stage"] == "SETUP":                       # may still be about to remove a difference that was there
-            apart -= {p for p in PARAMS if before["y1"][p] != before["y2"][p] and p not in step["set"].get("y1", {})}
+            apart -= {p for p in s.p["x"] if before["y1"][p] != before["y2"][p] and p not in step["set"].get("y1", {})}
         self.assertEqual(apart, set(), step["title"])
         self.assertRegex(step["reason"], r"\w")
         if step["stage"] in ("SETUP", "MANUAL"):
@@ -1051,6 +1056,47 @@ class Lead(unittest.TestCase):
         self.assertFalse([x for x in s.steps if x["kind"] == "PROPOSE"])
 
 
+class Feedforward(unittest.TestCase):
+    """Sessions without 2DOF."""
+
+    def params(self):
+        p = drive_params(x={"P2.032": 0, "P2.000": 73, "P2.089": 90, "P2.006": 47}, y={"P2.032": 0, "P2.000": 60, "P2.006": 38})
+        for d, v in zip(DRIVES, (5, 7, 7)):
+            p[d]["P2.003"] = v
+        return p
+
+    def test_starts_without_2dof_and_with_equal_values(self):
+        s = Session(self.params(), mode="feedforward")
+        s.run(lambda t: t["record"] == "xy")
+        for d in DRIVES:
+            self.assertFalse(s.p[d]["P2.094"] & TWO_DOF)
+            self.assertEqual((s.p[d]["P2.002"], s.p[d]["P2.003"], s.p[d]["P2.026"]), (0, 5, 47 if d == "x" else 38))
+        self.assertEqual(len({s.p[d]["P2.000"] for d in DRIVES}), 1)
+        self.assertFalse([t for t in s.steps if (t["set"] or {}).get("x", {}).get("P2.094", [0, 0])[1] & TWO_DOF])
+
+    def test_rules_reach_the_end(self):
+        s = Session(self.params(), mode="feedforward")
+        s.run()
+        self.assertFalse(s.p["x"]["P2.094"] & TWO_DOF)
+        self.assertEqual({v["x"]["P2.002"][1] for v in (t["set"] for t in s.steps if t["stage"] == "FF") if "P2.002" in v.get("x", {})}, {50, 75, 90, 100})
+        self.assertGreater(s.p["x"]["P2.002"], 0)
+        self.assertEqual({s.p[d]["P2.089"] for d in DRIVES}, {90, 30})                  # without effect, so left alone
+
+    def test_claude_leads(self):
+        s = Session(self.params(), mode="feedforward")
+        s.add({"type": "lead", "who": "claude"})
+        s.run(lambda t: t["kind"] == "PROPOSE")
+        lead = s.step()["lead"]
+        self.assertIn("P2.003", lead["range"]["x"])
+        self.assertNotIn("P2.089", lead["range"]["x"])
+        self.assertTrue(engine.check_proposal(lead, {"two_dof": True, "set": {}}))
+        self.assertFalse(engine.check_proposal(lead, {"set": {"x": {"P2.002": 25}}}))
+
+    def test_ledgers_stay_apart(self):
+        s = Session()
+        self.assertIn("Feedforward", engine.admissible(s.state, {"type": "params", "drive": "x", "values": {"P2.003": 5}}))
+
+
 class Cli(unittest.TestCase):
     """tune.py with a stand-in for metrics.py: a "recording" is a small JSON file."""
 
@@ -1218,6 +1264,22 @@ class Cli(unittest.TestCase):
                 self.assertIn("Auffälligkeit", self.cli("step", d["plan"], "--write", code=2))
         self.assertEqual(json.loads(self.cli("next", "--json"))["kind"], "STOP")
         self.assertIn("keine Abweichung", self.cli("replay"))
+
+    def test_changed_program_is_refused_without_a_run(self):
+        import runner
+        text = runner.program_file("x").read_text(encoding="utf-8")
+        f = self.dir / "p.ngc"
+        with mock.patch.object(runner, "program_file", lambda _p: f):
+            for old, new, word in ((None, None, None), ("G53 G1 X334", "G53 G1 X90", "eingetragen"), ("G53 G1 X334", "G0 X334", "nicht prüfen"),
+                                   ("F600\n", "F20000\n", "Vorschub"), ("G53 G1 X10 Y10", "G53 G1 X10 Y10 Z-5", "letzten Zeilen")):
+                with self.subTest(new=new):
+                    self.assertIn(old or "", text)
+                    f.write_text(text.replace(old, new) if old else text, encoding="utf-8")
+                    if word:
+                        with self.assertRaisesRegex(runner.Problem, word):
+                            runner.check_program("x")
+                    else:
+                        runner.check_program("x")
 
     def test_programs_stay_in_the_area(self):
         import runner

@@ -50,7 +50,7 @@ LAG_K = 15.28e-3 * 56                    # lag = LAG_K / P2.089, from the X base
 
 def default_params():
     """The present machine. Values not known from it are the defaults of the manual."""
-    rest = {"P1.008": 0, "P1.036": 0, "P1.062": 0, "P1.063": 100, "P1.068": 0, "P2.002": 0, "P2.007": 0, "P2.026": 0,
+    rest = {"P1.008": 0, "P1.036": 0, "P1.062": 0, "P1.063": 100, "P1.068": 0, "P2.002": 0, "P2.003": 5, "P2.007": 0, "P2.026": 0,
             "P2.031": 19, "P2.032": 3, "P2.053": 0, "P2.090": 850, "P2.091": 1000, "P2.092": 1000,
             "P2.047": 0x0001, "P2.094": 0x1090, "P3.018": 0,
             "P2.023": 1000, "P2.024": 0, "P2.043": 1000, "P2.044": 0, "P2.045": 1000, "P2.046": 0,
@@ -264,7 +264,7 @@ def references(cmd, p):
         v = _diff(ref)
         vff, aff, vsign = v * p["P2.091"] / 1000, _diff(v) * p["P2.092"] / 1000, v
     else:
-        ref, v = cmd, _lowpass(_diff(cmd), 0.5e-3)
+        ref, v = cmd, _lowpass(_diff(cmd), p["P2.003"] * 1e-3 / 2.2)     # how P2.003 filters is assumed
         vff, aff = v * p["P2.002"] / 100, _lowpass(_diff(v), 0.5e-3) * p["P2.007"] / 100
         vsign = _lowpass(v, max(0.0, 1 - p["P2.002"] / 100) / max(p["P2.000"], 1))
     # sign of the speed, kept while standing; P1.063 sets how fast it is reached (4 ms at 100 % is assumed)
