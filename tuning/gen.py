@@ -166,9 +166,10 @@ for ax, tuned in TUNE.items():
             jb = sections[f"JOINT_{j}"]
             if ax == "xy" and j in tuned + [3]:
                 # homing as in the main config: Z up, Y1+Y2 together, then X. LinuxCNC's own lag limit is a little wider,
-                # so that the guard (0.5 mm + 40 ms * speed) stops first and can say why.
+                # so that the guard (0.5 mm + 40 ms * speed) stops first and can say why. Untuned, Y lags about 38 ms: when braking
+                # at 750 mm/s2 it is still 2 mm behind while LinuxCNC's limit has already shrunk to MIN_FERROR, so Y gets 4 mm.
                 if j in tuned:
-                    jb = setkey(setkey(jb, "FERROR", "12.0"), "MIN_FERROR", "2.0")
+                    jb = setkey(setkey(jb, "FERROR", "12.0"), "MIN_FERROR", "2.0" if j == 0 else "4.0")
             elif j in tuned:
                 jb = setkey(jb, "HOME_SEQUENCE", "-1" if len(tuned) > 1 else "1")
             else:
@@ -178,9 +179,9 @@ for ax, tuned in TUNE.items():
                 jb = "# NOT tuned in this config: homes in place, pinned by soft limits\n" + jb
             out += f"[JOINT_{j}]\n" + jb + "\n"
     (HERE / f"tune-{ax}.ini").write_text(out)
-    sh = HERE / f"run-{ax}.sh"
-    what = "axes X and Y" if ax == "xy" else f"axis {AX}"
-    sh.write_text(f'#!/bin/sh\n# Servo tuning, {what}\ncd "$(dirname "$0")" && exec linuxcnc tune-{ax}.ini "$@"\n')
-    sh.chmod(0o755)
+    if ax != "xy":                           # run-xy.sh is written by hand: it also loads the program of the waiting step
+        sh = HERE / f"run-{ax}.sh"
+        sh.write_text(f'#!/bin/sh\n# Servo tuning, axis {AX}\ncd "$(dirname "$0")" && exec linuxcnc tune-{ax}.ini "$@"\n')
+        sh.chmod(0o755)
 
 print("written:", ", ".join(["ethercat-tuning.xml"] + [f"tune-{a}.ini" for a in TUNE]))
