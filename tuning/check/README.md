@@ -43,6 +43,7 @@ Ausgewertet wird mit `guide/metrics.py`: Reibung, bewegte Masse, Nachlauf, Über
 
 - Die Toleranzen in toolcrib sind **geschätzt**. Fünf Checks an zwei, drei Tagen zeigen die echte Streuung, danach anpassen.
 - Ohne Zusatz wird nur ±100 mm um die Mitte gefahren: X 236 bis 436, Y 527 bis 727. Verschleiß außerhalb davon sieht nur `run --large`.
+- X misst wie beim Tuning bei Y50. Anders als dort fährt der Check danach nicht nach X10 Y10, das nächste Home All dauert also länger.
 - Die Motorgeber sehen kein Umkehrspiel und keine Riemendehnung.
 - Zwei Minuten Warmfahren sind ebenfalls eine Annahme. Ändert sich die Reibung noch deutlich zwischen zwei Checks direkt nacheinander, ist es zu kurz.
 
