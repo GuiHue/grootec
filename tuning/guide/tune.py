@@ -52,29 +52,29 @@ HERE = Path(__file__).resolve().parent
 SESSIONS = Path(os.environ.get("TUNE_SESSIONS") or HERE / "sessions")
 IGNORE = "# which session is current is a matter of this computer; reports are generated\n.current\n*/report.html\n*/.lock\n*/rounds/*.sent\n"
 FIRST = "0" * 64
-EXPLAIN = {"see": "Befund", "cause": "Ursache im Regelkreis", "why": "Warum hier drehen", "after": "Danach zu sehen oder zu hören"}      # required for every proposal of Claude
+EXPLAIN = {"see": "Finding", "cause": "Cause in the loop", "why": "Why turn this", "after": "What to see or hear afterwards"}      # required for every proposal of Claude
 # What a parameter does, in plain words. Printed with every plan that changes it.
 KNOBS = {
-    "P1.037": "Sagt dem Antrieb, wie schwer die Achse im Verhältnis zum Motor ist. Zu klein: Die Achse ist weicher als gerechnet. Zu groß: wirkt wie zu viel P2.004.",
-    "P2.004": "Wie hart der Motor eine falsche Drehzahl korrigiert. Höher: steifer, und P2.000 darf mit. Zu hoch: Pfeifen oder Brummen.",
-    "P2.006": "Räumt den Rest aus, den P2.004 stehen lässt, vor allem durch Reibung. Zu hoch: Die Achse schwingt nach.",
-    "P2.000": "Wie hart eine falsche Position korrigiert wird. Höher: Störungen und Reibung lenken weniger ab. Zu hoch gegenüber P2.004: Überschwingen, langsames Schaukeln.",
-    "P2.089": "Wie schnell die Achse dem Befehl folgt. Höher: weniger Nachlauf. Zu hoch: Überschwingen beim Anhalten. X und Y müssen gleich nachlaufen, sonst werden Kreise oval.",
-    "P2.025": "Filter gegen Resonanz. Kleiner Wert: weniger Verzögerung, der Regler hat mehr Reserve, aber hohe Töne kommen eher durch.",
-    "P2.049": "Filter der gemessenen Drehzahl. Kleiner Wert: weniger Verzögerung, der Regler hat mehr Reserve, aber mehr Rauschen im Motorstrom.",
-    "P1.062": "Zusätzliches Moment gegen Reibung beim Richtungswechsel. Höher: kleinere Beule. Zu hoch: Beule zur anderen Seite.",
-    "P2.002": "Gibt dem Lageregler die Geschwindigkeit vorab mit, nur ohne 2DOF. Höher: weniger Nachlauf. Zu hoch: Überschwingen.",
-    "P2.003": "Glättet die Vorsteuerung P2.002. Kleiner: Sie kommt früher, weniger Überschwingen beim Anhalten. Zu klein: rauer Lauf, Geräusch.",
-    "P2.091": "Vorsteuerung bei 2DOF. Kleiner: ruhiger beim Anfahren und Anhalten, dafür mehr Nachlauf.",
-    "P2.092": "Vorsteuerung bei 2DOF. Kleiner: ruhiger beim Anfahren und Anhalten, dafür mehr Nachlauf.",
-    "P2.094": "Schaltet unter anderem 2DOF: Das Folgen auf den Befehl und das Ausregeln von Störungen lassen sich dann getrennt einstellen.",
-    "P2.026": "Unterdrückt Störungen, zum Beispiel Reibung, wirkt nur ohne 2DOF. Höher: Störungen lenken weniger ab. Zu hoch: Die Achse schwingt nach.",
-    "P2.032": "Betriebsart der Verstärkungen. 0 = von Hand: Der Antrieb ändert nichts mehr von selbst.",
+    "P1.037": "Tells the drive how heavy the axis is compared with the motor. Too small: the axis is softer than calculated. Too large: acts like too much P2.004.",
+    "P2.004": "How hard the motor corrects a wrong speed. Higher: stiffer, and P2.000 may rise with it. Too high: whistling or humming.",
+    "P2.006": "Removes the rest that P2.004 leaves, mainly from friction. Too high: the axis keeps swinging afterwards.",
+    "P2.000": "How hard a wrong position is corrected. Higher: disturbances and friction deflect less. Too high compared with P2.004: overshoot, slow rocking.",
+    "P2.089": "How fast the axis follows the command. Higher: less lag. Too high: overshoot at the stop. X and Y must lag equally, otherwise circles become oval.",
+    "P2.025": "Filter against resonance. Small value: less delay, the loop has more margin, but high tones pass more easily.",
+    "P2.049": "Filter of the measured speed. Small value: less delay, the loop has more margin, but more noise in the motor current.",
+    "P1.062": "Extra torque against friction at the reversal. Higher: smaller bump. Too high: bump to the other side.",
+    "P2.002": "Gives the position loop the speed in advance, only without 2DOF. Higher: less lag. Too high: overshoot.",
+    "P2.003": "Smooths the feed-forward P2.002. Smaller: it comes earlier, less overshoot at the stop. Too small: rough running, noise.",
+    "P2.091": "Feed-forward with 2DOF. Smaller: calmer at start and stop, but more lag.",
+    "P2.092": "Feed-forward with 2DOF. Smaller: calmer at start and stop, but more lag.",
+    "P2.094": "Switches 2DOF, among other things: following the command and correcting disturbances can then be set separately.",
+    "P2.026": "Suppresses disturbances such as friction, only active without 2DOF. Higher: disturbances deflect less. Too high: the axis keeps swinging afterwards.",
+    "P2.032": "Mode of the gains. 0 = by hand: the drive changes nothing by itself any more.",
 }
 
 
 class Refused(Exception):
-    """Text for the user (German); nothing was stored."""
+    """Text for the user; nothing was stored."""
 
     def __init__(self, text, code=1):
         super().__init__(text)
@@ -100,7 +100,7 @@ def write_file(path, text):
     os.replace(tmp, path)
 
 
-MODE_NAME = {"2dof": "2DOF", "feedforward": "Feedforward, 2DOF aus"}
+MODE_NAME = {"2dof": "2DOF", "feedforward": "feed-forward, 2DOF off"}
 
 
 # ------------------------------------------------------------------ ledger
@@ -122,17 +122,17 @@ class Session:
         lines = data.split(b"\n")
         tail = lines.pop()
         if tail:
-            raise Refused(f"Die letzte Zeile von {self.path} ist unvollständig (Absturz oder Stromausfall beim Schreiben). Der Eintrag "
-                          "wurde nie bestätigt. 'guide/tune.py repair' legt den Rest beiseite, danach den letzten Befehl wiederholen.")
+            raise Refused(f"The last line of {self.path} is incomplete (crash or power failure while writing). The entry "
+                          "was never confirmed. 'guide/tune.py repair' puts the rest aside, then repeat the last command.")
         out, prev = [], FIRST
         for n, ln in enumerate(lines, 1):
             try:
                 ev = json.loads(ln)
                 h = ev.pop("hash")
             except (ValueError, KeyError, AttributeError):
-                raise Refused(f"Zeile {n} von {self.path} ist beschädigt. Bitte aus der Sicherung (git) wiederherstellen.") from None
+                raise Refused(f"Line {n} of {self.path} is damaged. Please restore it from the backup (git).") from None
             if ev.get("prev") != prev or h != sha(canonical(ev)) or ev.get("n") != n:
-                raise Refused(f"Zeile {n} von {self.path} wurde nachträglich verändert oder verschoben. Das Protokoll gilt nicht mehr.")
+                raise Refused(f"Line {n} of {self.path} was changed or moved afterwards. The ledger is no longer valid.")
             out.append(ev)
             prev = h
         self.prev = prev
@@ -150,9 +150,9 @@ class Session:
                 try:
                     text = p.read_bytes()
                 except OSError:
-                    raise Refused(f"Die Auswertung {p} fehlt. Bitte aus der Sicherung (git) wiederherstellen.") from None
+                    raise Refused(f"The evaluation {p} is missing. Please restore it from the backup (git).") from None
                 if sha(text) != ev["metrics_sha256"]:
-                    raise Refused(f"Die Auswertung {p} wurde nachträglich verändert. Bitte aus der Sicherung (git) wiederherstellen.")
+                    raise Refused(f"The evaluation {p} was changed afterwards. Please restore it from the backup (git).")
                 ev["metrics"] = json.loads(text)
         return out
 
@@ -168,7 +168,7 @@ class Session:
         after = engine.trace(engine.fold(evs + [ev]))
         stored = {k: v for k, v in ev.items() if k != "metrics"}
         stored |= {"n": len(evs) + 1, "t": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
-                   "prev": self.prev if evs else FIRST, "decision": sha(canonical(before["step"])) if before else None}
+                   "prev": self.prev if evs else FIRST, "asked": sha(canonical(engine.essence(before["step"]))) if before else None}
         stored["hash"] = sha(canonical(stored))
         data = (canonical(stored) + "\n").encode()
         fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
@@ -176,7 +176,7 @@ class Session:
             size = os.fstat(fd).st_size
             if os.write(fd, data) != len(data):
                 os.ftruncate(fd, size)
-                raise Refused("Der Eintrag konnte nicht vollständig geschrieben werden (Datenträger voll?). Es wurde nichts gespeichert.")
+                raise Refused("The entry could not be written completely (disk full?). Nothing was stored.")
             os.fsync(fd)
         finally:
             os.close(fd)
@@ -190,13 +190,13 @@ def current():
         name = ""
     s = Session(name)
     if not name or not s.path.exists():
-        raise Refused("Es ist keine Sitzung ausgewählt. Neu beginnen: guide/tune.py new <name>, wechseln: guide/tune.py use <name>.")
+        raise Refused("No session is selected. Begin a new one: guide/tune.py new <name>, switch: guide/tune.py use <name>.")
     return s
 
 
 def check_name(name):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,59}", name):
-        raise Refused("Der Name darf nur Buchstaben, Ziffern, - und _ enthalten.")
+        raise Refused("The name may only contain letters, digits, - and _.")
     return name
 
 
@@ -215,8 +215,8 @@ def evaluate(path):
     try:
         return metrics.evaluate(str(path))
     except metrics.Unusable as e:
-        raise Refused(f"AUFNAHME UNBRAUCHBAR: {e}\nEs wurde nichts gespeichert. Bitte dieselbe Aufnahme wiederholen.\n"
-                      "Hat die Maschine dabei laut gepfiffen oder gerüttelt: nicht wiederholen, sondern guide/tune.py abort --reason \"...\"", 2) from None
+        raise Refused(f"RECORDING UNUSABLE: {e}\nNothing was stored. Please repeat the same recording.\n"
+                      "If the machine whistled loudly or shook: don't repeat it, but guide/tune.py abort --reason \"...\"", 2) from None
 
 
 # ------------------------------------------------------------------ texts
@@ -241,14 +241,14 @@ def set_rows(change):
 
 def reason_text(reason):
     """An explained proposal with one line per part, any other reason as it is."""
-    for label in (*EXPLAIN.values(), "Vorhersage", "Die festen Regeln würden"):
+    for label in (*EXPLAIN.values(), "Prediction", "The fixed rules would"):
         reason = reason.replace(f" {label}: ", f"\n  {label}: ")
-    return "Grund: " + reason
+    return "Reason: " + reason
 
 
 def knobs_text(params):
     rows = [f"  {p}  {KNOBS[p]}" for p in PARAMS if p in params and p in KNOBS]
-    return ["", "Was diese Parameter tun:"] + rows if rows else []
+    return ["", "What these parameters do:"] + rows if rows else []
 
 
 def params_command(change):
@@ -266,53 +266,53 @@ def step_text(step):
     k = step["kind"]
     out = [f"{step['title']}   [{step['stage']}]", "", reason_text(step["reason"]), ""]
     if k in ("SET", "RECORD"):
-        out += ["Mit Claude: guide/tune.py plan  (zeigt Werte, Fahrbereich und den Befehl zur Freigabe)", "", "Von Hand:"]
+        out += ["With Claude: guide/tune.py plan  (shows values, travel and the command to approve)", "", "By hand:"]
     if k == "SET":
         change = step["set"]
         y = any(d in change for d in ("y1", "y2"))
-        out += ["1. Maschine AUS.", "2. Diese Werte in die Antriebe eintragen:", ""]
-        out += table(set_rows(change), ("Antrieb", "Parameter", "alt", "neu", "Bedeutung"))
+        out += ["1. Machine OFF.", "2. Enter these values in the drives:", ""]
+        out += table(set_rows(change), ("Drive", "Parameter", "alt", "neu", "Meaning"))
         out += knobs_text({p for c in change.values() for p in c})
-        out += ["", "3. Werte aus den Antrieben zurücklesen (Maschine bleibt aus):", "", "     guide/tune.py read", "",
-                "   Falls das nicht geht, in der Antriebssoftware ablesen und melden:", ""] + ["     " + c for c in params_command(change)]
+        out += ["", "3. Read the values back from the drives (machine stays off):", "", "     guide/tune.py read", "",
+                "   If that doesn't work, read them off in the drive software and report them:", ""] + ["     " + c for c in params_command(change)]
         out += [""]
         if y:
-            out += ["   ACHTUNG Portal: Die Maschine bleibt AUS, bis Y1 UND Y2 beide fertig sind."]
+            out += ["   CAUTION, gantry: the machine stays OFF until Y1 AND Y2 are both finished."]
             if len([d for d in ("y1", "y2") if d in change]) == 1:
                 d = "y1" if "y1" in change else "y2"
-                out += [f"   Offen ist noch {NAME[d]}."]
+                out += [f"   Still open: {NAME[d]}."]
         if not step["record"]:
-            out += ["4. Maschine bleibt AUS. Es folgt noch ein Schritt: guide/tune.py next"]
+            out += ["4. The machine stays OFF. One more step follows: guide/tune.py next"]
         else:
-            out += ["4. Erst wenn keine Abweichung angezeigt wird: Maschine EIN."]
-            out += [f"5. Danach folgt eine Aufnahme mit Programm '{step['record']}'."]
+            out += ["4. Only when no deviation is shown: machine ON."]
+            out += [f"5. Then a recording with program '{step['record']}' follows."]
     elif k == "RECORD":
         p = step["record"]
-        out += ["1. In einem zweiten Terminal die Aufzeichnung starten:", "", f"     cd {HERE.parent}", f"     ./record.sh {p}", "",
-                f"2. In LinuxCNC (gestartet mit ./run-xy.sh) nc/guide_{p}.ngc laden und starten. Vorschub-Override 100 %. Hand am Not-Aus.",
-                "3. Hinhören: Pfeift oder brummt etwas? Bei lautem Pfeifen oder Rütteln Not-Aus, dann: guide/tune.py abort --reason \"...\"", "4. Nach dem Programmende auswerten:", "",
-                "     guide/tune.py add <Datei> --noise yes|no"]
+        out += ["1. Start the recording in a second terminal:", "", f"     cd {HERE.parent}", f"     ./record.sh {p}", "",
+                f"2. In LinuxCNC (started with ./run-xy.sh) load and start nc/guide_{p}.ngc. Feed override 100 %. Hand on the E-stop.",
+                "3. Listen: does anything whistle or hum? On loud whistling or shaking E-stop, then: guide/tune.py abort --reason \"...\"", "4. Evaluate after the end of the program:", "",
+                "     guide/tune.py add <file> --noise yes|no"]
     elif k == "ANALYSIS":
-        out += ["1. LinuxCNC schließen. Not-Aus in Reichweite: Die Analyse regt den Motor kurz selbst an, X muss frei stehen, nahe der Mitte.",
-                "2. ASDA-Soft mit dem Antrieb X verbinden, System Analysis öffnen.",
-                "3. Analysis Type '[1]: Speed Open-loop', Haken bei 'Enable Low Frequency Analysis', Rated Current 50 %, dann Run.",
-                "4. Screenshot vom ganzen Fenster: links die Parameter (A-Line), rechts beide Kurven, unten Gain Margin und Phase Margin.",
-                "5. Einmalig sinnvoll, nicht nötig: Screenshot der 'Inertia (Weight) Estimation' von X (JL/JM), als Gegenprobe zur Aufnahme.", "",
-                "     guide/tune.py analysis x --image <Bild> --gm <dB> --pm <Grad> --fc <Hz> --fp <Hz> --shown P2.004=.. P2.006=.. P1.037=.. [--peak 2700:-15] [--inertia 38.3]",
+        out += ["1. Close LinuxCNC. E-stop within reach: the analysis briefly excites the motor itself, X must stand free, near the middle.",
+                "2. Connect ASDA-Soft to the drive of X, open System Analysis.",
+                "3. Analysis Type '[1]: Speed Open-loop', tick 'Enable Low Frequency Analysis', Rated Current 50 %, then Run.",
+                "4. Screenshot of the whole window: the parameters on the left (A-Line), both curves on the right, Gain Margin and Phase Margin at the bottom.",
+                "5. Useful once, not required: screenshot of the 'Inertia (Weight) Estimation' of X (JL/JM), as a cross-check of the recording.", "",
+                "     guide/tune.py analysis x --image <image> --gm <dB> --pm <deg> --fc <Hz> --fp <Hz> --shown P2.004=.. P2.006=.. P1.037=.. [--peak 2700:-15] [--inertia 38.3]",
                 "", "gm = Gain Margin, pm = Phase Margin, fc = Gain Crossover Frequency, fp = Phase Crossover Frequency.",
-                "Ohne Screenshot weiter: guide/tune.py analysis x --skip \"Grund\""]
+                "Without a screenshot: guide/tune.py analysis x --skip \"reason\""]
     elif k == "READ":
-        out += ["Maschine AUS lassen.", "", "     guide/tune.py read", "", "liest alle Antriebe über EtherCAT aus. Es fehlen:", ""]
+        out += ["Leave the machine OFF.", "", "     guide/tune.py read", "", "reads all drives over EtherCAT. Missing:", ""]
         out += ["  " + c for c in step["checks"]]
-        out += ["", "Falls das nicht geht: in der Antriebssoftware ablesen und melden, zum Beispiel: guide/tune.py params x P2.000=56 P2.004=226 P1.037=37.7 P2.094=0x1090",
-                "y steht für Y1 und Y2 zusammen, aber nur, wenn beide Antriebe wirklich denselben Wert zeigen."]
+        out += ["", "If that doesn't work: read them off in the drive software and report them, for example: guide/tune.py params x P2.000=56 P2.004=226 P1.037=37.7 P2.094=0x1090",
+                "y means Y1 and Y2 together, but only if both drives really show the same value."]
     elif k == "PROPOSE":
         out += lead_text(step["lead"])
     if k in ("STOP", "GATE", "DONE", "WAIT", "PROPOSE"):
         out += ["  - " + c for c in step["checks"]]
     if k == "GATE":
         g = step["gate"]
-        out += ["", "Entscheiden mit:"] + [f"     guide/tune.py approve {g['name']} {c}" for c in g["choices"]]
+        out += ["", "Decide with:"] + [f"     guide/tune.py approve {g['name']} {c}" for c in g["choices"]]
     if k == "DONE":
         out += [""]
     return out
@@ -325,17 +325,17 @@ def rule_text(rule):
 
 
 def lead_text(lead):
-    rows = [(NAME[g], p, show(p, lead["base"][g][p]), f"{show(p, lo)} bis {show(p, hi)}", PARAMS[p][3])
+    rows = [(NAME[g], p, show(p, lead["base"][g][p]), f"{show(p, lo)} to {show(p, hi)}", PARAMS[p][3])
             for g, c in lead["range"].items() for p, (lo, hi) in c.items()]
     c = engine.LEAD
-    return ["In diesem Schritt erlaubt:", ""] + table(rows, ("Achse", "Parameter", "jetzt", "erlaubt", "Bedeutung")) + [
-        "", f"Höchstens {c['params']} Parameter je Schritt (P2.025 und P2.049 zählen zusammen). P2.004 × (1 + P1.037) steigt höchstens um {de(100 * c['gain'] - 100, 0)} %"
-        + "".join(f", {NAME[g]} höchstens bis {de(v, 0)}" for g, v in lead["gain_max"].items() if v < 1e8) + ".",
-        f"Saubere Aufnahmen, zu denen es zurück geht: {', '.join(map(str, lead['proven']))}. Noch erlaubte Auffälligkeiten: {lead['trouble_left']}.", "",
-        "Die festen Regeln würden: " + rule_text(lead["rule"]), "  Grund: " + lead["rule"]["reason"], "",
-        "     guide/tune.py propose x:P2.004=... --predict lag_x=... --see \"Befund\" --cause \"Ursache\" --why \"warum dieser Parameter\" --after \"was danach zu sehen oder zu hören ist\"",
-        f"     Vorhersagen: {', '.join(engine.PREDICT)} (ms, µm, %, % des Ziels)",
-        "     guide/tune.py propose --back <Aufnahme> | --done, jeweils mit --reason" + ("" if lead["part"] != "xy" else ", oder --two-dof on|off, erklärt wie Werte"), ""]
+    return ["Allowed in this step:", ""] + table(rows, ("Axis", "Parameter", "now", "allowed", "Meaning")) + [
+        "", f"At most {c['params']} parameters per step (P2.025 and P2.049 count as one). P2.004 × (1 + P1.037) rises by at most {de(100 * c['gain'] - 100, 0)} %"
+        + "".join(f", {NAME[g]} to at most {de(v, 0)}" for g, v in lead["gain_max"].items() if v < 1e8) + ".",
+        f"Clean recordings to go back to: {', '.join(map(str, lead['proven']))}. Trouble still allowed: {lead['trouble_left']}.", "",
+        "The fixed rules would: " + rule_text(lead["rule"]), "  Reason: " + lead["rule"]["reason"], "",
+        "     guide/tune.py propose x:P2.004=... --predict lag_x=... --see \"finding\" --cause \"cause\" --why \"why this parameter\" --after \"what to see or hear afterwards\"",
+        f"     Predictions: {', '.join(engine.PREDICT)} (ms, µm, %, % of the goal)",
+        "     guide/tune.py propose --back <recording> | --done, each with --reason" + ("" if lead["part"] != "xy" else ", or --two-dof on|off, explained like values"), ""]
 
 
 def param_table(params):
@@ -344,8 +344,8 @@ def param_table(params):
         v = [params[d].get(p) for d in DRIVES]
         if p in engine.FF_ONLY and v == [None] * 3:
             continue
-        rows.append((p, *[show(p, x) for x in v], spec[3] + ("   <-- Y1 und Y2 verschieden!" if v[1] != v[2] else "")))
-    return table(rows, ("Parameter", "X", "Y1", "Y2", "Bedeutung"))
+        rows.append((p, *[show(p, x) for x in v], spec[3] + ("   <-- Y1 and Y2 differ!" if v[1] != v[2] else "")))
+    return table(rows, ("Parameter", "X", "Y1", "Y2", "Meaning"))
 
 
 def record_text(t, goals):
@@ -356,16 +356,16 @@ def record_text(t, goals):
         if a:
             rows.append((NAME[d], de(a["lag_ms"], 2), de(a.get("overshoot_um")), de(a["vib_pct"]), de(a["peak_torque_pct"], 0),
                          de(a.get("friction_pct")), de(a.get("inertia_ratio"))))
-    out = [f"Aufnahme {t['n']}, Programm {t['program']}"]
+    out = [f"Recording {t['n']}, program {t['program']}"]
     if rows:
         out += table([[c if c != "?" else "-" for c in r] for r in rows],
-                     ("Achse", "Nachlauf ms", "Überschwingen µm", "Schwingung %", "Spitzenmoment %", "Reibung %", "Trägheit"))
+                     ("Axis", "Lag ms", "Overshoot µm", "Vibration %", "Peak torque %", "Friction %", "Inertia"))
     y = m.get("gantry") or {}
     if y.get("skew_um") is not None:
-        out.append(f"  Portal: Y1 und Y2 laufen bis {de(y['skew_um'])} µm auseinander.")
+        out.append(f"  Gantry: Y1 and Y2 drift up to {de(y['skew_um'])} µm apart.")
     if y.get("fight_pct") is not None:
-        out.append(f"  Portal: Y1 und Y2 drücken mit {de(abs(y['fight_pct']))} % gegeneinander."
-                   + (" Das ist Mechanik (Ausrichtung, HOME_OFFSET), kein Reglerwert." if abs(y["fight_pct"]) > 15 else ""))
+        out.append(f"  Gantry: Y1 and Y2 push against each other with {de(abs(y['fight_pct']))} %."
+                   + (" That is mechanics (alignment, HOME_OFFSET), not a gain." if abs(y["fight_pct"]) > 15 else ""))
     items = [(i, engine.goal_for(i["feed"], goals)) for i in engine.contour_items(m)]
     if items:
         sc, worst = engine.score(m, goals)
@@ -373,11 +373,11 @@ def record_text(t, goals):
             v = [i for i, h in items if h == g]
             if v:
                 w = max(v, key=lambda i: i["um"])
-                out.append(f"  Bahnfehler bis F{g['feed']}: {de(w['um'])} µm, Ziel {de(g['um'], 0)} µm"
-                           + (" erreicht" if w["um"] <= g["um"] else f" NICHT erreicht ({w['what']})"))
-    out += ["  AUFFÄLLIG: " + x for x in t["trouble"]] or ["  Keine Auffälligkeit."]
+                out.append(f"  Contour error up to F{g['feed']}: {de(w['um'])} µm, goal {de(g['um'], 0)} µm"
+                           + (" reached" if w["um"] <= g["um"] else f" NOT reached ({w['what']})"))
+    out += ["  TROUBLE: " + x for x in t["trouble"]] or ["  No trouble."]
     for n in m.get("notes") or []:
-        out.append("  Hinweis der Auswertung: " + str(n))
+        out.append("  Note from the evaluation: " + str(n))
     return out
 
 
@@ -389,25 +389,25 @@ def deviations(before, after, drives, given):
             old, want = before["params"][d].get(p), step["set"].get(d, {}).get(p)
             if want:
                 ok = v == want[1]
-                txt = "wie vorgesehen" if ok else (f"noch der alte Wert, vorgesehen ist {show(p, want[1])}" if v == want[0] else
-                                                   f"ABWEICHUNG, vorgesehen ist {show(p, want[1])}")
+                txt = "as planned" if ok else (f"still the old value, planned is {show(p, want[1])}" if v == want[0] else
+                                                   f"DEVIATION, planned is {show(p, want[1])}")
             elif old is None or step["kind"] == "READ":
                 ok, txt = True, "eingetragen"
             elif old == v:
-                ok, txt = True, "unverändert"
+                ok, txt = True, "unchanged"
             else:
                 target = step["kind"] == "WAIT"
-                ok, txt = target, f"geändert, vorher {show(p, old)}" + ("" if target else ". Das war NICHT vorgesehen")
+                ok, txt = target, f"changed, before {show(p, old)}" + ("" if target else ". That was NOT planned")
             bad |= not ok
             out.append((NAME[d], p, show(p, v), ("" if ok else "!! ") + txt))
-    lines = table(out, ("Antrieb", "Parameter", "Wert", "")) if out else []
+    lines = table(out, ("Drive", "Parameter", "Value", "")) if out else []
     diff = [p for p in PARAMS if after["params"]["y1"].get(p) != after["params"]["y2"].get(p)]
     diff = [p for p in diff if p in after["params"]["y1"] and p in after["params"]["y2"]]
     if diff:
         bad = bad or not any(d in after["step"]["set"] for d in ("y1", "y2"))
-        lines += ["", "!! Y1 UND Y2 SIND VERSCHIEDEN: " + ", ".join(
+        lines += ["", "!! Y1 AND Y2 DIFFER: " + ", ".join(
             f"{p} ({show(p, after['params']['y1'][p])} / {show(p, after['params']['y2'][p])})" for p in diff),
-            "!! MASCHINE AUS LASSEN, bis beide gleich sind."]
+            "!! LEAVE THE MACHINE OFF until both are equal."]
     if after["step"]["kind"] == "WAIT":
         bad = True
         lines += ["", "!! " + after["step"]["title"] + ".", "!! " + after["step"]["reason"]]
@@ -419,7 +419,7 @@ def deviations(before, after, drives, given):
 def cmd_new(o):
     s = Session(check_name(o.name))
     if s.dir.exists():
-        raise Refused(f"Die Sitzung '{o.name}' gibt es schon. Wechseln mit: guide/tune.py use {o.name}")
+        raise Refused(f"The session '{o.name}' already exists. Switch with: guide/tune.py use {o.name}")
     limits = json.loads((HERE / "limits.json").read_text(encoding="utf-8"))
     (s.dir / "metrics").mkdir(parents=True)
     if not (SESSIONS / ".gitignore").exists():
@@ -427,24 +427,24 @@ def cmd_new(o):
     _, t = s.append([], {"type": "init", "engine": engine.ENGINE, "limits": limits, **({} if o.rules else {"lead": "claude"}),
                          **({"mode": o.mode} if o.mode != "2dof" else {})})
     write_file(SESSIONS / ".current", o.name + "\n")
-    return [f"Sitzung '{o.name}' angelegt.", "", *step_text(t["step"])], {"session": o.name, "step": t["step"]}, 0
+    return [f"Session '{o.name}' created.", "", *step_text(t["step"])], {"session": o.name, "step": t["step"]}, 0
 
 
 def cmd_use(o):
     s = Session(check_name(o.name))
     if not s.path.exists():
         have = sorted(p.parent.name for p in SESSIONS.glob("*/events.jsonl"))
-        raise Refused(f"Die Sitzung '{o.name}' gibt es nicht. Vorhanden: {', '.join(have) or 'keine'}.")
+        raise Refused(f"There is no session '{o.name}'. Available: {', '.join(have) or 'none'}.")
     write_file(SESSIONS / ".current", o.name + "\n")
-    return [f"Sitzung '{o.name}' ist jetzt aktiv."], {"session": o.name}, 0
+    return [f"Session '{o.name}' is now active."], {"session": o.name}, 0
 
 
 def cmd_status(o):
     s = current()
     t = engine.trace(engine.fold(s.events()))
     step = t["step"]
-    out = [f"Sitzung {s.name} ({MODE_NAME[t['mode']]}), Stufe {step['stage']}, nächster Schritt: {step['title']}",
-           "Ziele: " + ", ".join(f"{de(g['um'], 0)} µm bis F{g['feed']}" for g in t["goals"]), "", *param_table(t["params"])]
+    out = [f"Session {s.name} ({MODE_NAME[t['mode']]}), stage {step['stage']}, next step: {step['title']}",
+           "Goals: " + ", ".join(f"{de(g['um'], 0)} µm up to F{g['feed']}" for g in t["goals"]), "", *param_table(t["params"])]
     last = {}
     for r in t["timeline"]:
         if r["type"] == "record":
@@ -453,7 +453,7 @@ def cmd_status(o):
         out += ["", *record_text(r, t["goals"])]
     for g, c in t["caps"].items():
         names = {"gain": "P2.004 × (1 + P1.037)"}
-        out += [f"Grenze {NAME[g]}: {names.get(k, k)} unter {de(v, 0)}" for k, v in c.items()]
+        out += [f"Limit {NAME[g]}: {names.get(k, k)} below {de(v, 0)}" for k, v in c.items()]
     return out, {"session": s.name, **{k: t[k] for k in ("step", "params", "goals", "caps")}}, 0
 
 
@@ -473,17 +473,17 @@ def cmd_params(o):
         try:
             lines = Path(o.file).read_text(encoding="utf-8").splitlines()
         except (OSError, UnicodeDecodeError):
-            raise Refused(f"Die Datei {o.file} lässt sich nicht lesen.") from None
+            raise Refused(f"The file {o.file} can't be read.") from None
         values += ["=".join(re.split(r"\s*[=;:\s]\s*", ln.split("#")[0].strip(), maxsplit=1)) for ln in lines if ln.split("#")[0].strip()]
     if not values:
-        raise Refused("Keine Werte angegeben. Schreibweise: P2.004=226, oder --file mit einer Zeile je Parameter.")
+        raise Refused("No values given. Write them as P2.004=226, or --file with one line per parameter.")
     for a in values:
         m = re.fullmatch(r"[Pp](\d)[.-](\d{1,3})=(.+)", a)
         if not m:
-            raise Refused(f"'{a}' verstehe ich nicht. Schreibweise: P2.004=226")
+            raise Refused(f"I don't understand '{a}'. Write it as P2.004=226")
         p = f"P{m[1]}.{int(m[2]):03d}"
         if p in given:
-            raise Refused(f"{p} ist doppelt angegeben.")
+            raise Refused(f"{p} is given twice.")
         given[p] = engine.parse_value(p, m[3])
     with s.lock():
         evs = s.events()
@@ -494,13 +494,13 @@ def cmd_params(o):
     lines, bad = deviations(before, after, engine.GROUPS.get(o.drive, (o.drive,)), given)
     step = after["step"]
     if after["timeline"][-1:] and any(t["type"] == "restart" for t in after["timeline"][len(before["timeline"]):]):
-        lines += ["", "Als bewusste Abweichung eingetragen. Die Messung beginnt mit diesen Werten von vorn."]
+        lines += ["", "Entered as a deliberate deviation. The measurement begins again with these values."]
     if step["kind"] == "SET":
-        lines += ["", "Noch offen: " + ", ".join(f"{NAME[d]} {p} = {show(p, v[1])}" for d, c in step["set"].items() for p, v in c.items()),
-                  "Maschine AUS lassen."]
+        lines += ["", "Still open: " + ", ".join(f"{NAME[d]} {p} = {show(p, v[1])}" for d, c in step["set"].items() for p, v in c.items()),
+                  "Leave the machine OFF."]
     elif not bad:
-        lines += ["", "Keine Abweichung." + (" Maschine darf eingeschaltet werden." if step["kind"] == "RECORD" else "")]
-    return lines + ["Weiter mit: guide/tune.py next"], {"deviates": bad, "step": step}, 3 if bad else 0
+        lines += ["", "No deviation." + (" The machine may be switched on." if step["kind"] == "RECORD" else "")]
+    return lines + ["Continue with: guide/tune.py next"], {"deviates": bad, "step": step}, 3 if bad else 0
 
 
 READER_UNIT = {"P2.091": 10, "P2.092": 10, "P2.090": 1000, "P1.008": 0.1}      # ledger = reader * this: %, %, -, ms there; raw steps here
@@ -536,7 +536,7 @@ def read_drives(save=None, mode="2dof"):
             out = from_reader(json.loads(text), mode)
         except (OSError, subprocess.TimeoutExpired, ValueError) as e:
             why = (r.stderr.strip() or str(e)) if isinstance(e, FileNotFoundError) and "r" in locals() else str(e)
-            raise Refused(f"Die Antriebe lassen sich nicht auslesen: {why}\nDie Werte stattdessen mit 'guide/tune.py params' melden.", 4) from None
+            raise Refused(f"The drives can't be read: {why}\nReport the values with 'guide/tune.py params' instead.", 4) from None
     if save:
         write_file(Path(save), text)
     return out
@@ -544,7 +544,7 @@ def read_drives(save=None, mode="2dof"):
 
 def ledger_rows(ledger, drives):
     """Values in the drives that differ from the ledger."""
-    return [f"{NAME[d]} {p}: im Antrieb {show(p, v)}, im Protokoll {show(p, ledger[d].get(p))}"
+    return [f"{NAME[d]} {p}: {show(p, v)} in the drive, {show(p, ledger[d].get(p))} in the ledger"
             for d in DRIVES for p, v in drives[d].items() if ledger[d].get(p) != v]
 
 
@@ -557,31 +557,31 @@ def cmd_read(o):
         mode = "2dof"
     drives, missing = read_drives(o.save, mode)
     pairs = [p for p in PARAMS if p in drives["y1"] and p in drives["y2"] and drives["y1"][p] != drives["y2"][p]]
-    lines = ["!! Y1 UND Y2 SIND VERSCHIEDEN: " + ", ".join(f"{p} ({show(p, drives['y1'][p])} / {show(p, drives['y2'][p])})" for p in pairs),
-             "!! MASCHINE AUS LASSEN, bis beide gleich sind."] if pairs else []
+    lines = ["!! Y1 AND Y2 DIFFER: " + ", ".join(f"{p} ({show(p, drives['y1'][p])} / {show(p, drives['y2'][p])})" for p in pairs),
+             "!! LEAVE THE MACHINE OFF until both are equal."] if pairs else []
     if o.check:                                   # before a recording: change nothing
         try:
             ledger = engine.fold(current().events())["params"]
         except Refused:
-            return lines + ["Keine Sitzung aktiv, geprüft wurde nur Y1 gegen Y2."], {"differences": pairs}, 3 if pairs else 0
+            return lines + ["No active session, only Y1 against Y2 was checked."], {"differences": pairs}, 3 if pairs else 0
         rows = ledger_rows(ledger, drives)
         lines += ["!! " + r for r in rows]
         if rows:
-            lines += ["Im Antrieb stehen andere Werte als im Protokoll. Zuerst: guide/tune.py read"]
+            lines += ["The drives hold other values than the ledger. First: guide/tune.py read"]
         if missing:
-            lines += ["Nicht lesbar: " + ", ".join(missing)]
+            lines += ["Not readable: " + ", ".join(missing)]
         bad = bool(rows or pairs)
-        return lines or ["Antriebe geprüft: Werte wie im Protokoll, Y1 und Y2 gleich."], {"differences": rows + pairs}, 3 if bad else 4 if missing else 0
+        return lines or ["Drives checked: values as in the ledger, Y1 and Y2 equal."], {"differences": rows + pairs}, 3 if bad else 4 if missing else 0
     s = current()
     with s.lock():
         evs = s.events()
         state = engine.fold(evs)
         kind = engine.decide(state)["kind"]
         if kind not in ("READ", "SET", "WAIT") and not ledger_rows(state["params"], drives):
-            return ["Unverändert, die Antriebe stehen wie im Protokoll.", "Weiter mit: guide/tune.py next"], {"deviates": False}, 0
+            return ["Unchanged, the drives hold what is in the ledger.", "Continue with: guide/tune.py next"], {"deviates": False}, 0
         given = {d: v for d, v in drives.items() if v}
         if not given:
-            raise Refused("Es kam kein einziger Wert zurück.", 4)
+            raise Refused("Not a single value came back.", 4)
         ev = {"type": "params", "drives": given, "source": "ethercat"}
         if o.note:
             ev["note"] = o.note
@@ -590,50 +590,50 @@ def cmd_read(o):
     for d in given:
         ls, b = deviations(before, after, (d,), given[d])
         bad |= b
-        rows += [x for x in ls if "vorgesehen" in x or "geändert" in x or "alte Wert" in x]
+        rows += [x for x in ls if "vorgesehen" in x or "changed" in x or "old value" in x]
     lines = rows + lines
     step = after["step"]
     if step["kind"] == "WAIT":
         lines += ["", "!! " + step["title"] + ".", "!! " + step["reason"]]
     if missing:
-        lines += ["", "Nicht lesbar, bitte mit 'guide/tune.py params' melden: " + ", ".join(missing)]
+        lines += ["", "Not readable, please report with 'guide/tune.py params': " + ", ".join(missing)]
     if not rows and not bad:
-        lines = [f"Alle Werte aus {len(given)} Antrieben eingetragen."] + lines
+        lines = [f"All values of {len(given)} drives entered."] + lines
     if step["kind"] == "RECORD" and not bad and not pairs:
-        lines += ["", "Keine Abweichung. Maschine darf eingeschaltet werden."]
+        lines += ["", "No deviation. The machine may be switched on."]
     else:
-        lines += ["", "Maschine AUS lassen."]
-    return lines + ["Weiter mit: guide/tune.py next"], {"deviates": bad, "step": step}, 3 if bad else 0
+        lines += ["", "Leave the machine OFF."]
+    return lines + ["Continue with: guide/tune.py next"], {"deviates": bad, "step": step}, 3 if bad else 0
 
 
 def cmd_add(o):
     s, path = current(), Path(o.csv)
     if not path.is_file():
-        raise Refused(f"Die Datei {path} gibt es nicht.")
+        raise Refused(f"There is no file {path}.")
     with s.lock():
         evs = s.events()
         digest = file_sha(path)
         void = {e["index"] for e in evs if e["type"] == "void"}
         for e in evs:
             if e["type"] == "record" and e["sha256"] == digest and e["n"] not in void:
-                raise Refused(f"Diese Datei ist schon als Aufnahme {e['n']} eingetragen. Jede Aufnahme muss ein eigener Lauf sein.")
+                raise Refused(f"This file is already entered as recording {e['n']}. Every recording must be a run of its own.")
         # the file name carries the start time: a recording from before the last change shows other values
         when = re.search(r"(\d{8}-\d{6})\.csv$", path.name)
         changed = next((e["t"] for e in reversed(evs) if e["type"] == "params"), None)
         if when and changed:
             made = datetime.datetime.strptime(when[1], "%Y%m%d-%H%M%S")
             if made < datetime.datetime.fromisoformat(changed).replace(tzinfo=None):
-                raise Refused("Die Aufnahme ist älter als die letzte Meldung von Parametern und gehört darum nicht sicher zu den jetzigen "
-                              "Werten. Bitte neu aufnehmen.")
+                raise Refused("The recording is older than the last report of parameters, so it isn't certain that it belongs to the present "
+                              "values. Please record again.")
         side = path.with_suffix(".params.json")   # written by record.sh right before the recording
         if side.is_file():
             rows = ledger_rows(engine.fold(evs)["params"], from_reader(json.loads(side.read_text(encoding="utf-8")), s.mode())[0])
             if rows:
-                raise Refused("Während der Aufnahme standen andere Werte in den Antrieben als im Protokoll:\n  " + "\n  ".join(rows)
-                              + "\nZuerst 'guide/tune.py read', dann neu aufnehmen.")
+                raise Refused("During the recording the drives held other values than the ledger:\n  " + "\n  ".join(rows)
+                              + "\nFirst 'guide/tune.py read', then record again.")
         m = evaluate(path)
         if m["sha256"] != digest:
-            raise Refused("Die Datei hat sich während der Auswertung verändert. Läuft die Aufzeichnung noch?")
+            raise Refused("The file changed during the evaluation. Is the recording still running?")
         text = json.dumps(m, indent=1, ensure_ascii=False, allow_nan=False) + "\n"
         name = f"metrics/{len(evs) + 1:03d}-{m['program']}.json"
         ev = {"type": "record", "csv": rel(path), "sha256": digest, "program": m["program"], "version": m["version"],
@@ -650,7 +650,7 @@ def cmd_add(o):
     sent = upload(s)
     goals = after["goals"]
     r = next(t for t in after["timeline"] if t["type"] == "record" and t["n"] == len(evs) + 1)
-    return [*record_text(r, goals), *([sent] if sent else []), "", "Weiter mit: guide/tune.py next"], \
+    return [*record_text(r, goals), *([sent] if sent else []), "", "Continue with: guide/tune.py next"], \
         {"n": r["n"], "trouble": r["trouble"], "metrics": m, "step": after["step"]}, 0
 
 
@@ -678,7 +678,7 @@ def cmd_plan(o):
     t = engine.trace(engine.fold(s.events()))
     step = t["step"]
     if step["kind"] not in ("SET", "RECORD"):
-        raise Refused(f"Jetzt gibt es nichts zu planen, sondern: {step['title']}. Siehe guide/tune.py next")
+        raise Refused(f"There is nothing to plan now, but: {step['title']}. See guide/tune.py next")
     now, full, single = make_plan(step) if step["kind"] == "SET" else ([], True, [])
     changes = [f"{d}:{p}={reader_text(p, a)}:{reader_text(p, b)}" for d, p, a, b in now]
     for p in sorted(set(single)):                   # the writer wants both sides named, also where one is right already
@@ -699,24 +699,24 @@ def cmd_plan(o):
     write_file(path, json.dumps(plan, indent=1, ensure_ascii=False) + "\n")
     name = rel(path)
     out = [step["title"], "", reason_text(step["reason"]), ""]
-    out += table(set_rows({d: {p: [a, b] for q, p, a, b in now if q == d} for d in DRIVES}), ("Antrieb", "Parameter", "alt", "neu", "Bedeutung")) \
-        if now else ["Es wird kein Wert geändert."]
+    out += table(set_rows({d: {p: [a, b] for q, p, a, b in now if q == d} for d in DRIVES}), ("Drive", "Parameter", "alt", "neu", "Meaning")) \
+        if now else ["No value is changed."]
     out += knobs_text({p for _, p, _, _ in now})
     if run:
         a = run["area_abs_mm"]
-        out += ["", f"Danach EIN Testlauf: {run['program']}, bewegt {run['axes']}, höchstens {run['max_feed']}.",
-                f"Erlaubter Bereich, Maschinenkoordinaten: X {a['x'][0]:g} bis {a['x'][1]:g}, Y {a['y'][0]:g} bis {a['y'][1]:g}, Z bleibt oben.",
-                f"Vorher: {run['before']}.", "",
-                *(["1. LinuxCNC schließen (sonst wird nichts geschrieben)."] if now else []),
-                f"{'2' if now else '1'}. Freigabe für diesen Befehl geben:"]
+        out += ["", f"Then ONE test run: {run['program']}, moves {run['axes']}, at most {run['max_feed']}.",
+                f"Permitted area, machine coordinates: X {a['x'][0]:g} to {a['x'][1]:g}, Y {a['y'][0]:g} to {a['y'][1]:g}, Z stays at the top.",
+                f"Before: {run['before']}.", "",
+                *(["1. Close LinuxCNC (otherwise nothing is written)."] if now else []),
+                f"{'2' if now else '1'}. Approve this command:"]
         cmd = f"./guide/tune.py step {name} --write"
     else:
-        out += ["", "Danach bleibt die Maschine AUS." + ("" if full else " Der Rest dieses Schritts folgt mit dem nächsten Plan."), "",
-                "1. LinuxCNC schließen.", "2. Freigabe für diesen Befehl geben:"]
+        out += ["", "The machine stays OFF afterwards." + ("" if full else " The rest of this step follows with the next plan."), "",
+                "1. Close LinuxCNC.", "2. Approve this command:"]
         cmd = f"./write_params.py --plan {name} --write"
     out += ["", "     " + cmd, ""]
     if run:
-        out += [f"3. {'Danach ' if now else ''}Du startest: LinuxCNC mit ./run-xy.sh, F1, F2, Home All. Das Programm ist dann geladen, und du startest es."]
+        out += [f"3. {'Then ' if now else ''}YOU start LinuxCNC with ./run-xy.sh, F1, F2, Home All. The program is then loaded, and you start it."]
     else:
         out += ["3. guide/tune.py read"]
     return out, {"plan": name, "command": cmd, "changes": changes, "run": run}, 0
@@ -730,31 +730,31 @@ def cmd_step(o):
         program = Path(plan["run"]["program"]).stem.removeprefix("guide_") if plan.get("run") else None
         changes = plan["changes"]
     except (OSError, ValueError, KeyError, TypeError) as e:
-        raise Refused(f"Der Plan {path} lässt sich nicht lesen: {e!r}") from None
+        raise Refused(f"The plan {path} can't be read: {e!r}") from None
     if program not in runner.REACH:
-        raise Refused("Dieser Plan enthält keinen Testlauf. Nur Werte schreibt ./write_params.py --plan.")
+        raise Refused("This plan contains no test run. ./write_params.py --plan only writes values.")
     evs = s.events()
     step = engine.decide(engine.fold(evs))
     if plan.get("session") != s.name or plan.get("decision") != sha(canonical(step)):
-        raise Refused("Der Plan passt nicht mehr zum offenen Schritt. Neu planen: guide/tune.py plan")
+        raise Refused("The plan no longer fits the open step. Plan again: guide/tune.py plan")
 
     def say(text):
         print(text, file=sys.stderr, flush=True)
     try:
         runner.check_run_block(program, plan["run"])
         if changes and runner.Mill.running():
-            raise Refused("LinuxCNC läuft noch. Erst schließen, dann denselben Befehl noch einmal. Es wurde nichts geschrieben.")
+            raise Refused("LinuxCNC is still running. Close it first, then the same command again. Nothing was written.")
         if not o.write:
-            return ["Plan geprüft, er passt zum offenen Schritt. Es wurde nichts geschrieben und nichts bewegt."], {"ok": True}, 0
+            return ["Plan checked, it fits the open step. Nothing was written and nothing was moved."], {"ok": True}, 0
         if not runner.approved(path):
-            raise Refused("Keine Freigabe. Den Befehl genau so und allein ausführen, Claude Code im Hauptordner des Repositorys gestartet.")
+            raise Refused("No approval. Run the command exactly like this and on its own, with Claude Code started in the root folder of the repository.")
         if changes:
             out = path.with_suffix(".written.json")
             say(runner.write_values(path, out))
             lines, data, code = cmd_read(argparse.Namespace(save=None, check=False, note=None))
             say("\n".join(lines[:-1]))
             if code or data["step"]["kind"] != "RECORD" or data["step"]["record"] != program:
-                raise Refused("Nach dem Schreiben stehen nicht die geplanten Werte in den Antrieben. Kein Lauf. Weiter mit: guide/tune.py next", 3)
+                raise Refused("After writing, the drives don't hold the planned values. No run. Continue with: guide/tune.py next", 3)
     except runner.Problem as e:
         raise Refused(str(e)) from None
     base = {"type": "run", "plan": plan, "plan_sha256": file_sha(path), "program": program}
@@ -769,41 +769,41 @@ def cmd_step(o):
         if e.trip in (1, 2, 3):                     # the machine showed that these values don't work
             with s.lock():
                 s.append(s.events(), {"type": "abort", "program": program, "reason": str(e)})
-            raise Refused(f"{e}\nDas zählt als Auffälligkeit und ist eingetragen. LinuxCNC schließen, dann: guide/tune.py next", 2) from None
-        raise Refused(f"{e}\nDie Werte bleiben, der Lauf muss neu freigegeben werden: guide/tune.py plan", 2) from None
+            raise Refused(f"{e}\nThis counts as trouble and is entered. Close LinuxCNC, then: guide/tune.py next", 2) from None
+        raise Refused(f"{e}\nThe values stay, the run needs a new approval: guide/tune.py plan", 2) from None
     note(ok=True, csv=rel(csv), csv_sha256=file_sha(csv))
     lines, data, code = cmd_add(argparse.Namespace(csv=str(csv), noise="no"))
-    return ["Lauf beendet und ausgewertet, ohne gemeldetes Geräusch.", "", *lines, "Hat es gepfiffen oder gebrummt: guide/tune.py observe --noise yes"], data, code
+    return ["Run finished and evaluated, no noise reported.", "", *lines, "If it whistled or hummed: guide/tune.py observe --noise yes"], data, code
 
 
 def cmd_analysis(o):
     s = current()
     if o.skip:
-        return simple({"type": "analysis", "drive": o.drive, "values": None, "reason": o.skip}, "Ohne System Analysis weiter, eingetragen.")
+        return simple({"type": "analysis", "drive": o.drive, "values": None, "reason": o.skip}, "Going on without a System Analysis, entered.")
     if not o.image or None in (o.gm, o.pm, o.fc, o.fp) or not o.shown:
-        raise Refused("Es fehlen Angaben: --image, --gm, --pm, --fc, --fp und --shown (oder --skip \"Grund\").")
+        raise Refused("Missing: --image, --gm, --pm, --fc, --fp and --shown (or --skip \"reason\").")
     img = Path(o.image)
     if not img.is_file() or img.suffix.lower() not in (".png", ".jpg", ".jpeg"):
-        raise Refused(f"{img} ist kein Bild (.png oder .jpg).")
+        raise Refused(f"{img} is not an image (.png or .jpg).")
     shown = {}
     for a in o.shown:
         k, _, v = a.partition("=")
         shown[k.upper()] = engine.parse_value(k.upper(), v)
     for k in ("P2.004", "P2.006", "P1.037"):
         if k not in shown:
-            raise Refused(f"--shown braucht mindestens P2.004, P2.006 und P1.037, wie im Screenshot angezeigt. Es fehlt {k}.")
+            raise Refused(f"--shown needs at least P2.004, P2.006 and P1.037, as shown in the screenshot. {k} is missing.")
     peaks = []
     for a in o.peak or []:
         m = re.fullmatch(r"([\d.]+):(-?[\d.]+)", a)
         if not m:
-            raise Refused("--peak bitte als Frequenz:dB, zum Beispiel 2700:-15")
+            raise Refused("Please give --peak as frequency:dB, for example 2700:-15")
         peaks.append([float(m[1]), float(m[2])])
     with s.lock():
         evs = s.events()
         now = engine.fold(evs)["params"][o.drive]
-        bad = [f"{k}: im Bild {show(k, v)}, im Protokoll {show(k, now.get(k))}" for k, v in shown.items() if now.get(k) != v]
+        bad = [f"{k}: {show(k, v)} in the image, {show(k, now.get(k))} in the ledger" for k, v in shown.items() if now.get(k) != v]
         if bad:
-            raise Refused("Der Screenshot gehört zu anderen Werten als den jetzigen: " + "; ".join(bad) + ". Bitte neu messen.")
+            raise Refused("The screenshot belongs to other values than the present ones: " + "; ".join(bad) + ". Please measure again.")
         name = f"analysis/{len(evs) + 1:03d}-{o.drive}{img.suffix.lower()}"
         ev = {"type": "analysis", "drive": o.drive, "image": name, "image_sha256": file_sha(img), "shown": shown,
               "values": {"gm": o.gm, "pm": o.pm, "fc": o.fc, "fp": o.fp, "peaks": peaks, "inertia": o.inertia}}
@@ -813,7 +813,7 @@ def cmd_analysis(o):
         (s.dir / "analysis").mkdir(exist_ok=True)
         (s.dir / name).write_bytes(img.read_bytes())
         _, after = s.append(evs, ev)
-    return ["System Analysis eingetragen und Bild gespeichert.", "Weiter mit: guide/tune.py next"], {"step": after["step"]}, 0
+    return ["System Analysis entered and image stored.", "Continue with: guide/tune.py next"], {"step": after["step"]}, 0
 
 
 # ------------------------------------------------------------------ rounds for toolcrib (schema 1)
@@ -833,7 +833,7 @@ def round_doc(s, evs, n):
             "metrics": rec["metrics"], "goals": before["goals"], "noise": rec["noise"],
             "decision": last and {"stage": last["stage"], "title": last["title"], "reason": last["reason"], "changes": last["set"],
                                   **next(({"predict": v["predict"]} for v in before["verdicts"] if v["n"] == n), {})},
-            "approval": run and {"by": "Bediener, Freigabe in Claude Code", "at": run["t"], "text": run["plan"]["reason"]},
+            "approval": run and {"by": "Operator, approved in Claude Code", "at": run["t"], "text": run["plan"]["reason"]},
             "plots": None, "note": "; ".join(next(t for t in before["timeline"] if t["type"] == "record" and t["n"] == n)["trouble"])}
 
 
@@ -855,45 +855,45 @@ def upload(s):
             with urllib.request.urlopen(q, timeout=5):
                 mark.touch()
             done += 1
-        return f"toolcrib: {done} Runde(n) übertragen."
+        return f"toolcrib: {done} round(s) sent."
     except Exception as e:                       # noqa: BLE001 - offline, wrong token, wrong file: only worth a line
-        return f"toolcrib: nicht übertragen ({e}). Liegt lokal bereit, später: guide/tune.py upload"
+        return f"toolcrib: not sent ({e}). Kept here, later: guide/tune.py upload"
 
 
 def cmd_upload(o):
     text = upload(current())
-    return [text or "toolcrib ist nicht eingerichtet (~/.config/groot/toolcrib.json mit url und token)."], {"result": text}, 0
+    return [text or "toolcrib is not set up (~/.config/groot/toolcrib.json with url and token)."], {"result": text}, 0
 
 
 def simple(ev, text):
     s = current()
     with s.lock():
         _, after = s.append(s.events(), ev)
-    return [text, "Weiter mit: guide/tune.py next"], {"step": after["step"]}, 0
+    return [text, "Continue with: guide/tune.py next"], {"step": after["step"]}, 0
 
 
 def cmd_observe(o):
-    return simple({"type": "observe", "noise": o.noise == "yes", "note": o.note or ""}, "Beobachtung eingetragen.")
+    return simple({"type": "observe", "noise": o.noise == "yes", "note": o.note or ""}, "Observation entered.")
 
 
 def cmd_abort(o):
     step = engine.decide(engine.fold(current().events()))
     if step["kind"] != "RECORD":
-        raise Refused(f"Jetzt ist keine Aufnahme an der Reihe, sondern: {step['title']}.")
+        raise Refused(f"No recording is due now, but: {step['title']}.")
     return simple({"type": "abort", "program": step["record"], "reason": o.reason},
-                  "Abbruch eingetragen. Maschine AUS lassen, bis der nächste Schritt gelesen ist.")
+                  "Abort entered. Leave the machine OFF until you have read the next step.")
 
 
 def cmd_goal(o):
-    return simple({"type": "goal", "um": o.um, "feed": o.feed}, f"Ziel eingetragen: {de(o.um)} µm bis F{o.feed}.")
+    return simple({"type": "goal", "um": o.um, "feed": o.feed}, f"Goal entered: {de(o.um)} µm up to F{o.feed}.")
 
 
 def cmd_approve(o):
-    return simple({"type": "approve", "gate": o.gate, "choice": o.choice}, f"Entscheidung '{o.gate}' = '{o.choice}' eingetragen.")
+    return simple({"type": "approve", "gate": o.gate, "choice": o.choice}, f"Decision '{o.gate}' = '{o.choice}' entered.")
 
 
 def cmd_lead(o):
-    return simple({"type": "lead", "who": o.who}, "Ab dem nächsten Abschnitt wählt " + ("Claude die Werte." if o.who == "claude" else "das Skript die Werte nach festen Regeln."))
+    return simple({"type": "lead", "who": o.who}, "From the next part on " + ("Claude chooses the values." if o.who == "claude" else "the script chooses the values by fixed rules."))
 
 
 def cmd_propose(o):
@@ -901,23 +901,23 @@ def cmd_propose(o):
     for a in o.values:
         m = re.fullmatch(r"([xyXY]):[Pp](\d)[.-](\d{1,3})=(.+)", a)
         if not m:
-            raise Refused(f"'{a}' verstehe ich nicht. Schreibweise: x:P2.004=250 oder y:P2.089=60 (y = Y1 und Y2)")
+            raise Refused(f"I don't understand '{a}'. Write it as x:P2.004=250 or y:P2.089=60 (y = Y1 and Y2)")
         g, p = m[1].lower(), f"P{m[2]}.{int(m[3]):03d}"
         if p in new.setdefault(g, {}):
-            raise Refused(f"{g}:{p} ist doppelt angegeben.")
+            raise Refused(f"{g}:{p} is given twice.")
         new[g][p] = engine.parse_value(p, m[4])
     for a in o.predict or []:
         k, _, v = a.partition("=")
         try:
             predict[k] = float(v.replace(",", "."))
         except ValueError:
-            raise Refused(f"'{a}' verstehe ich nicht. Schreibweise: lag_x=14") from None
+            raise Refused(f"I don't understand '{a}'. Write it as lag_x=14") from None
     reason = " ".join((o.reason or "").split())
     if new or o.two_dof:
         parts = {k: " ".join((getattr(o, k) or "").split()) for k in EXPLAIN}
         missing = [f"--{k} ({EXPLAIN[k]})" for k, v in parts.items() if not v]
         if missing:
-            raise Refused("Zu diesem Vorschlag fehlt die Erklärung: " + ", ".join(missing) + ".")
+            raise Refused("This proposal lacks an explanation: " + ", ".join(missing) + ".")
         reason = " ".join([reason] * bool(reason) + [f"{EXPLAIN[k]}: {v if v[-1] in '.!?' else v + '.'}" for k, v in parts.items()])
     ev = {"type": "propose", "reason": reason}
     ev |= {"set": new} if new else {}
@@ -931,12 +931,12 @@ def cmd_propose(o):
         if step["kind"] == "PROPOSE":
             ev["rule"] = rule_text(step["lead"]["rule"])
         _, after = s.append(evs, ev)
-    return ["Vorschlag innerhalb der Grenzen, eingetragen. In den Antrieben ist noch nichts geändert.", "Weiter mit: guide/tune.py "
+    return ["Proposal within the limits, entered. Nothing has changed in the drives yet.", "Continue with: guide/tune.py "
             + ("plan" if after["step"]["kind"] in ("SET", "RECORD") else "next")], {"step": after["step"]}, 0
 
 
 def cmd_void(o):
-    return simple({"type": "void", "index": o.n, "reason": o.reason}, f"Aufnahme {o.n} ist ungültig und wird nicht mehr benutzt.")
+    return simple({"type": "void", "index": o.n, "reason": o.reason}, f"Recording {o.n} is void and no longer used.")
 
 
 def cmd_report(o):
@@ -945,38 +945,42 @@ def cmd_report(o):
     evs = s.events()
     path = s.dir / "report.html"
     write_file(path, report.render(s.name, evs, csv_path))
-    return [f"Bericht geschrieben: {path}"], {"report": str(path)}, 0
+    return [f"Report written: {path}"], {"report": str(path)}, 0
 
 
 def cmd_replay(o):
     s = current()
-    bad, evs = [], s.events()
+    bad, old, evs = [], 0, s.events()
     state = None
     for ev in evs:
         n = ev["n"]
         if state is None:
             if ev.get("engine") != engine.ENGINE:
-                bad.append(f"Die Sitzung entstand mit Regelversion {ev.get('engine')}, jetzt gilt {engine.ENGINE}.")
+                bad.append(f"The session was made with rule version {ev.get('engine')}, now {engine.ENGINE} applies.")
         else:
-            if sha(canonical(engine.decide(state))) != ev["decision"]:
-                bad.append(f"Ereignis {n}: Der vorher vorgeschlagene Schritt kommt heute anders heraus.")
+            if "asked" not in ev:                     # until Dec 23, 2026 the hash covered the German wording as well
+                old += 1
+            elif sha(canonical(engine.essence(engine.decide(state)))) != ev["asked"]:
+                bad.append(f"Event {n}: the step proposed before it comes out differently today.")
             no = engine.admissible(state, ev)
             if no:
-                bad.append(f"Ereignis {n}: nicht zulässig. {no}")
+                bad.append(f"Event {n}: not admissible. {no}")
         if ev["type"] == "record":
             p = csv_path(ev)
             if not p.is_file():
-                bad.append(f"Aufnahme {n}: Die Datei {p} fehlt, die Auswertung lässt sich nicht nachrechnen.")
+                bad.append(f"Recording {n}: the file {p} is missing, the evaluation can't be recalculated.")
             elif file_sha(p) != ev["sha256"]:
-                bad.append(f"Aufnahme {n}: Die Datei {p} wurde verändert.")
+                bad.append(f"Recording {n}: the file {p} was changed.")
             else:
                 try:
                     if canonical({**evaluate(p), "file": 0}) != canonical({**ev["metrics"], "file": 0}):
-                        bad.append(f"Aufnahme {n}: Die Auswertung ergibt heute andere Zahlen.")
+                        bad.append(f"Recording {n}: the evaluation gives other numbers today.")
                 except Refused as e:
-                    bad.append(f"Aufnahme {n}: {e}")
+                    bad.append(f"Recording {n}: {e}")
         state = engine.apply(state, ev, n)
-    out = ["!! " + b for b in bad] or [f"{len(evs)} Ereignisse nachgerechnet, keine Abweichung."]
+    out = ["!! " + b for b in bad] or [f"{len(evs)} events recalculated, no difference."]
+    if old:
+        out.append(f"{old} older events were stored with the German wording of their step: only that they were admissible was checked.")
     return out, {"events": len(evs), "differences": bad}, 1 if bad else 0
 
 
@@ -987,7 +991,7 @@ def cmd_repair(o):
         keep, _, tail = data.rpartition(b"\n")
         if not tail:
             s.raw()
-            return ["Das Protokoll ist in Ordnung."], {"repaired": False}, 0
+            return ["The ledger is in order."], {"repaired": False}, 0
         k = 1
         while (aside := s.dir / f"events.broken-{k}").exists():
             k += 1
@@ -996,12 +1000,12 @@ def cmd_repair(o):
             f.truncate(len(keep) + 1 if keep else 0)
             os.fsync(f.fileno())
     s.raw()
-    return [f"Unvollständige Zeile nach {aside.name} verschoben. Bitte den letzten Befehl wiederholen."], {"repaired": True}, 0
+    return [f"Incomplete line moved to {aside.name}. Please repeat the last command."], {"repaired": True}, 0
 
 
 def main(argv=None):
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--json", action="store_true", help="Ausgabe für Programme")
+    common.add_argument("--json", action="store_true", help="output for programs")
     q = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = q.add_subparsers(dest="cmd", required=True, metavar="command")
 
@@ -1011,24 +1015,24 @@ def main(argv=None):
         return c
     c = add("new", cmd_new)
     c.add_argument("name")
-    c.add_argument("--mode", choices=engine.MODES, default="2dof", help="feedforward: 2DOF aus, Vorsteuerung P2.002; bekommt eine eigene Sitzung")
-    c.add_argument("--rules", action="store_true", help="die festen Regeln wählen die Werte, nicht Claude")
+    c.add_argument("--mode", choices=engine.MODES, default="2dof", help="feedforward: 2DOF off, feed-forward P2.002; gets a session of its own")
+    c.add_argument("--rules", action="store_true", help="the fixed rules choose the values, not Claude")
     add("use", cmd_use).add_argument("name")
     add("status", cmd_status)
     add("next", cmd_next)
     c = add("read", cmd_read)
-    c.add_argument("--note", help="Grund für eine bewusste Abweichung; die Messung beginnt dann von vorn")
-    c.add_argument("--check", action="store_true", help="nur mit dem Protokoll vergleichen, nichts eintragen")
-    c.add_argument("--save", metavar="FILE", help="gelesene Werte zusätzlich als JSON speichern")
+    c.add_argument("--note", help="reason for a deliberate deviation; the measurement then begins again")
+    c.add_argument("--check", action="store_true", help="only compare with the ledger, enter nothing")
+    c.add_argument("--save", metavar="FILE", help="also store the values read as JSON")
     c = add("params", cmd_params)
     c.add_argument("drive", choices=["x", "y", "y1", "y2"], type=str.lower)
     c.add_argument("values", nargs="*", metavar="P2.004=226")
-    c.add_argument("--file", help="Textdatei mit einer Zeile je Parameter: P2.004 226")
-    c.add_argument("--note", help="Grund für eine bewusste Abweichung; die Messung beginnt dann von vorn")
+    c.add_argument("--file", help="text file with one line per parameter: P2.004 226")
+    c.add_argument("--note", help="reason for a deliberate deviation; the measurement then begins again")
     c = add("add", cmd_add)
     c.add_argument("csv")
-    c.add_argument("--noise", choices=["yes", "no"], required=True, help="Pfeifen oder Brummen gehört?")
-    add("abort", cmd_abort).add_argument("--reason", required=True, help="Was war zu hören oder zu sehen?")
+    c.add_argument("--noise", choices=["yes", "no"], required=True, help="whistling or humming heard?")
+    add("abort", cmd_abort).add_argument("--reason", required=True, help="What was heard or seen?")
     c = add("observe", cmd_observe)
     c.add_argument("--noise", choices=["yes", "no"], required=True)
     c.add_argument("--note")
@@ -1042,10 +1046,10 @@ def main(argv=None):
     c = add("propose", cmd_propose)
     c.add_argument("values", nargs="*", metavar="x:P2.004=250")
     c.add_argument("--predict", nargs="+", metavar="lag_x=14")
-    c.add_argument("--back", type=int, metavar="AUFNAHME")
+    c.add_argument("--back", type=int, metavar="RECORDING")
     c.add_argument("--two-dof", choices=["on", "off"])
     c.add_argument("--done", action="store_true")
-    c.add_argument("--reason", help="für --back und --done")
+    c.add_argument("--reason", help="for --back and --done")
     for k, label in EXPLAIN.items():
         c.add_argument("--" + k, help=label)
     c = add("void", cmd_void)
@@ -1054,16 +1058,16 @@ def main(argv=None):
     add("plan", cmd_plan)
     c = add("step", cmd_step)
     c.add_argument("plan")
-    c.add_argument("--write", action="store_true", help="nach der Freigabe ausführen, sonst nur prüfen")
+    c.add_argument("--write", action="store_true", help="carry it out after the approval, otherwise only check")
     c = add("analysis", cmd_analysis)
     c.add_argument("drive", choices=["x"], type=str.lower)
-    for k, h in (("gm", "Gain Margin (dB)"), ("pm", "Phase Margin (Grad)"), ("fc", "Gain Crossover Frequency (Hz)"),
-                 ("fp", "Phase Crossover Frequency (Hz)"), ("inertia", "JL/JM aus der Inertia Estimation")):
+    for k, h in (("gm", "Gain Margin (dB)"), ("pm", "Phase Margin (deg)"), ("fc", "Gain Crossover Frequency (Hz)"),
+                 ("fp", "Phase Crossover Frequency (Hz)"), ("inertia", "JL/JM from the Inertia Estimation")):
         c.add_argument("--" + k, type=lambda t: float(t.replace(",", ".")), help=h)
     c.add_argument("--image")
-    c.add_argument("--shown", nargs="+", metavar="P2.004=226", help="Parameter, wie sie im Screenshot stehen")
-    c.add_argument("--peak", nargs="+", metavar="2700:-15", help="Resonanzspitzen über 100 Hz")
-    c.add_argument("--skip", metavar="GRUND")
+    c.add_argument("--shown", nargs="+", metavar="P2.004=226", help="parameters as they are in the screenshot")
+    c.add_argument("--peak", nargs="+", metavar="2700:-15", help="resonance peaks above 100 Hz")
+    c.add_argument("--skip", metavar="REASON")
     add("upload", cmd_upload)
     add("report", cmd_report)
     add("replay", cmd_replay)

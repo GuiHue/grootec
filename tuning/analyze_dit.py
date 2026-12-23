@@ -30,17 +30,17 @@ class BadFile(Exception):
 def read(data):
     """{"params", "rate", "loop": (frequency, complex open loop)}"""
     if data.startswith(b"[Header]"):
-        raise BadFile("das ist der .txt-Export, darin fehlt fast der ganze langsame Durchlauf. Bitte die .dit nehmen")
+        raise BadFile("this is the .txt export, it lacks almost all of the slow sweep. Please use the .dit")
     try:
         if data[0x10:0x12] != b"V7" or b"ASDA_Soft" not in data[0x10:0x40]:
-            raise BadFile("keine .dit-Datei aus ASDA-Soft V7")
+            raise BadFile("not a .dit file of ASDA-Soft V7")
         chunk = {}
         for k in range(1, 6):
             number, offset = struct.unpack_from("<HI", data, 0x90 + 16 * k)
             chunk[number] = offset
         kind, _, _, _, power = struct.unpack_from("<5i", data, chunk[1] + 0x10)
         if kind != 1:
-            raise BadFile("Analysis Type ist nicht [1]: Speed Open-loop")
+            raise BadFile("Analysis Type is not [1]: Speed Open-loop")
         rate, *_ = struct.unpack_from("<i", data, chunk[2] + 0x30)
         params = {}
         for at in range(chunk[3] + 0x20, chunk[4], 8):
@@ -53,11 +53,11 @@ def read(data):
         n = 2 ** power
         raw = np.frombuffer(data, "<i4", 4 * (n + 4), chunk[4] + 0x10).astype(float).reshape(4, n + 4)[:, :n]
     except (struct.error, KeyError, ValueError) as e:
-        raise BadFile(f"unerwarteter Aufbau: {e}") from None
+        raise BadFile(f"unexpected structure: {e}") from None
     if rate != RATE:
-        raise BadFile(f"Abtastrate {rate} statt {RATE}, dafür ist das Skript nicht geprüft")
+        raise BadFile(f"sampling rate {rate} instead of {RATE}, the script isn't tested for that")
     if not raw[2].any() or not raw[3].any():
-        raise BadFile("ohne niedrige Frequenzen aufgenommen, Haken bei 'Enable Low Frequency Analysis' setzen")
+        raise BadFile("recorded without low frequencies, tick 'Enable Low Frequency Analysis'")
     spec = np.fft.rfft(raw)
     bins = np.arange(spec.shape[1]) * rate / n
     high, low = spec[0] / np.where(spec[1] == 0, np.nan, spec[1]), spec[2] / np.where(spec[3] == 0, np.nan, spec[3])
@@ -96,8 +96,8 @@ def plot(path, f, loop, m, title):
     ax[0].semilogx(f, db(loop), lw=0.8)
     ax[1].semilogx(f, np.degrees(np.angle(loop)), lw=0.8)
     ax[0].axhline(0, color="0.4", lw=0.8)
-    ax[0].set(ylabel="Verstärkung (dB)", title=title)
-    ax[1].set(ylabel="Phase (Grad)", xlabel="Frequenz (Hz)", ylim=(-180, 180), yticks=range(-180, 181, 60))
+    ax[0].set(ylabel="Gain (dB)", title=title)
+    ax[1].set(ylabel="Phase (deg)", xlabel="Frequency (Hz)", ylim=(-180, 180), yticks=range(-180, 181, 60))
     for a in ax:
         a.grid(alpha=0.3)
         for x in (m["fc"], m["fp"]):
@@ -117,18 +117,18 @@ def main():
         sys.exit(f"{o.file}: {e}")
     f, loop = d["loop"]
     m, p, (fr, top) = margins(f, loop), d["params"], peak(f, loop)
-    print("Werte bei der Messung: " + ", ".join(f"{k} = {p[k]:g}" for k in ("P1.037", "P2.000", "P2.004", "P2.006", "P2.025", "P2.049", "P2.089")))
-    print(f"Phase Margin {m['pm']:.1f} Grad bei {m['fc']:.1f} Hz (Gain Crossover)")
+    print("Values during the measurement: " + ", ".join(f"{k} = {p[k]:g}" for k in ("P1.037", "P2.000", "P2.004", "P2.006", "P2.025", "P2.049", "P2.089")))
+    print(f"Phase margin {m['pm']:.1f} deg at {m['fc']:.1f} Hz (gain crossover)")
     if m["gm"] is None:
-        print("Keine -180 Grad im gemessenen Bereich, kein Gain Margin.")
+        print("No -180 deg in the measured range, no gain margin.")
     else:
-        print(f"Gain Margin {m['gm']:.1f} dB bei {m['fp']:.0f} Hz (kleinste Reserve an einem -180-Grad-Durchgang, vorsichtig)")
-        print("\nguide/tune.py analysis x --image BILD "
+        print(f"Gain margin {m['gm']:.1f} dB at {m['fp']:.0f} Hz (smallest margin at a -180 deg crossing, cautious)")
+        print("\nguide/tune.py analysis x --image IMAGE "
               f"--gm {m['gm']:.1f} --pm {m['pm']:.1f} --fc {m['fc']:.1f} --fp {m['fp']:.0f} --shown P2.004={p['P2.004']} P2.006={p['P2.006']} P1.037={p['P1.037']:g} --peak {fr:.0f}:{top:.1f}")
-    print(f"Höchste Spitze ab 1 kHz: {top:.1f} dB bei {fr:.0f} Hz")
+    print(f"Highest peak above 1 kHz: {top:.1f} dB at {fr:.0f} Hz")
     if o.png:
-        plot(o.png, f, loop, m, f"{o.file.name}: Gain Margin {m['gm']:.1f} dB, Phase Margin {m['pm']:.1f} Grad" if m["gm"] is not None else o.file.name)
-        print(f"Bild: {o.png}")
+        plot(o.png, f, loop, m, f"{o.file.name}: Gain Margin {m['gm']:.1f} dB, Phase Margin {m['pm']:.1f} deg" if m["gm"] is not None else o.file.name)
+        print(f"Image: {o.png}")
 
 
 if __name__ == "__main__":

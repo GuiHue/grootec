@@ -108,7 +108,7 @@ class EndToEnd(unittest.TestCase):
                     self.assertEqual(s["kind"], "DONE", s["reason"])
                     self.assertEqual(p["y1"], p["y2"])
                     if name not in ("strict-ff", "feedforward"):
-                        self.assertEqual(s["title"], "Fertig", s["reason"])
+                        self.assertEqual(s["title"], "Finished", s["reason"])
                     self.assertEqual(tune("replay")["differences"], [])
                     self.assertTrue(Path(tune("report")["report"]).stat().st_size > 10000)
             if "default" in names:

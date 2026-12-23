@@ -7,7 +7,7 @@ Both are pure: no clock, no files, no randomness. decide() runs the whole proced
 session's log; where the log ends, the request that finds no answer is the next step. So there is no second place where a
 "current stage" is stored that could disagree with the log.
 
-Texts in a step are German (read at the machine). [x.y] = section of the DELTA ASDA-A3-EP manual.
+Texts are English, they also go to toolcrib. [x.y] = section of the DELTA ASDA-A3-EP manual.
 """
 import copy
 import json
@@ -17,7 +17,7 @@ ENGINE = 1                       # raise when a rule changes: `replay` of an old
 PROGRAM_VERSION = 2              # version of nc/guide_*.ngc the rules were written for
 DRIVES = ("x", "y1", "y2")
 GROUPS = {"x": ("x",), "y": ("y1", "y2")}
-NAME = {"x": "X", "y": "Y1 und Y2", "y1": "Y1", "y2": "Y2"}
+NAME = {"x": "X", "y": "Y1 and Y2", "y1": "Y1", "y2": "Y2"}
 PROGRAMS = {"x": 1, "y": 2, "xy": 3, "validate": 4, "x_large": 5, "y_large": 6}
 SINGLE = {"x": ("x",), "y": ("y1", "y2"), "x_large": ("x",), "y_large": ("y1", "y2")}      # one axis alone
 GOAL_FEEDS = (1500, 6000, 8000)
@@ -25,41 +25,41 @@ KINDS = ("READ", "PROPOSE", "SET", "RECORD", "ANALYSIS", "GATE", "STOP", "WAIT",
 
 # name: (low, high, format, meaning). Ranges: manual chapter 7.
 PARAMS = {
-    "P1.008": (0, 1000, "int", "Befehlsfilter Tiefpass (10 ms)"),
-    "P1.036": (0, 65500, "int", "S-Kurve (ms)"),
-    "P1.037": (0, 200, "dec", "Lastträgheitsverhältnis"),
-    "P1.062": (0, 100, "int", "Reibungskompensation (%)"),
-    "P1.063": (1, 1000, "int", "Reibungskompensation Zeitkonstante (%)"),
-    "P1.068": (0, 100, "int", "Befehlsfilter gleitend (ms)"),
-    "P2.000": (0, 2047, "int", "Lageregler Verstärkung"),
-    "P2.002": (0, 100, "int", "Lage-Vorsteuerung (%)"),
-    "P2.003": (0, 100, "int", "Glättung der Lage-Vorsteuerung (ms)"),      # only in sessions with mode "feedforward", see names()
-    "P2.004": (0, 8191, "int", "Drehzahlregler Verstärkung"),
-    "P2.006": (0, 1023, "int", "Drehzahlregler Integral"),
-    "P2.007": (0, 100, "int", "Drehzahl-Vorsteuerung (%)"),
-    "P2.023": (50, 5000, "int", "Notch 1 Frequenz (Hz)"),
-    "P2.024": (0, 40, "int", "Notch 1 Dämpfung (-dB)"),
-    "P2.025": (0, 100, "dec", "Tiefpass Resonanz (1000/x Hz)"),
-    "P2.026": (0, 1023, "int", "Störunterdrückung"),
-    "P2.031": (1, 50, "int", "Bandbreitenstufe"),
-    "P2.032": (0, 6, "int", "Verstärkungsmodus"),
-    "P2.043": (50, 5000, "int", "Notch 2 Frequenz (Hz)"),
-    "P2.044": (0, 40, "int", "Notch 2 Dämpfung (-dB)"),
-    "P2.045": (50, 5000, "int", "Notch 3 Frequenz (Hz)"),
-    "P2.046": (0, 40, "int", "Notch 3 Dämpfung (-dB)"),
-    "P2.047": (0, 0x01F2, "hex4", "Automatische Resonanzunterdrückung"),
-    "P2.049": (0, 100, "dec", "Drehzahlfilter (1000/x Hz)"),
-    "P2.053": (0, 1023, "int", "Lageregler Integral"),
-    "P2.089": (1, 2000, "int", "Befehlsantwort (2DOF)"),
-    "P2.090": (500, 1999, "int", "Störunterdrückung (2DOF)"),
-    "P2.091": (0, 3000, "int", "Lage-Vorsteuerung (2DOF, 0,1 %)"),
-    "P2.092": (0, 3000, "int", "Drehzahl-Vorsteuerung (2DOF, 0,1 %)"),
-    "P2.094": (0, 0xF3F6, "hex4", "Sonderbits 3 (Bit 12 = 2DOF)"),
-    "P2.098": (50, 5000, "int", "Notch 4 Frequenz (Hz)"),
-    "P2.099": (0, 40, "int", "Notch 4 Dämpfung (-dB)"),
-    "P2.101": (50, 5000, "int", "Notch 5 Frequenz (Hz)"),
-    "P2.102": (0, 40, "int", "Notch 5 Dämpfung (-dB)"),
-    "P3.018": (0, 0x01112211, "hex8", "EtherCAT-Sonderfunktionen"),
+    "P1.008": (0, 1000, "int", "Command low-pass (10 ms)"),
+    "P1.036": (0, 65500, "int", "S-curve (ms)"),
+    "P1.037": (0, 200, "dec", "Load inertia ratio"),
+    "P1.062": (0, 100, "int", "Friction compensation (%)"),
+    "P1.063": (1, 1000, "int", "Friction compensation time constant (%)"),
+    "P1.068": (0, 100, "int", "Command moving filter (ms)"),
+    "P2.000": (0, 2047, "int", "Position gain"),
+    "P2.002": (0, 100, "int", "Position feed-forward (%)"),
+    "P2.003": (0, 100, "int", "Position feed-forward smoothing (ms)"),      # only in sessions with mode "feedforward", see names()
+    "P2.004": (0, 8191, "int", "Speed gain"),
+    "P2.006": (0, 1023, "int", "Speed integral"),
+    "P2.007": (0, 100, "int", "Speed feed-forward (%)"),
+    "P2.023": (50, 5000, "int", "Notch 1 frequency (Hz)"),
+    "P2.024": (0, 40, "int", "Notch 1 depth (-dB)"),
+    "P2.025": (0, 100, "dec", "Resonance low-pass (1000/x Hz)"),
+    "P2.026": (0, 1023, "int", "Disturbance rejection"),
+    "P2.031": (1, 50, "int", "Bandwidth level"),
+    "P2.032": (0, 6, "int", "Gain adjustment mode"),
+    "P2.043": (50, 5000, "int", "Notch 2 frequency (Hz)"),
+    "P2.044": (0, 40, "int", "Notch 2 depth (-dB)"),
+    "P2.045": (50, 5000, "int", "Notch 3 frequency (Hz)"),
+    "P2.046": (0, 40, "int", "Notch 3 depth (-dB)"),
+    "P2.047": (0, 0x01F2, "hex4", "Automatic resonance suppression"),
+    "P2.049": (0, 100, "dec", "Speed detection filter (1000/x Hz)"),
+    "P2.053": (0, 1023, "int", "Position integral"),
+    "P2.089": (1, 2000, "int", "Command response (2DOF)"),
+    "P2.090": (500, 1999, "int", "Disturbance rejection (2DOF)"),
+    "P2.091": (0, 3000, "int", "Position feed-forward (2DOF, 0.1 %)"),
+    "P2.092": (0, 3000, "int", "Speed feed-forward (2DOF, 0.1 %)"),
+    "P2.094": (0, 0xF3F6, "hex4", "Special bits 3 (bit 12 = 2DOF)"),
+    "P2.098": (50, 5000, "int", "Notch 4 frequency (Hz)"),
+    "P2.099": (0, 40, "int", "Notch 4 depth (-dB)"),
+    "P2.101": (50, 5000, "int", "Notch 5 frequency (Hz)"),
+    "P2.102": (0, 40, "int", "Notch 5 depth (-dB)"),
+    "P3.018": (0, 0x01112211, "hex8", "EtherCAT special functions"),
 }
 NOTCHES = (("P2.023", "P2.024"), ("P2.043", "P2.044"), ("P2.045", "P2.046"), ("P2.098", "P2.099"), ("P2.101", "P2.102"))
 # What the drive calculates itself while P2.032 is not 0 [table 7.2.15]. P2.089 only in mode 2.
@@ -102,7 +102,7 @@ def names(mode):
 
 
 class StateError(ValueError):
-    """An event that can't be applied. The text is German and goes to the user."""
+    """An event that can't be applied. The text goes to the user."""
 
 
 # ------------------------------------------------------------------ numbers and texts
@@ -125,15 +125,15 @@ def up1(x):
 
 
 def de(x, digits=1):
-    """Number for German prose: 15,3"""
+    """Number for the texts: 15.3"""
     if x is None:
         return "?"
     if not math.isfinite(x):
-        return "unendlich"
+        return "infinite"
     s = f"{x:.{digits}f}"
     if float(s) == 0:
         s = s.lstrip("-")
-    return s.replace(".", ",")
+    return s
 
 
 def show(name, v):
@@ -148,37 +148,37 @@ def show(name, v):
 def parse_value(name, text):
     """'37,7' / '56' / '0x1090' -> value; StateError if it can't be in the drive."""
     if name not in PARAMS:
-        raise StateError(f"{name} gehört nicht zur Liste der abgefragten Parameter.")
+        raise StateError(f"{name} is not one of the parameters asked for.")
     lo, hi, f, _ = PARAMS[name]
     t = str(text).strip().replace(",", ".")
     try:
         if f.startswith("hex"):
             if not t.lower().startswith("0x"):
-                raise StateError(f"{name} bitte hexadezimal mit 0x eingeben, zum Beispiel {show(name, 0x1090)}.")
+                raise StateError(f"Please enter {name} in hexadecimal with 0x, for example {show(name, 0x1090)}.")
             v = int(t, 16)
         else:
             v = float(t)
     except StateError:
         raise
     except ValueError:
-        raise StateError(f"{name}: '{text}' ist keine Zahl.") from None
+        raise StateError(f"{name}: '{text}' is not a number.") from None
     return check_value(name, v)
 
 
 def check_value(name, v):
     if name not in PARAMS:
-        raise StateError(f"{name} gehört nicht zur Liste der abgefragten Parameter.")
+        raise StateError(f"{name} is not one of the parameters asked for.")
     lo, hi, f, _ = PARAMS[name]
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
-        raise StateError(f"{name}: '{v}' ist keine Zahl.")
+        raise StateError(f"{name}: '{v}' is not a number.")
     if not lo <= v <= hi:
-        raise StateError(f"{name} = {v:g} liegt außerhalb des Bereichs {show(name, lo)} bis {show(name, hi)}.")
+        raise StateError(f"{name} = {v:g} is outside the range {show(name, lo)} to {show(name, hi)}.")
     if f == "dec":
         if abs(v * 10 - round(v * 10)) > 1e-6:
-            raise StateError(f"{name} hat nur eine Nachkommastelle, {v:g} kann nicht im Antrieb stehen.")
+            raise StateError(f"{name} has only one decimal place, the drive can't hold {v:g}.")
         return round(v * 10) / 10
     if v != int(v):
-        raise StateError(f"{name} ist eine ganze Zahl, {v:g} kann nicht im Antrieb stehen.")
+        raise StateError(f"{name} is an integer, the drive can't hold {v:g}.")
     return int(v)
 
 
@@ -197,39 +197,39 @@ def bw(kvp):
 def check_metrics(program, m):
     """Raise StateError if a metrics dict lacks what the rules need for this program."""
     def bad(what):
-        raise StateError(f"Die Auswertung ist unvollständig ({what}). Aufnahme wiederholen.")
+        raise StateError(f"The evaluation is incomplete ({what}). Repeat the recording.")
     def num(v):
         return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
     if not isinstance(m, dict) or m.get("program") != program:
-        bad("Programm")
+        bad("program")
     need = SINGLE.get(program, DRIVES)
     keys = ["lag_ms", "vib_pct", "peak_torque_pct"]
     if program in SINGLE:
         keys += ["overshoot_um", "friction_pct"]
     for a in need:
-        ax = (m.get("axes") or {}).get(a) or bad(f"Achse {a.upper()} fehlt")
+        ax = (m.get("axes") or {}).get(a) or bad(f"axis {a.upper()} is missing")
         for k in keys:
             if not num(ax.get(k)):
                 bad(f"{a.upper()} {k}")
         if program in SINGLE and ax.get("inertia_ok") and not num(ax.get("inertia_ratio")):
             bad(f"{a.upper()} inertia_ratio")
     if program in ("xy", "validate"):
-        c = m.get("contour") or bad("Kontur fehlt")
+        c = m.get("contour") or bad("contour is missing")
         if not c.get("lines") or not c.get("circles"):
-            bad("Linien oder Kreise fehlen")
+            bad("lines or circles are missing")
         for ln in c["lines"]:
             if not num(ln.get("max_um")) or not num(ln.get("feed")):
-                bad("Linie")
+                bad("line")
         for k in c["circles"]:
             if not all(num(k.get(n)) for n in ("max_um", "min_um", "feed", "quad_x_um", "quad_y_um")):
-                bad("Kreis")
+                bad("circle")
 
 
 def check_goal(um, feed):
     if feed not in GOAL_FEEDS:
-        raise StateError(f"Ein Ziel gibt es nur für den Vorschub {', '.join(map(str, GOAL_FEEDS))} mm/min.")
+        raise StateError(f"A goal can only be set for a feed of {', '.join(map(str, GOAL_FEEDS))} mm/min.")
     if isinstance(um, bool) or not isinstance(um, (int, float)) or not 1 <= um <= 1000:
-        raise StateError("Das Ziel muss zwischen 1 und 1000 µm liegen.")
+        raise StateError("The goal must be between 1 and 1000 µm.")
 
 
 def apply(state, ev, n):
@@ -237,9 +237,9 @@ def apply(state, ev, n):
     t = ev.get("type")
     if state is None:
         if t != "init":
-            raise StateError("Die Sitzung beginnt nicht mit 'init'.")
+            raise StateError("The session doesn't begin with 'init'.")
         if ev.get("mode", "2dof") not in MODES:
-            raise StateError(f"Den Modus '{ev['mode']}' gibt es nicht.")
+            raise StateError(f"There is no mode '{ev['mode']}'.")
         return {"engine": ev["engine"], "mode": ev.get("mode", "2dof"), "limits": copy.deepcopy(ev["limits"]), "goals": copy.deepcopy(ev["limits"]["goals"]),
                 "params": {d: {} for d in DRIVES}, "log": [{"k": "lead", "n": n, "on": True}] if ev.get("lead") == "claude" else [], "n": n}
     s = {**state, "log": list(state["log"]), "n": n}
@@ -250,12 +250,12 @@ def apply(state, ev, n):
         given = {}
         for d, vals in raw.items():
             if d not in GROUPS and d not in DRIVES:
-                raise StateError(f"Antrieb '{d}' gibt es hier nicht (x, y, y1, y2).")
+                raise StateError(f"There is no drive '{d}' here (x, y, y1, y2).")
             vals = {k: check_read(k, v) for k, v in vals.items()}
             if other := [k for k in vals if k not in names(s["mode"])]:
-                raise StateError(f"{', '.join(other)} gehört nur zu Sitzungen mit Feedforward.")
+                raise StateError(f"{', '.join(other)} only belongs to feed-forward sessions.")
             if not vals:
-                raise StateError("Keine Werte angegeben.")
+                raise StateError("No values given.")
             given.update({q: dict(vals) for q in GROUPS.get(d, (d,))})
         s["params"] = {d: dict(v) for d, v in state["params"].items()}
         changed = any(s["params"][d].get(k) != v for d in given for k, v in given[d].items())
@@ -264,59 +264,59 @@ def apply(state, ev, n):
         log.append({"k": "params", "n": n, "given": given, "note": ev.get("note") or "", "changed": changed})
     elif t == "record":
         if ev["program"] not in PROGRAMS:
-            raise StateError(f"Programm '{ev['program']}' ist unbekannt.")
+            raise StateError(f"Program '{ev['program']}' is unknown.")
         check_metrics(ev["program"], ev["metrics"])
         log.append({"k": "record", "n": n, "program": ev["program"], "version": ev["version"], "metrics": ev["metrics"],
                     "noise": bool(ev["noise"])})
     elif t == "abort":
         # stopped by the user (loud noise, shaking): there is no usable recording, but it counts as trouble
         if ev["program"] not in PROGRAMS or not str(ev.get("reason") or "").strip():
-            raise StateError("Zum Abbruch bitte einen Grund angeben.")
+            raise StateError("Please give a reason for the abort.")
         log.append({"k": "record", "n": n, "program": ev["program"], "version": PROGRAM_VERSION, "noise": False,
                     "metrics": {"program": ev["program"], "axes": {}, "contour": None, "gantry": None, "notes": []},
                     "abort": ev["reason"]})
     elif t == "analysis":
         if ev["drive"] != "x":
-            raise StateError("Eine System Analysis gibt es in diesem Ablauf nur für X. An Y1/Y2 würde ein Motor allein gegen den anderen "
-                             "arbeiten, und das Handbuch sagt nichts zum Portal.")
+            raise StateError("This procedure uses a System Analysis for X only. On Y1/Y2 one motor alone would work against the "
+                             "other, and the manual says nothing about gantries.")
         v = ev.get("values")
         if v is None:
             if not str(ev.get("reason") or "").strip():
-                raise StateError("Zum Überspringen bitte einen Grund angeben.")
+                raise StateError("Please give a reason for skipping.")
         else:
             for k, (lo, hi) in MARGINS.items():
                 x = v.get(k)
                 if isinstance(x, bool) or not isinstance(x, (int, float)) or not lo <= x <= hi:
-                    raise StateError(f"System Analysis: {k} fehlt oder liegt außerhalb von {lo} bis {hi}.")
+                    raise StateError(f"System Analysis: {k} is missing or outside {lo} to {hi}.")
             jl = v.get("inertia")
             if jl is not None and (isinstance(jl, bool) or not isinstance(jl, (int, float)) or not 0 <= jl <= 200):
-                raise StateError("Die Trägheit aus ASDA-Soft muss zwischen 0 und 200 liegen.")
+                raise StateError("The inertia from ASDA-Soft must be between 0 and 200.")
             for f, _db in v.get("peaks") or []:
                 if not 1 <= f <= 5000:
-                    raise StateError("System Analysis: Die Resonanzfrequenz muss zwischen 1 und 5000 Hz liegen.")
+                    raise StateError("System Analysis: the resonance frequency must be between 1 and 5000 Hz.")
         log.append({"k": "analysis", "n": n, "drive": ev["drive"], "values": v, "reason": ev.get("reason") or ""})
     elif t == "lead":
         if ev.get("who") not in ("claude", "rules"):
-            raise StateError("Führen kann 'claude' oder 'rules'.")
+            raise StateError("Only 'claude' or 'rules' can lead.")
         log.append({"k": "lead", "n": n, "on": ev["who"] == "claude"})
     elif t == "propose":
         if not str(ev.get("reason") or "").strip():
-            raise StateError("Ein Vorschlag braucht eine Begründung.")
+            raise StateError("A proposal needs a reason.")
         what = [k for k in ("set", "back", "two_dof", "done") if ev.get(k) is not None]
         if len(what) != 1:
-            raise StateError("Genau eins angeben: Werte, --back, --two-dof oder --done.")
+            raise StateError("Give exactly one: values, --back, --two-dof or --done.")
         e = {"k": "propose", "n": n, "what": what[0], "reason": ev["reason"], "predict": dict(ev.get("predict") or {}), "rule": ev.get("rule")}
         if what[0] == "set":
             if not ev["set"] or any(g not in GROUPS or not c for g, c in ev["set"].items()):
-                raise StateError("Werte gibt es für x und y. y gilt immer für Y1 und Y2 zusammen.")
+                raise StateError("Values are given for x and y. y always means Y1 and Y2 together.")
             e["set"] = {g: {p: check_value(p, v) for p, v in c.items()} for g, c in ev["set"].items()}
         else:
             e[what[0]] = ev[what[0]]
         if what[0] in ("set", "two_dof") and not e["predict"]:
-            raise StateError("Ein Vorschlag braucht eine Vorhersage, zum Beispiel --predict lag_x=14 vib_x=1.")
+            raise StateError("A proposal needs a prediction, for example --predict lag_x=14 vib_x=1.")
         for k, v in e["predict"].items():
             if k not in PREDICT or isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
-                raise StateError(f"Vorhersage '{k}' geht nicht. Möglich: {', '.join(PREDICT)}, jeweils mit einer Zahl.")
+                raise StateError(f"Prediction '{k}' is not possible. Possible: {', '.join(PREDICT)}, each with a number.")
         log.append(e)
     elif t == "run":
         pass                             # what was approved and how the run ended: for the report, never for a decision
@@ -329,22 +329,22 @@ def apply(state, ev, n):
         check_goal(ev["um"], ev["feed"])
         old = next((g for g in s["goals"] if g["feed"] == ev["feed"]), None)
         s["goals"] = sorted([g for g in s["goals"] if g["feed"] != ev["feed"]]
-                            + [{"name": old["name"] if old else "eigenes Ziel", "um": ev["um"], "feed": ev["feed"]}],
+                            + [{"name": old["name"] if old else "own goal", "um": ev["um"], "feed": ev["feed"]}],
                             key=lambda g: g["feed"])
         log.append({"k": "goal", "n": n, "goals": s["goals"]})
     elif t == "void":
         i = next((i for i, e in enumerate(log) if e["n"] == ev["index"]), None)
         if i is None or log[i]["k"] != "record":
-            raise StateError(f"Ereignis {ev['index']} ist keine gültige Aufnahme. Ungültig machen kann man nur Aufnahmen; "
-                             "Parameter korrigiert man durch erneutes Eintragen.")
+            raise StateError(f"Event {ev['index']} is not a valid recording. Only recordings can be voided; "
+                             "parameters are corrected by entering them again.")
         if not str(ev.get("reason") or "").strip():
-            raise StateError("Bitte einen Grund angeben.")
+            raise StateError("Please give a reason.")
         if any(e["k"] == "params" and e["changed"] for e in log[i:]):
-            raise StateError(f"Nach Aufnahme {ev['index']} wurden schon Werte geändert, die auf ihr beruhen. "
-                             "Sie bleibt gültig. Falls sie wirklich falsch war: neue Sitzung mit den jetzigen Werten beginnen.")
+            raise StateError(f"Values that build on recording {ev['index']} have been changed since. "
+                             "It stays valid. If it really was wrong: begin a new session with the present values.")
         del log[i]
     else:
-        raise StateError(f"Unbekanntes Ereignis '{t}'.")
+        raise StateError(f"Unknown event '{t}'.")
     return s
 
 
@@ -354,7 +354,7 @@ def _last_record(log):
             return i
         if log[i]["k"] == "params" and log[i]["changed"]:
             break
-    raise StateError("Es gibt keine Aufnahme mit den jetzigen Werten, zu der die Beobachtung gehört.")
+    raise StateError("There is no recording with the present values that this observation could belong to.")
 
 
 def fold(events):
@@ -362,12 +362,12 @@ def fold(events):
     for n, ev in enumerate(events, 1):
         state = apply(state, ev, n)
     if state is None:
-        raise StateError("Die Sitzung ist leer.")
+        raise StateError("The session is empty.")
     return state
 
 
 def admissible(state, ev):
-    """Why this event must not be added now (German), or None."""
+    """Why this event must not be added now, or None."""
     try:
         apply(state, ev, state["n"] + 1)
     except StateError as e:
@@ -375,32 +375,32 @@ def admissible(state, ev):
     step, t = decide(state), ev["type"]
     if t in ("record", "abort"):
         if step["kind"] != "RECORD":
-            return f"Jetzt ist keine Aufnahme an der Reihe, sondern: {step['title']}."
+            return f"No recording is due now, but: {step['title']}."
         if step["record"] != ev["program"]:
-            return f"Erwartet wird eine Aufnahme mit Programm '{step['record']}', diese ist von '{ev['program']}'."
+            return f"A recording of program '{step['record']}' is expected, this one is of '{ev['program']}'."
         if t == "record" and ev["version"] != PROGRAM_VERSION:
-            return (f"Die Aufnahme stammt von Programmversion {ev['version']}, gültig ist {PROGRAM_VERSION}. "
-                    "Bitte das aktuelle Programm laden und neu aufnehmen.")
+            return (f"The recording was made with program version {ev['version']}, the valid one is {PROGRAM_VERSION}. "
+                    "Please load the current program and record again.")
     elif t == "approve":
         g = step.get("gate")
         if not g:
-            return f"Es ist keine Entscheidung offen. Nächster Schritt: {step['title']}."
+            return f"No decision is open. Next step: {step['title']}."
         if g["name"] != ev["gate"] or ev["choice"] not in g["choices"]:
-            return f"Offen ist die Entscheidung '{g['name']}' mit der Auswahl: {', '.join(g['choices'])}."
+            return f"The open decision is '{g['name']}' with the choices: {', '.join(g['choices'])}."
     elif t == "propose":
         if step["kind"] != "PROPOSE":
-            return f"Jetzt ist kein Vorschlag an der Reihe, sondern: {step['title']}."
+            return f"No proposal is due now, but: {step['title']}."
         bad = check_proposal(step["lead"], ev)
         if bad:
-            return "Abgelehnt, nichts wurde eingetragen. " + " ".join(bad)
+            return "Refused, nothing was entered. " + " ".join(bad)
     elif t == "lead" and step["kind"] in ("SET", "WAIT"):
-        return f"Erst den offenen Schritt abschließen: {step['title']}."
+        return f"Finish the open step first: {step['title']}."
     elif t == "lead" and ev["who"] == "claude" and step["stage"] in ("POSITION", "MATCH", "RESPONSE", "CHECK", "FRICTION", "FF", "VALIDATE"):
-        return "Der gemeinsame Teil XY läuft schon nach den festen Regeln. Claude kann nur an einem Abschnittsanfang übernehmen."
+        return "The common part XY already runs with the fixed rules. Claude can only take over at the start of a part."
     elif t == "analysis" and step["kind"] in ("READ", "SET", "WAIT"):
-        return f"Erst den offenen Schritt abschließen: {step['title']}."
+        return f"Finish the open step first: {step['title']}."
     elif t == "goal" and step["kind"] in ("SET", "WAIT"):
-        return "Erst den offenen Schritt abschließen, dann das Ziel ändern."
+        return "Finish the open step first, then change the goal."
     return None
 
 
@@ -413,54 +413,54 @@ def broken_rules(v, two_dof):
     def check(rule, value, limit, text):
         if value > limit + 1e-9:
             out[rule] = value / limit, text
-    check("kpp", v["P2.000"], max(1, v["P2.004"] / 4), f"P2.000 darf höchstens P2.004 / 4 = {down(v['P2.004'] / 4)} sein [5.6].")
+    check("kpp", v["P2.000"], max(1, v["P2.004"] / 4), f"P2.000 may be at most P2.004 / 4 = {down(v['P2.004'] / 4)} [5.6].")
     if two_dof:
-        check("crg", v["P2.089"], 2 * v["P2.000"], f"P2.089 darf höchstens 2 × P2.000 = {2 * v['P2.000']} sein.")
-    check("kvi", v["P2.006"], max(1, 1.5 * b), f"P2.006 darf höchstens 1,5 × Bandbreite = {down(1.5 * b)} sein [5.6].")
+        check("crg", v["P2.089"], 2 * v["P2.000"], f"P2.089 may be at most 2 × P2.000 = {2 * v['P2.000']}.")
+    check("kvi", v["P2.006"], max(1, 1.5 * b), f"P2.006 may be at most 1.5 × bandwidth = {down(1.5 * b)} [5.6].")
     for p in ("P2.025", "P2.049"):
-        check(p, v[p], max(0.1, 1000 / (6 * b)), f"{p} darf höchstens 1000 / (6 × Bandbreite) = {de(down(1000 / (6 * b), 0.1))} sein [5.6].")
+        check(p, v[p], max(0.1, 1000 / (6 * b)), f"{p} may be at most 1000 / (6 × bandwidth) = {de(down(1000 / (6 * b), 0.1))} [5.6].")
     return out
 
 
 def check_proposal(lead, ev):
-    """Why this proposal is refused (German), [] = allowed. lead = step["lead"]: everything needed is in there."""
+    """Why this proposal is refused, [] = allowed. lead = step["lead"]: everything needed is in there."""
     if ev.get("done"):
         return list(lead["open"])
     if ev.get("back") is not None:
-        return [] if ev["back"] in lead["proven"] else [f"Zurück geht es nur zu einer sauberen Aufnahme dieses Abschnitts: {', '.join(map(str, lead['proven'])) or 'keine'}."]
+        return [] if ev["back"] in lead["proven"] else [f"Going back is only possible to a clean recording of this part: {', '.join(map(str, lead['proven'])) or 'none'}."]
     if ev.get("two_dof") is not None:
         if "P2.003" in lead["base"]["x" if "x" in lead["base"] else "y"]:
-            return ["Diese Sitzung tunt ohne 2DOF. Für 2DOF gibt es eine eigene Sitzung, umgeschaltet wird mit write_params.py set."]
+            return ["This session tunes without 2DOF. 2DOF has a session of its own, write_params.py set switches between them."]
         if lead["part"] != "xy":
-            return ["2DOF lässt sich nur im gemeinsamen Teil XY umschalten."]
+            return ["2DOF can only be switched in the common part XY."]
         if bool(ev["two_dof"]) == lead["two_dof"]:
-            return ["2DOF steht schon so."]
-        return [] if lead["base"]["x"]["P2.000"] == lead["base"]["y"]["P2.000"] else ["Vorher muss P2.000 auf allen Achsen gleich sein [5.8.3]."]
+            return ["2DOF is already set like that."]
+        return [] if lead["base"]["x"]["P2.000"] == lead["base"]["y"]["P2.000"] else ["P2.000 must be equal on all axes before that [5.8.3]."]
     bad, new = [], {g: {**lead["base"][g], **ev["set"].get(g, {})} for g in lead["base"]}
     changed = {(g, p) for g, c in ev["set"].items() for p, v in c.items() if v != lead["base"][g][p]}
     if not changed:
-        return ["Es ändert sich nichts."]
+        return ["Nothing would change."]
     for g, p in sorted(changed):
         r = lead["range"].get(g, {}).get(p)
         if r is None:
-            bad.append(f"{p} von {NAME[g]} ist in diesem Abschnitt nicht freigegeben.")
+            bad.append(f"{p} of {NAME[g]} is not released in this part.")
         elif not r[0] <= new[g][p] <= r[1]:
-            bad.append(f"{NAME[g]} {p} = {show(p, new[g][p])}: in diesem Schritt nur {show(p, r[0])} bis {show(p, r[1])}.")
+            bad.append(f"{NAME[g]} {p} = {show(p, new[g][p])}: in this step only {show(p, r[0])} to {show(p, r[1])}.")
     if len({p if p in SAME else (g, "filter" if p in ("P2.025", "P2.049") else p) for g, p in changed}) > LEAD["params"]:
-        bad.append(f"Höchstens {LEAD['params']} Parameter je Schritt, sonst ist nicht zu erkennen, was gewirkt hat.")
+        bad.append(f"At most {LEAD['params']} parameters per step, otherwise nobody can tell what had the effect.")
     for g in new:
         old = lead["base"][g]
         gain = new[g]["P2.004"] * (1 + new[g]["P1.037"]) / (old["P2.004"] * (1 + old["P1.037"]))
         if gain > LEAD["gain"] * (1 + 1e-9):
-            bad.append(f"{NAME[g]}: P2.004 × (1 + P1.037) steigt um {de(100 * gain - 100, 0)} %, erlaubt sind {de(100 * LEAD['gain'] - 100, 0)} %.")
+            bad.append(f"{NAME[g]}: P2.004 × (1 + P1.037) rises by {de(100 * gain - 100, 0)} %, allowed are {de(100 * LEAD['gain'] - 100, 0)} %.")
         if gain > 1 and new[g]["P2.004"] * (1 + new[g]["P1.037"]) > lead["gain_max"][g]:
-            bad.append(f"{NAME[g]}: P2.004 × (1 + P1.037) darf nach den bisherigen Messungen höchstens {de(lead['gain_max'][g], 0)} sein.")
+            bad.append(f"{NAME[g]}: according to the measurements so far, P2.004 × (1 + P1.037) may be at most {de(lead['gain_max'][g], 0)}.")
         had = broken_rules(old, lead["two_dof"])
         bad += [f"{NAME[g]}: {text}" for rule, (far, text) in broken_rules(new[g], lead["two_dof"]).items() if far > had.get(rule, (1, ""))[0] + 1e-9]
     if len(new) == 2:
-        bad += [f"{p} muss auf allen Achsen gleich sein [5.8.3]." for p in SAME + (() if lead["two_dof"] else ("P2.000", *FF_ONLY)) if new["x"].get(p) != new["y"].get(p)]
+        bad += [f"{p} must be equal on all axes [5.8.3]." for p in SAME + (() if lead["two_dof"] else ("P2.000", *FF_ONLY)) if new["x"].get(p) != new["y"].get(p)]
     if new in lead["failed"]:
-        bad.append("Genau diese Werte sind schon aufgefallen.")
+        bad.append("Exactly these values have already caused trouble.")
     return bad
 
 
@@ -469,22 +469,22 @@ def check_proposal(lead, ev):
 def trouble(m, noise, lim, over=None):
     """Reasons why this recording is not acceptable, [] = clean. over = overshoot allowed per axis where the machine
     was already above the limit before anything was changed."""
-    out = ["Pfeifen oder Brummen gehört"] if noise else []
+    out = ["whistling or humming heard"] if noise else []
     for a in DRIVES:
         ax = (m.get("axes") or {}).get(a)
         if not ax:
             continue
         v = ax.get("vib_pct")
         if v is not None and v > lim["vib_pct"]:
-            hz = f" bei {de(ax['vib_hz'], 0)} Hz" if ax.get("vib_hz") else ""
-            out.append(f"{NAME[a]}: Schwingung {de(v)} %{hz} (Grenze {de(lim['vib_pct'])} %)")
+            hz = f" at {de(ax['vib_hz'], 0)} Hz" if ax.get("vib_hz") else ""
+            out.append(f"{NAME[a]}: vibration {de(v)} %{hz} (limit {de(lim['vib_pct'])} %)")
         v = ax.get("overshoot_um")
         top = max(lim["overshoot_um"], (over or {}).get(a, 0))
         if v is not None and v > top:
-            out.append(f"{NAME[a]}: Überschwingen {de(v)} µm (Grenze {de(top, 0)} µm)")
+            out.append(f"{NAME[a]}: overshoot {de(v)} µm (limit {de(top, 0)} µm)")
         v = ax.get("peak_torque_pct")
         if v is not None and v > lim["peak_torque_pct"]:
-            out.append(f"{NAME[a]}: Spitzenmoment {de(v, 0)} % (Grenze {de(lim['peak_torque_pct'], 0)} %)")
+            out.append(f"{NAME[a]}: peak torque {de(v, 0)} % (limit {de(lim['peak_torque_pct'], 0)} %)")
     return out
 
 
@@ -498,9 +498,9 @@ def contour_items(m):
     """[{seg, place, what, feed, um}] with the largest deviation of each line and circle."""
     c = m.get("contour") or {}
     out = [{"seg": ln["seg"], "place": ln.get("place"), "feed": ln["feed"], "um": abs(ln["max_um"]),
-            "what": f"Linie {de(ln.get('angle'), 0)}° F{de(ln['feed'], 0)}"} for ln in c.get("lines", [])]
+            "what": f"Line {de(ln.get('angle'), 0)}° F{de(ln['feed'], 0)}"} for ln in c.get("lines", [])]
     return out + [{"seg": k["seg"], "place": k.get("place"), "feed": k["feed"], "um": max(abs(k["max_um"]), abs(k["min_um"])),
-                   "what": f"Kreis R{de(k.get('radius'), 0)} F{de(k['feed'], 0)} {k.get('dir', '')}".strip()}
+                   "what": f"Circle R{de(k.get('radius'), 0)} F{de(k['feed'], 0)} {k.get('dir', '')}".strip()}
                   for k in c.get("circles", [])]
 
 
@@ -584,7 +584,7 @@ class Run:
             self.squared = True
         if e["k"] == "lead":
             self.lead = e["on"]
-            self.note("Ab hier wählt Claude die Werte." if self.lead else "Ab hier wählen die festen Regeln die Werte.")
+            self.note("From here on Claude chooses the values." if self.lead else "From here on the fixed rules choose the values.")
         if e["k"] == "analysis":
             self.ana = {"loop": self.loop(), "v": e["values"], "gain": self.v("x", "P2.004") * (1 + self.v("x", "P1.037"))}
             self.timeline.append({"type": "analysis", "stage": "LEAD" if callable(step) else step["stage"], "n": e["n"], "drive": e["drive"], "values": e["values"],
@@ -598,20 +598,20 @@ class Run:
 
     def goal(self, e):
         self.goals, self.goal_flag = e["goals"], True
-        self.note("Ziel geändert: " + ", ".join(f"{de(g['um'], 0)} µm bis F{g['feed']}" for g in self.goals))
+        self.note("Goal changed: " + ", ".join(f"{de(g['um'], 0)} µm up to F{g['feed']}" for g in self.goals))
 
     def note(self, text, stage=""):
         self.timeline.append({"type": "note", "stage": stage, "text": text})
 
     @staticmethod
     def listing(rows):
-        return "; ".join(f"{NAME[d]} {p}: im Antrieb {show(p, have)}, vorgesehen {show(p, want)}" for d, p, have, want in rows)
+        return "; ".join(f"{NAME[d]} {p}: {show(p, have)} in the drive, planned {show(p, want)}" for d, p, have, want in rows)
 
     def wait_values(self, stage, rows):
-        return make_step(stage, "WAIT", "Eingetragene Werte weichen vom Vorschlag ab",
-                         self.listing(rows) + ". Entweder den vorgesehenen Wert in den Antrieb eintragen und erneut mit "
-                         "'guide/tune.py read' einlesen, oder die Abweichung mit 'guide/tune.py read --note \"Grund\"' bestätigen. Dann beginnt die Messung mit den "
-                         "neuen Werten von vorn.", checks=["Maschine aus lassen, bis die Werte stimmen."])
+        return make_step(stage, "WAIT", "Entered values differ from the proposal",
+                         self.listing(rows) + ". Either enter the planned value in the drive and read again with "
+                         "'guide/tune.py read', or confirm the deviation with 'guide/tune.py read --note \"reason\"'. The measurement then begins again with the "
+                         "new values.", checks=["Leave the machine off until the values are right."])
 
     def read(self, stage, title, reason, names, drives=DRIVES):
         """Ask until every one of these parameters has been read back since the last change."""
@@ -684,9 +684,9 @@ class Run:
 
     def no_zeros(self, stage):
         while rows := [f"{NAME[d]} {p}" for d in DRIVES for p in NEVER_ZERO if self.cur[d][p] == 0]:
-            e = self.pull(make_step(stage, "STOP", "Halt: Verstärkung steht auf 0", ", ".join(rows) + ". So hält die Achse ihre Position nicht.",
-                                    checks=["Maschine AUS lassen.", "Schaltschrank aus- und wieder einschalten: Die Antriebe laden dann ihre gespeicherten Werte. "
-                                            "Danach: guide/tune.py read"]))
+            e = self.pull(make_step(stage, "STOP", "Stop: a gain is 0", ", ".join(rows) + ". The axis doesn't hold its position like this.",
+                                    checks=["Leave the machine OFF.", "Switch the control cabinet off and on: the drives then load their saved values. "
+                                            "Then: guide/tune.py read"]))
             if e["k"] == "params":
                 self.absorb(e)
             elif e["k"] == "goal":
@@ -704,13 +704,13 @@ class Run:
                 if e["k"] != "record":
                     continue
                 if e["version"] != PROGRAM_VERSION:
-                    raise Pending(make_step(stage, "WAIT", "Aufnahme von einer anderen Programmversion",
-                                            f"Aufnahme {e['n']} stammt von Programmversion {e['version']}, gültig ist {PROGRAM_VERSION}. "
-                                            f"Bitte mit 'guide/tune.py void {e['n']} --reason \"...\"' ungültig machen und neu aufnehmen."))
+                    raise Pending(make_step(stage, "WAIT", "Recording of another program version",
+                                            f"Recording {e['n']} was made with program version {e['version']}, the valid one is {PROGRAM_VERSION}. "
+                                            f"Please void it with 'guide/tune.py void {e['n']} --reason \"...\"' and record again."))
                 if e["program"] != program:
                     self.pool.append(e)
                     continue
-            bad = [f"Lauf abgebrochen: {e['abort']}"] if e.get("abort") else []
+            bad = [f"Run aborted: {e['abort']}"] if e.get("abort") else []
             r = {"n": e["n"], "program": program, "m": e["metrics"], "values": snap(self.cur),
                  "abort": bool(bad), "trouble": bad + trouble(e["metrics"], e["noise"], self.L, {} if stage == "CHECK" else self.overshoot(stage, program))}
             self.recs.append(r)
@@ -741,7 +741,7 @@ class Run:
         """`count` clean recordings with the present values. Trouble here has no change before it: STOP."""
         while len(self.clean(program)) < count:
             k = len(self.clean(program)) + 1
-            r = self.record(stage, program, title + (f" ({k} von {count})" if count > 1 else ""), reason, safe=True)
+            r = self.record(stage, program, title + (f" ({k} of {count})" if count > 1 else ""), reason, safe=True)
             if r["trouble"]:
                 self.stop_trouble(stage, r)
         return self.clean(program)[-count:]
@@ -751,13 +751,13 @@ class Run:
             self.idle(make_step(stage, "STOP", title, reason, checks=checks))
 
     def stop_trouble(self, stage, r, taken_back=False):
-        self.stop(stage, "Halt: Auffälligkeit bleibt trotz Zurücknehmen" if taken_back else "Halt: Auffälligkeit ohne vorherige Änderung",
-                  "; ".join(r["trouble"]) + f" (Aufnahme {r['n']}). " + (
-                      "Die letzte Änderung ist schon zurückgenommen, sie war also nicht die Ursache. " if taken_back else
-                      "Es wurde vorher nichts geändert, das man zurücknehmen könnte. ") + "Die Ursache liegt in der Mechanik oder in einem fehlenden Notch-Filter und wird nicht mit den Reglerwerten gelöst.",
-                  ["Kupplungen, Riemen, Spindellager, Führungen und Schrauben prüfen.",
-                   f"Danach: 'guide/tune.py void {r['n']} --reason \"...\"' und dieselbe Aufnahme wiederholen.",
-                   "Wer selbst einen Notch-Filter setzt: danach 'guide/tune.py read --note \"...\"', die Messung beginnt dann von vorn."])
+        self.stop(stage, "Stop: the trouble remains although the change was taken back" if taken_back else "Stop: trouble without a change before it",
+                  "; ".join(r["trouble"]) + f" (recording {r['n']}). " + (
+                      "The last change has already been taken back, so it wasn't the cause. " if taken_back else
+                      "Nothing was changed before it that could be taken back. ") + "The cause is in the mechanics or a missing notch filter and can't be solved with the gains.",
+                  ["Check couplings, belts, spindle bearings, guides and screws.",
+                   f"Then: 'guide/tune.py void {r['n']} --reason \"...\"' and repeat the same recording.",
+                   "If you set a notch filter yourself: 'guide/tune.py read --note \"...\"' afterwards, the measurement then begins again."])
 
     # ---- System Analysis of ASDA-Soft, X only
 
@@ -767,7 +767,7 @@ class Run:
     def analysis(self, stage, reason):
         """The margins of the present speed loop, None if the user skipped it. Asks only if the loop has changed since the last one."""
         while not self.ana or self.ana["loop"] != self.loop():
-            self.idle(make_step(stage, "ANALYSIS", "System Analysis von X, bitte als Screenshot", reason))
+            self.idle(make_step(stage, "ANALYSIS", "System Analysis of X, please as a screenshot", reason))
         return self.ana["v"]
 
     def gm_cap(self, group):
@@ -780,50 +780,50 @@ class Run:
         """Enough distance to instability after the speed loop of X was changed? Otherwise a smaller gain, at most three times."""
         s, L = "SPEED", self.L
         for k in range(4):
-            v = self.analysis(s, "Der Drehzahlregler von X hat sich geändert. Die Analyse zeigt, wie weit er von der Instabilität entfernt ist; "
-                                 "das kann keine Aufnahme aus LinuxCNC zeigen.")
+            v = self.analysis(s, "The speed loop of X has changed. The analysis shows how far it is from instability; "
+                                 "no recording from LinuxCNC can show that.")
             if not v or (v["gm"] >= L["gain_margin_db"] - 0.5 and v["pm"] >= L["phase_margin_deg"]):
                 return
-            why = (f"Amplitudenreserve {de(v['gm'])} dB (mindestens {de(L['gain_margin_db'], 0)}), Phasenreserve {de(v['pm'], 0)}° "
-                   f"(mindestens {de(L['phase_margin_deg'], 0)}).")
+            why = (f"Gain margin {de(v['gm'])} dB (at least {de(L['gain_margin_db'], 0)}), phase margin {de(v['pm'], 0)}° "
+                   f"(at least {de(L['phase_margin_deg'], 0)}).")
             if k == 3:
                 break
             kvp = self.v("x", "P2.004")
             new = max(1, down(kvp * min(0.8, 10 ** ((v["gm"] - L["gain_margin_db"]) / 20))))
             self.cap("x", "gain", kvp * (1 + self.v("x", "P1.037")))
-            if self.try_change(s, f"X: P2.004 = {new} für mehr Reserve", why, self.both("x", self.legal("x", {
+            if self.try_change(s, f"X: P2.004 = {new} for more margin", why, self.both("x", self.legal("x", {
                     "P2.004": new, "P2.006": max(1, min(self.v("x", "P2.006"), half_up(bw(new))))})), "x") is None:
                 break
-        self.stop(s, "Halt: X hat zu wenig Reserve", why + " Kleinere Verstärkung hat nicht geholfen.",
-                  ["Resonanzspitze in der System Analysis ansehen: dort fehlt vermutlich ein Notch-Filter.",
-                   "Wer ihn setzt: danach 'guide/tune.py read --note \"...\"', die Messung beginnt dann von vorn."])
+        self.stop(s, "Stop: X has too little margin", why + " A lower gain didn't help.",
+                  ["Look at the resonance peak in the System Analysis: a notch filter is probably missing there.",
+                   "If you set it: 'guide/tune.py read --note \"...\"' afterwards, the measurement then begins again."])
 
     def gate(self, stage, name, choices, title, reason, checks=()):
         while True:
             e = self.idle(make_step(stage, "GATE", title, reason, checks=checks, gate={"name": name, "choices": choices}), safe=True)
             if e["k"] == "approve" and e["gate"] == name and e["choice"] in choices:
-                self.note(f"Entscheidung '{name}': {e['choice']}", stage)
+                self.note(f"Decision '{name}': {e['choice']}", stage)
                 return e["choice"]
 
     def try_change(self, stage, title, reason, changes, program, on_trouble=None, restore=None):
         """Change, record, and take it back if the recording shows trouble. Returns the recording or None (taken back)."""
         old = snap(self.cur)
         if not self.set(stage, title, reason, changes, then=program):
-            return self.ensure(stage, program, 1, "Aufnahme", "Mit den jetzigen Werten fehlt eine Aufnahme.")[-1]
-        r = self.record(stage, program, "Wirkung der Änderung aufnehmen", f"Zuletzt geändert: {title}.")
+            return self.ensure(stage, program, 1, "Recording", "There is no recording with the present values yet.")[-1]
+        r = self.record(stage, program, "Record the effect of the change", f"Last change: {title}.")
         if not r["trouble"]:
             return r
         if on_trouble:
             on_trouble()
-        why = "; ".join(r["trouble"]) + f" (Aufnahme {r['n']})."
+        why = "; ".join(r["trouble"]) + f" (recording {r['n']})."
         if restore:                                          # further back than the old values
             t, why2, back = restore()
         else:
-            t, why2 = "Änderung zurücknehmen", ("Die letzten Werte ohne Auffälligkeit gelten wieder; der verworfene Wert wird nicht "
-                                                "mehr vorgeschlagen.")
+            t, why2 = "Take the change back", ("The last values without trouble apply again; the rejected value isn't "
+                                                "proposed again.")
             back = {d: {p: old[d][p] for p in self.names if self.cur[d][p] != old[d][p]} for d in DRIVES}
         self.set(stage, t, why + " " + why2, back, then=program)
-        r = self.record(stage, program, "Kontrolle nach dem Zurücknehmen", "Prüft, ob die Auffälligkeit damit weg ist.")
+        r = self.record(stage, program, "Check after taking back", "Checks whether the trouble is gone.")
         if r["trouble"]:
             self.stop_trouble(stage, r, taken_back=True)
         return None
@@ -877,9 +877,9 @@ class Run:
     # ---- stages
 
     def run(self):
-        self.read("SETUP", "Parameter aller drei Antriebe auslesen",
-                  "Ohne die jetzigen Werte lässt sich nichts vergleichen und nichts zurücknehmen. Bitte so eintragen, wie sie im "
-                  "Antrieb stehen.", self.names)
+        self.read("SETUP", "Read the parameters of all three drives",
+                  "Without the present values nothing can be compared or taken back. Please enter them exactly as they are in "
+                  "the drive.", self.names)
         while True:
             try:
                 self.setup()
@@ -888,8 +888,8 @@ class Run:
                         self.square_gantry()
                     self.baseline(g)
                     if g == "x":
-                        self.analysis("BASELINE", "Ausgangszustand des Drehzahlreglers: Reserven und Resonanzen. Daraus folgt, wie weit P2.004 "
-                                                  "steigen darf, ohne nach jedem Schritt neu zu messen.")
+                        self.analysis("BASELINE", "Initial state of the speed loop: margins and resonances. They show how far P2.004 "
+                                                  "may rise without a new analysis after every step.")
                     self.manual(g)
                     if self.lead:
                         self.lead_axis(g)
@@ -916,10 +916,10 @@ class Run:
         s = "SETUP"
         odd = [d for d in DRIVES if self.cur[d]["P2.032"] not in (0, 2, 3)]
         if odd:
-            self.set(s, "Verstärkungsmodus auf 0 (manuell)", "In diesem Modus ändert der Antrieb Trägheit oder Verstärkungen selbst, "
-                     "während gemessen wird. Dann wären zwei Aufnahmen nicht vergleichbar.",
+            self.set(s, "Gain adjustment mode to 0 (manual)", "In this mode the drive changes inertia or gains by itself "
+                     "while we measure. Two recordings would then not be comparable.",
                      self.everywhere({"P2.032": 0}), loose=AUTO + ("P1.037", "P2.089"))
-            self.read(s, "Verstärkungen erneut auslesen", "Beim Moduswechsel kann der Antrieb Werte geändert haben.",
+            self.read(s, "Read the gains again", "The drive may have changed values with the mode.",
                       AUTO + ("P1.037", "P2.089"))
         if not self.auto():
             self.no_auto_notch(s)
@@ -948,62 +948,62 @@ class Run:
             if "P2.032" in new:
                 new["P2.032"] = mode
             loose = tuple(p for p in AUTO + ("P2.089",) if p not in new)
-            self.set(s, "Y1 und Y2 gleich einstellen", "Beide Seiten des Portals sind mechanisch verbunden. Unterschiedliche Werte "
-                     "lassen sie gegeneinander arbeiten. Bei Verstärkungen gilt der kleinere Wert.",
+            self.set(s, "Set Y1 and Y2 to the same values", "Both sides of the gantry are connected mechanically. Different values "
+                     "make them work against each other. For gains the lower value applies.",
                      {"y1": new, "y2": new}, loose=loose if auto or "P2.032" in new else ())
             if auto or "P2.032" in new:
-                self.read(s, "Y1 und Y2 erneut auslesen", "Der Antrieb kann daraufhin andere Werte neu berechnet haben.", AUTO,
+                self.read(s, "Read Y1 and Y2 again", "The drive may have calculated other values after that.", AUTO,
                           ("y1", "y2"))
         else:
-            self.stop(s, "Halt: Y1 und Y2 lassen sich nicht angleichen", "Nach vier Versuchen stehen noch verschiedene Werte in den "
-                      "Antrieben.", ["Prüfen, ob beide Antriebe denselben Typ und dieselbe Firmware haben."])
+            self.stop(s, "Stop: Y1 and Y2 can't be made equal", "After four attempts there are still different values in the "
+                      "drives.", ["Check that both drives have the same type and the same firmware."])
         if not self.auto():                       # the mode may have changed just now
             self.no_auto_notch(s)
         auto = self.auto()
-        self.set(s, "P3.018 Stelle B auf 0", "Nur dann zeigt 0x60F4 den ganzen Schleppfehler gegen den Sollwert (Handbuch 7-86). Die "
-                 "Stelle B ist die dritte der acht Hex-Stellen von links.",
+        self.set(s, "P3.018 digit B to 0", "Only then 0x60F4 shows the whole following error against the command (manual 7-86). "
+                 "Digit B is the third of the eight hex digits from the left.",
                  {d: {"P3.018": self.cur[d]["P3.018"] & ~(15 << 20)} for d in DRIVES}, loose=auto)
         if self.ff:
             self.no_2dof(s)
-        elif self.set(s, "P2.094 Bit 12 = 1 (2DOF ein)", "Die Bahnsteuerung braucht auf allen Achsen dieselbe Einstellung [5.8.3]; "
-                    "das Verfahren beginnt mit 2DOF.", {d: {"P2.094": self.cur[d]["P2.094"] | TWO_DOF}
+        elif self.set(s, "P2.094 bit 12 = 1 (2DOF on)", "Contouring needs the same setting on all axes [5.8.3]; "
+                    "the procedure begins with 2DOF.", {d: {"P2.094": self.cur[d]["P2.094"] | TWO_DOF}
                      | ({"P2.089": max(1, min(self.cur[d]["P2.089"], self.cur[d]["P2.000"]))}      # had no effect until now
                         if self.cur[d]["P2.032"] in (0, 3) and not self.cur[d]["P2.094"] & TWO_DOF else {}) for d in DRIVES},
                     loose=auto) and auto:
-            self.read(s, "Verstärkungen erneut auslesen", "Mit 2DOF kann der Antrieb andere Werte berechnet haben.", AUTO)
+            self.read(s, "Read the gains again", "With 2DOF the drive may have calculated other values.", AUTO)
         for p in ("P1.008", "P1.036", "P1.068", "P2.002", "P2.091", "P2.092") + (FF_ONLY if self.ff else ()):
             v = [self.cur[d][p] for d in DRIVES]
             if p in ("P1.008", "P1.036", "P1.068") and min(v) > 0:
-                self.note(f"{p} ist auf keiner Achse 0. Dieser Befehlsfilter kostet Genauigkeit; das Verfahren lässt ihn stehen.", s)
-            self.set(s, f"{p} auf allen Achsen gleich", "Für Bahnen müssen Filter und Vorsteuerung auf allen Achsen gleich sein, sonst "
-                     "verzerrt die Kontur [5.8.3].",
+                self.note(f"{p} is not 0 on any axis. This command filter costs accuracy; the procedure leaves it as it is.", s)
+            self.set(s, f"{p} equal on all axes", "For contours, filters and feed-forward must be equal on all axes, otherwise "
+                     "the contour is distorted [5.8.3].",
                      self.everywhere({p: v[0] if len(set(v)) == 1 else 1000 if p in ("P2.091", "P2.092") else min(v)}), loose=auto)
-        self.set(s, "P2.053 auf 0", "Ein Integralanteil im Lageregler führt zu Überschwingen und verdeckt den Schleppfehler.",
+        self.set(s, "P2.053 to 0", "An integral in the position loop causes overshoot and hides the following error.",
                  self.everywhere({"P2.053": 0}), loose=auto)
 
     def no_2dof(self, s):
         """Feed-forward sessions: 2DOF off on all drives before the baseline, P2.002 starts at 0 and is raised in steps."""
         loose = AUTO + ("P2.089",) if any(self.cur[d]["P2.032"] for d in DRIVES) else ()
-        if self.set(s, "P2.094 Bit 12 = 0 (2DOF aus)", "Diese Sitzung tunt mit Feedforward statt 2DOF. Beides zusammen geht nicht: Mit 2DOF wirkt P2.002 "
-                    "nicht. Die Vorsteuerung beginnt bei 0 und steigt erst, wenn die Regler stimmen. P2.026 wirkt ohne 2DOF wieder.",
+        if self.set(s, "P2.094 bit 12 = 0 (2DOF off)", "This session tunes with feed-forward instead of 2DOF. Both together are not possible: with 2DOF, P2.002 has no "
+                    "effect. Feed-forward begins at 0 and only rises once the loops are right. Without 2DOF, P2.026 is active again.",
                     {d: {"P2.094": self.cur[d]["P2.094"] & ~TWO_DOF, "P2.026": self.cur[d]["P2.006"], "P2.007": 0, "P2.002": 0}
                      if self.cur[d]["P2.094"] & TWO_DOF else {} for d in DRIVES}, loose=loose) and loose:
-            self.read(s, "Verstärkungen erneut auslesen", "Ohne 2DOF kann der Antrieb andere Werte berechnet haben.", loose)
+            self.read(s, "Read the gains again", "Without 2DOF the drive may have calculated other values.", loose)
 
     def level(self):
         """Feed-forward sessions, before the first run of X and Y together: without 2DOF these must be the same everywhere [5.8.3]."""
         v = {p: [self.cur[d][p] for d in DRIVES] for p in ("P2.000", "P2.002", "P2.003")}
-        self.set("POSITION", "Lageregler und Vorsteuerung auf allen Achsen gleich", "Ohne 2DOF müssen P2.000, P2.002 und P2.003 für Bahnen auf allen Achsen "
-                 "gleich sein, sonst verzerrt die Kontur [5.8.3]. Es gilt die langsamere Achse.",
+        self.set("POSITION", "Position gain and feed-forward equal on all axes", "Without 2DOF, P2.000, P2.002 and P2.003 must be equal on all axes for contours, "
+                 "otherwise the contour is distorted [5.8.3]. The slower axis decides.",
                  self.everywhere({"P2.000": min(v["P2.000"]), "P2.002": min(v["P2.002"]), "P2.003": max(v["P2.003"])}))
 
     def no_auto_notch(self, s):
         """P2.047 digit X = 0: otherwise each drive looks for resonances and changes its own notch filters [p. 7-58]."""
         notch = tuple(p for pair in NOTCHES for p in pair)
-        if self.set(s, "P2.047 letzte Stelle auf 0", "Sonst sucht jeder Antrieb selbst nach Resonanzen und verstellt seine Notch-Filter, "
-                    "während gemessen wird. Schon gefundene Filter bleiben erhalten (Handbuch 7-58).",
+        if self.set(s, "P2.047 last digit to 0", "Otherwise each drive looks for resonances and changes its notch filters by itself "
+                    "while we measure. Filters it has already found are kept (manual 7-58).",
                     {d: {"P2.047": self.cur[d]["P2.047"] & ~15} for d in DRIVES}, loose=notch):
-            self.read(s, "Notch-Filter erneut auslesen", "Beim Abschalten speichert der Antrieb die gefundenen Filter.", notch)
+            self.read(s, "Read the notch filters again", "When this is switched off, the drive stores the filters it has found.", notch)
 
     def same(self, stage, a, b):
         """STOP if two runs with the same values disagree."""
@@ -1012,36 +1012,36 @@ class Run:
             if a["m"]["axes"].get(d) and b["m"]["axes"].get(d):
                 x, y = a["m"]["axes"][d]["lag_ms"], b["m"]["axes"][d]["lag_ms"]
                 if abs(x - y) > L["repeat_lag_ms"]:
-                    out.append(f"Nachlauf {NAME[d]} {de(x, 2)} und {de(y, 2)} ms (erlaubt {de(L['repeat_lag_ms'], 2)} ms Unterschied)")
+                    out.append(f"lag of {NAME[d]} {de(x, 2)} and {de(y, 2)} ms (allowed difference {de(L['repeat_lag_ms'], 2)} ms)")
         one = {i["seg"]: i for i in contour_items(a["m"])}
         for i in contour_items(b["m"]):
             j = one.get(i["seg"])
             # an untuned machine is off by several 100 um: there a fixed limit in um would only measure friction noise
             ok = max(L["repeat_contour_um"], L["min_gain_percent"] / 100 * max(i["um"], j["um"])) if j else math.inf
             if j and abs(i["um"] - j["um"]) > ok:
-                out.append(f"{i['what']} (Satz {i['seg']}) {de(j['um'])} und {de(i['um'])} µm (erlaubt {de(ok)} µm Unterschied)")
+                out.append(f"{i['what']} (segment {i['seg']}) {de(j['um'])} and {de(i['um'])} µm (allowed difference {de(ok)} µm)")
         if out:
-            self.stop(stage, "Halt: zwei gleiche Aufnahmen stimmen nicht überein",
-                      f"Aufnahme {a['n']} und {b['n']}: " + "; ".join(out[:4]) + (f"; und {len(out) - 4} weitere" if len(out) > 4 else "")
-                      + ". So lässt sich nicht erkennen, ob eine Änderung etwas bewirkt.",
-                      ["Lose Teile, Spiel, Schmierung, Kabelschlepp und Temperatur prüfen.",
-                       f"Danach die falsche der beiden ungültig machen ('guide/tune.py void {a['n']} --reason \"...\"' oder dasselbe mit {b['n']}) und neu aufnehmen."])
+            self.stop(stage, "Stop: two equal recordings don't match",
+                      f"Recordings {a['n']} and {b['n']}: " + "; ".join(out[:4]) + (f"; and {len(out) - 4} more" if len(out) > 4 else "")
+                      + ". So it is impossible to tell whether a change has an effect.",
+                      ["Check for loose parts, play, lubrication, cable drag and temperature.",
+                       f"Then void the wrong one of the two ('guide/tune.py void {a['n']} --reason \"...\"' or the same with {b['n']}) and record again."])
 
     def square_gantry(self):
         """Before the first Y run. Asked once: a restart of the tuning doesn't bend the gantry."""
         if not self.squared:
-            self.gate("SQUARE", "squared", ["done"], "Portal rechtwinklig stellen, bevor Y fährt",
-                      "Steht das Portal schief, drücken Y1 und Y2 gegeneinander. Dann misst jede Y-Aufnahme diese Kraft mit. Die Referenzpunkte müssen stimmen, "
-                      "bevor Y getunt wird.",
-                      ["Referenzpunkte von Y1 und Y2 (HOME_OFFSET) setzen, von Hand, und einmal gegen den Referenzwinkel prüfen.",
-                       "HOME_OFFSET in grootec.ini ändern (JOINT_1 und JOINT_2), dann python3 tuning/gen.py: Das überträgt die Werte nach tune-xy.ini. Dieselben Werte in grootec-axes.ini eintragen.",
-                       "done: Das Portal ist rechtwinklig und geprüft."])
+            self.gate("SQUARE", "squared", ["done"], "Square the gantry before Y moves",
+                      "If the gantry isn't square, Y1 and Y2 push against each other. Every Y recording then includes this force. The home positions must be right "
+                      "before Y is tuned.",
+                      ["Set the home positions of Y1 and Y2 (HOME_OFFSET) by hand and check them once against the reference square.",
+                       "Change HOME_OFFSET in grootec.ini (JOINT_1 and JOINT_2), then python3 tuning/gen.py: this carries the values over to tune-xy.ini. Enter the same values in grootec-axes.ini.",
+                       "done: the gantry is square and checked."])
             self.squared = True
 
     def baseline(self, p):
-        a, b = self.ensure("BASELINE", p, 2, f"Ausgangszustand, Programm {p}",
-                           "Das Programm läuft zweimal ohne Änderung. Das zeigt den jetzigen Stand und wie genau sich die Messung "
-                           "wiederholt.")
+        a, b = self.ensure("BASELINE", p, 2, f"Initial state, program {p}",
+                           "The program runs twice without a change. This shows the present state and how well the measurement "
+                           "repeats.")
         self.same("BASELINE", a, b)
 
     def manual(self, g):
@@ -1054,56 +1054,56 @@ class Run:
         names = tuple(p for p in self.names if p not in ("P2.032", "P2.047", "P2.031") + NOT_WRITABLE)
         old = {d: {p: self.cur[d][p] for p in names} for d in on}
         level = {d: {"P2.031": self.cur[d]["P2.031"]} for d in on}
-        self.set(s, f"{NAME[g]}: Verstärkungsmodus auf 0 (manuell)", "Im jetzigen Modus berechnet der Antrieb die Verstärkungen selbst. Für gezielte "
-                 "Einzeländerungen müssen sie fest eingetragen sein. " + ("2DOF bleibt aus." if self.ff else "2DOF bleibt ein [5.7.5.3].") + " P2.047 auf 0, damit der "
-                 "Antrieb seine Notch-Filter nicht selbst verstellt.",
+        self.set(s, f"{NAME[g]}: gain adjustment mode to 0 (manual)", "In the present mode the drive calculates the gains itself. For deliberate "
+                 "single changes they have to be fixed values. " + ("2DOF stays off." if self.ff else "2DOF stays on [5.7.5.3].") + " P2.047 to 0, so that the "
+                 "drive doesn't change its notch filters by itself.",
                  {d: {"P2.032": 0, "P2.047": self.cur[d]["P2.047"] & ~15} for d in on}, loose=names + ("P2.031",))
-        self.read(s, "Verstärkungen erneut auslesen", "Prüft, ob der Antrieb beim Moduswechsel Werte geändert hat.", names,
+        self.read(s, "Read the gains again", "Checks whether the drive changed values with the mode.", names,
                   [d for d in on if modes[d]])
-        self.set(s, "Verstärkungen auf die alten Werte zurückstellen", "Der Moduswechsel hat Werte verändert oder auf 0 gesetzt. Mit den alten "
-                 "Werten bleibt das Verhalten gleich.", old)
+        self.set(s, "Set the gains back to the old values", "The change of mode altered values or set them to 0. With the old "
+                 "values the behaviour stays the same.", old)
         for p in ("P2.047",) + tuple(p for pair in NOTCHES for p in pair):
             if g == "y" and self.cur["y1"][p] != self.cur["y2"][p]:
-                self.set(s, f"{p} an Y1 und Y2 gleich", "Beide Seiten des Portals müssen gleich eingestellt sein.",
+                self.set(s, f"{p} equal on Y1 and Y2", "Both sides of the gantry must have the same settings.",
                          {"y2": {p: self.cur["y1"][p]}})
-        r = self.record(s, g, "Kontrolle nach dem Moduswechsel", "Die Maschine muss sich genauso verhalten wie vorher.")
+        r = self.record(s, g, "Check after the change of mode", "The machine must behave exactly as before.")
         if r["trouble"]:
-            self.set(s, "Verstärkungsmodus zurückstellen", "; ".join(r["trouble"]) + f" (Aufnahme {r['n']}).",
+            self.set(s, "Set the gain adjustment mode back", "; ".join(r["trouble"]) + f" (recording {r['n']}).",
                      {d: {"P2.032": m} for d, m in modes.items()}, loose=names + ("P2.031",))
-            self.set(s, "Übrige Werte zurückstellen", "Der Moduswechsel hatte sie verändert. Die Verstärkungen berechnet der Antrieb wieder selbst.",
+            self.set(s, "Set the remaining values back", "The change of mode had altered them. The drive calculates the gains itself again.",
                      {d: {p: v for p, v in old[d].items() if p not in AUTO} | level[d] for d in on}, loose=AUTO)
-            self.stop(s, "Halt: manueller Modus läuft nicht sauber", "Mit denselben Verstärkungen tritt im manuellen Modus auf: "
-                      + "; ".join(r["trouble"]) + ". Der alte Modus ist wieder eingestellt.",
-                      ["Alle Werte im Antrieb mit der gesicherten Parameterdatei vergleichen."])
+            self.stop(s, "Stop: manual mode doesn't run cleanly", "With the same gains, manual mode shows: "
+                      + "; ".join(r["trouble"]) + ". The old mode is set again.",
+                      ["Compare all values in the drive with the saved parameter file."])
         for d in on:
             was, now = sum(m["axes"][d]["lag_ms"] for m in base) / len(base), r["m"]["axes"][d]["lag_ms"]
             if abs(now - was) > self.L["mode_change_lag_dev"] * abs(was):
-                self.stop(s, "Halt: Verhalten nach dem Moduswechsel verändert",
-                          f"Nachlauf {NAME[d]} vorher {de(was, 2)} ms, jetzt {de(now, 2)} ms (erlaubt {de(100 * self.L['mode_change_lag_dev'], 0)} % "
-                          "Unterschied). Dann rechnet der Antrieb mit anderen Werten als angezeigt.",
-                          ["Alle Verstärkungen in den Antrieben noch einmal ablesen und vergleichen.",
-                           "Steht etwas anderes im Antrieb als eingetragen: richtig melden mit 'guide/tune.py read --note \"Ablesefehler\"'."])
+                self.stop(s, "Stop: behaviour differs after the change of mode",
+                          f"Lag of {NAME[d]} before {de(was, 2)} ms, now {de(now, 2)} ms (allowed difference {de(100 * self.L['mode_change_lag_dev'], 0)} %). "
+                          "So the drive works with other values than it shows.",
+                          ["Read all gains in the drives once more and compare.",
+                           "If the drive holds something else than was entered: correct it with 'guide/tune.py read --note \"misread\"'."])
 
     def inertia(self, g):
         s, L, failed = "INERTIA", self.L, 0
         for _ in range(16):
             ax = [self.last(g)["m"]["axes"][d] for d in GROUPS[g]]
             if not all(a.get("inertia_ok") for a in ax):
-                self.note(f"{NAME[g]}: Trägheit nicht sicher messbar, P1.037 bleibt bei {show('P1.037', self.v(g, 'P1.037'))}.", s)
+                self.note(f"{NAME[g]}: inertia can't be measured reliably, P1.037 stays at {show('P1.037', self.v(g, 'P1.037'))}.", s)
                 return
             m, cur, kvp = sum(a["inertia_ratio"] for a in ax) / len(ax), self.v(g, "P1.037"), self.v(g, "P2.004")
             jl = (self.ana or {}).get("v") and self.ana["v"].get("inertia") if g == "x" else None
             if jl is not None and not self.jl_noted:
                 self.jl_noted, off = True, abs(jl - m) / (1 + m)
-                self.note(f"X: Trägheit aus ASDA-Soft {de(jl)}, aus der Aufnahme {de(m)}. " + (
-                    "Beide passen zusammen." if off <= L["inertia_check_dev"] else
-                    f"Das sind {de(100 * off, 0)} % Unterschied. Es gilt die Aufnahme; Riemenspannung und Klemmung der Riemenscheiben prüfen."), s)
+                self.note(f"X: inertia from ASDA-Soft {de(jl)}, from the recording {de(m)}. " + (
+                    "Both fit together." if off <= L["inertia_check_dev"] else
+                    f"That is a difference of {de(100 * off, 0)} %. The recording counts; check the belt tension and the clamping of the pulleys."), s)
             goal = min(max(half_up(m * 10) / 10, 0), PARAMS["P1.037"][1])
             if abs(m - cur) <= L["inertia_dev"] * (1 + cur) or goal == cur:
                 return
             if failed == 2:
-                self.note(f"{NAME[g]}: P1.037 = {show('P1.037', cur)} bleibt, obwohl {de(m)} gemessen wurde: Jede Änderung führte zu "
-                          "Auffälligkeiten.", s)
+                self.note(f"{NAME[g]}: P1.037 = {show('P1.037', cur)} stays although {de(m)} was measured: every change caused "
+                          "trouble.", s)
                 return
             f = L["inertia_step"]
             new = min(goal, down((1 + cur) * f - 1, 0.1)) if goal > cur else max(goal, up1((1 + cur) / f - 1), 0)
@@ -1115,17 +1115,17 @@ class Run:
             vals, more = {"P1.037": new}, ""
             if new > cur and kvp * (1 + new) > limit:
                 vals["P2.004"] = max(1, down(limit / (1 + new)))
-                more = " P2.004 sinkt im selben Schritt, damit die wirksame Verstärkung nicht über das Ziel springt."
+                more = " P2.004 falls in the same step, so that the effective gain doesn't jump past the target."
             r = self.try_change(
-                s, f"{NAME[g]}: Trägheitsverhältnis P1.037 = {show('P1.037', new)}",
-                f"Gemessen {de(m)}, eingestellt {show('P1.037', cur)}. Damit rechnet der Antrieb mit falscher Verstärkung"
-                + (f"; je Runde höchstens Faktor {de(f)}." if new != goal else ".") + more,
+                s, f"{NAME[g]}: inertia ratio P1.037 = {show('P1.037', new)}",
+                f"Measured {de(m)}, set {show('P1.037', cur)}. So the drive calculates with a wrong gain"
+                + (f"; at most a factor of {de(f)} per round." if new != goal else ".") + more,
                 self.both(g, self.legal(g, vals)), g,
                 on_trouble=(lambda: self.cap(g, "gain", vals.get("P2.004", kvp) * (1 + new))) if new > cur else None)
             if r is None:
                 failed += 1
-        self.stop(s, f"Halt: Trägheit von {NAME[g]} wird nicht stabil gemessen", "Nach 16 Runden weicht die gemessene Trägheit immer noch "
-                  "vom eingestellten Wert ab.", ["Mechanik auf Klemmen und Schlupf prüfen."])
+        self.stop(s, f"Stop: the inertia of {NAME[g]} can't be measured consistently", "After 16 rounds the measured inertia still differs "
+                  "from the set value.", ["Check the mechanics for binding and slip."])
 
     def speed(self, g):
         s, L = "SPEED", self.L
@@ -1145,13 +1145,13 @@ class Run:
 
             def restore(new=new, clean=clean):
                 b = min(max(start["P2.004"], down(L["speed_backoff"] * new)), clean)
-                return (f"{NAME[g]}: P2.004 mit Abstand unter der Grenze", f"Grenze gefunden bei P2.004 = {new}. Mit Reserve gilt "
-                        f"{de(L['speed_backoff'], 1)} × {new}, mindestens der Startwert {start['P2.004']}.",
+                return (f"{NAME[g]}: P2.004 with some distance below the limit", f"Limit found at P2.004 = {new}. With margin, "
+                        f"{de(L['speed_backoff'], 1)} × {new} applies, at least the starting value {start['P2.004']}.",
                         self.both(g, start) if b == start["P2.004"] else package(b))
             r = self.try_change(
-                s, f"{NAME[g]}: Drehzahlregler P2.004 = {new}",
-                f"Bandbreite jetzt {de(bw(kvp))} Hz, neu {de(bw(new))} Hz, Ziel {de(bw(ceiling))} Hz. P2.006 = Bandbreite [5.5.9.3]; "
-                "die Filter P2.025 und P2.049 dürfen dafür nicht zu langsam sein [5.7.2, 5.7.3].",
+                s, f"{NAME[g]}: speed gain P2.004 = {new}",
+                f"Bandwidth now {de(bw(kvp))} Hz, new {de(bw(new))} Hz, target {de(bw(ceiling))} Hz. P2.006 = bandwidth [5.5.9.3]; "
+                "the filters P2.025 and P2.049 must not be too slow for it [5.7.2, 5.7.3].",
                 package(new), g, on_trouble=lambda new=new: self.cap(g, "gain", new * j), restore=restore)
             if r is None:
                 return
@@ -1163,10 +1163,10 @@ class Run:
             vals = {"P2.004": lower, **want}
             if self.v(g, "P2.006") > 1.5 * bw(lower):
                 vals["P2.006"] = max(1, half_up(bw(lower)))
-            self.try_change(s, f"{NAME[g]}: Regler an die Handbuchregeln anpassen",
-                            f"Bei {de(bw(lower))} Hz Bandbreite: P2.006 höchstens 1,5 × Bandbreite [5.6], P2.025 und P2.049 höchstens "
-                            f"{de(1000 / 8 / bw(lower))} [5.7.2, 5.7.3], aktive Notch-Filter "
-                            "mindestens bei der doppelten Bandbreite [5.7.1].", self.both(g, self.legal(g, vals)), g)
+            self.try_change(s, f"{NAME[g]}: adapt the loop to the rules of the manual",
+                            f"At a bandwidth of {de(bw(lower))} Hz: P2.006 at most 1.5 × bandwidth [5.6], P2.025 and P2.049 at most "
+                            f"{de(1000 / 8 / bw(lower))} [5.7.2, 5.7.3], active notch filters "
+                            "at least at twice the bandwidth [5.7.1].", self.both(g, self.legal(g, vals)), g)
 
     def position(self):
         s, L = "POSITION", self.L
@@ -1196,18 +1196,18 @@ class Run:
                     if raised:                             # P2.089 is only blamed where the position loop stayed
                         self.cap(g, raised[0], new[g][raised[0]])
             r = self.try_change(
-                s, "Lageregler: " + ", ".join(f"{NAME[g]} P2.000 = {c['P2.000']}, P2.089 = {c['P2.089']}" for g, c in new.items()),
-                f"Der Lageregler darf höchstens ein Viertel des Drehzahlreglers haben [5.6]: Ziel {target}, am Ende auf allen Achsen gleich "
-                f"[5.8.3]; je Runde höchstens Faktor {de(step)} nach oben.",
+                s, "Position loop: " + ", ".join(f"{NAME[g]} P2.000 = {c['P2.000']}, P2.089 = {c['P2.089']}" for g, c in new.items()),
+                f"The position gain may be at most a quarter of the speed gain [5.6]: target {target}, equal on all axes in the end "
+                f"[5.8.3]; at most a factor of {de(step)} up per round.",
                 {d: new[g] for g in GROUPS for d in GROUPS[g]}, "xy", on_trouble=mark)
             if r is None:
-                self.note("Lageregler: Der nächste Schritt führte zu Auffälligkeiten, es bleibt beim letzten sauberen Wert.", s)
+                self.note("Position loop: the next step caused trouble, so the last clean value stays.", s)
                 return
 
     # ---- contour part, may run again after a new goal
 
     def xy(self, stage="MATCH"):
-        return self.ensure(stage, "xy", 1, "Bahnen aufnehmen, Programm xy", "Mit den jetzigen Werten fehlt noch eine Aufnahme der Bahnen.")[-1]
+        return self.ensure(stage, "xy", 1, "Record contours, program xy", "There is no recording of the contours with the present values yet.")[-1]
 
     def crg_cap(self, g):
         c = down(self.L["p2089_kpp_max"] * self.v(g, "P2.000"))
@@ -1224,7 +1224,7 @@ class Run:
             t = {g: lag(r["m"], g) for g in GROUPS}
             d = abs(t["x"] - t["y"])
             if full == 3:
-                self.note(f"Unterschied im Nachlauf {de(d, 2)} ms bleibt nach drei Runden (erlaubt {de(tol, 2)} ms).", s)
+                self.note(f"The lag difference of {de(d, 2)} ms remains after three rounds (allowed {de(tol, 2)} ms).", s)
                 break
             if d <= tol or min(t.values()) <= 0:
                 return r
@@ -1234,18 +1234,18 @@ class Run:
             up = min(want, max(a + 1, down(a * L["p2089_step"])))
             full += up == want or up > self.crg_cap(slow)
             low = max(1, half_up(b * t[fast] / t[slow]))
-            why = (f"Nachlauf X {de(t['x'], 2)} ms, Y {de(t['y'], 2)} ms, Unterschied {de(d, 2)} ms (erlaubt {de(tol, 2)} ms). Unterschiedlicher "
-                   "Nachlauf versetzt schräge Linien und verzieht Kreise.")
+            why = (f"Lag of X {de(t['x'], 2)} ms, Y {de(t['y'], 2)} ms, difference {de(d, 2)} ms (allowed {de(tol, 2)} ms). Different "
+                   "lag shifts diagonal lines and distorts circles.")
             if a < up <= self.crg_cap(slow):
-                if self.try_change(s, f"{NAME[slow]}: P2.089 = {up}", why + " Die langsamere Achse wird schneller.",
+                if self.try_change(s, f"{NAME[slow]}: P2.089 = {up}", why + " The slower axis becomes faster.",
                                    self.both(slow, {"P2.089": up}), "xy", on_trouble=lambda: self.cap(slow, "P2.089", up)) is None:
                     continue
             elif up > a and low < b:
-                if self.try_change(s, f"{NAME[fast]}: P2.089 = {low}", why + " Die langsamere Achse ist am Anschlag, darum wird die schnellere "
-                                   "langsamer.", self.both(fast, {"P2.089": low}), "xy") is None:
+                if self.try_change(s, f"{NAME[fast]}: P2.089 = {low}", why + " The slower axis is at its limit, so the faster one becomes "
+                                   "slower.", self.both(fast, {"P2.089": low}), "xy") is None:
                     break
             else:
-                self.note(f"Unterschied im Nachlauf {de(d, 2)} ms bleibt: Kleiner lässt er sich mit ganzen Zahlen in P2.089 nicht einstellen.", s)
+                self.note(f"The lag difference of {de(d, 2)} ms remains: whole numbers in P2.089 don't allow a smaller one.", s)
                 break
         r = self.xy()
         self.matched = snap(self.cur)
@@ -1256,7 +1256,7 @@ class Run:
 
     @staticmethod
     def worst(item):
-        return f"{item['what']}: {de(item['um'])} µm bei Ziel {de(item['goal'], 0)} µm" if item else "kein bewerteter Satz"
+        return f"{item['what']}: {de(item['um'])} µm, goal {de(item['goal'], 0)} µm" if item else "no judged segment"
 
     def response(self, may_raise):
         s, L = "RESPONSE", self.L
@@ -1277,25 +1277,25 @@ class Run:
                 for g in GROUPS:
                     self.cap(g, "P2.089", new[g])
             r = self.try_change(
-                s, f"P2.089 erhöhen: X {new['x']}, Y1 und Y2 {new['y']}",
-                f"Ziel noch nicht erreicht: {self.worst(item)}. Weniger Nachlauf auf allen Achsen macht Kreise genauer.",
+                s, f"Raise P2.089: X {new['x']}, Y1 and Y2 {new['y']}",
+                f"Goal not reached yet: {self.worst(item)}. Less lag on all axes makes circles more accurate.",
                 {d: {"P2.089": new[g]} for g in GROUPS for d in GROUPS[g]}, "xy", on_trouble=mark)
             if r is None:
                 return
             after, _i = self.score(self.match())
             if after > sc * (1 + gain):
                 mark()
-                self.set(s, "P2.089 wieder zurückstellen", f"Die Bahn ist dadurch schlechter geworden: vorher {de(100 * sc, 0)} %, jetzt "
-                         f"{de(100 * after, 0)} % des Ziels.", {d: {"P2.089": old[d]["P2.089"]} for d in DRIVES})
+                self.set(s, "Set P2.089 back", f"The contour got worse: before {de(100 * sc, 0)} %, now "
+                         f"{de(100 * after, 0)} % of the goal.", {d: {"P2.089": old[d]["P2.089"]} for d in DRIVES})
                 return
 
     def moves(self):
         """Programs x and y with the present values: only they show overshoot. Returns the recording with trouble or None."""
         for p in ("x", "y"):
             if not self.clean(p, strict=True):
-                r = self.record("CHECK", p, f"Einzelachse prüfen, Programm {p}",
-                                "Überschwingen und Drehmoment sind nur in den Einzelprogrammen zu sehen. Vor dem Weitergehen müssen sie mit den "
-                                "jetzigen Werten sauber sein.")
+                r = self.record("CHECK", p, f"Check the single axis, program {p}",
+                                "Overshoot and torque only show in the single-axis programs. Before going on they have to be checked with the "
+                                "present values and be clean.")
                 if r["trouble"]:
                     return r
         return None
@@ -1308,7 +1308,7 @@ class Run:
                 q = quad(self.xy(s)["m"], g, self.goals)
                 if q <= L["quadrant_um"]:
                     if q < -L["quadrant_um"]:
-                        self.note(f"{NAME[g]}: Bahn beim Richtungswechsel nach innen gezogen ({de(q)} µm).", s)
+                        self.note(f"{NAME[g]}: the path is pulled inwards at the reversal ({de(q)} µm).", s)
                     break
                 fr = [self.last(g)["m"]["axes"][d]["friction_pct"] for d in GROUPS[g]]
                 fr = sum(fr) / len(fr)
@@ -1316,19 +1316,19 @@ class Run:
                 top = min(L["friction_max_pct"], down(fr), self.caps[g].get("P1.062", math.inf) - 1)
                 new = cur + L["friction_step_pct"] if cur else max(1, half_up(L["friction_start_share"] * fr))
                 if new > top:
-                    self.note(f"{NAME[g]}: Richtungswechsel-Beule {de(q)} µm bleibt, P1.062 ist mit {cur} % am Anschlag.", s)
+                    self.note(f"{NAME[g]}: the reversal bump of {de(q)} µm remains, P1.062 is at its limit with {cur} %.", s)
                     break
                 r = self.try_change(
-                    s, f"{NAME[g]}: Reibungskompensation P1.062 = {new}",
-                    f"Beule beim Richtungswechsel {de(q)} µm (Grenze {de(L['quadrant_um'], 0)} µm), gemessene Reibung {de(fr)} %. "
-                    "P1.062 gleicht sie aus [5.8.3.3].", self.both(g, {"P1.062": new}), "xy", on_trouble=lambda: self.cap(g, "P1.062", new))
+                    s, f"{NAME[g]}: friction compensation P1.062 = {new}",
+                    f"Bump at the reversal {de(q)} µm (limit {de(L['quadrant_um'], 0)} µm), measured friction {de(fr)} %. "
+                    "P1.062 compensates it [5.8.3.3].", self.both(g, {"P1.062": new}), "xy", on_trouble=lambda: self.cap(g, "P1.062", new))
                 if r is None:
                     break
                 q2 = quad(r["m"], g, self.goals)
                 if q2 < -L["quadrant_um"] or (q2 > L["quadrant_um"] and q2 > q * (1 - L["min_gain_percent"] / 100)):
                     self.cap(g, "P1.062", new)
-                    self.set(s, f"{NAME[g]}: P1.062 einen Schritt zurück auf {cur}", f"Beule vorher {de(q)} µm, jetzt {de(q2)} µm: "
-                             + ("zu viel Kompensation." if q2 < 0 else "kein Gewinn mehr."), self.both(g, {"P1.062": cur}))
+                    self.set(s, f"{NAME[g]}: P1.062 one step back to {cur}", f"Bump before {de(q)} µm, now {de(q2)} µm: "
+                             + ("too much compensation." if q2 < 0 else "no further gain."), self.both(g, {"P1.062": cur}))
                     break
         if self.cur == before:
             return
@@ -1337,13 +1337,13 @@ class Run:
             for g in GROUPS:
                 if self.v(g, "P1.062") != before[GROUPS[g][0]]["P1.062"]:
                     self.cap(g, "P1.062", self.v(g, "P1.062"))
-            self.set(s, "Reibungskompensation zurücknehmen", "; ".join(r["trouble"]) + f" (Aufnahme {r['n']}).",
+            self.set(s, "Take the friction compensation back", "; ".join(r["trouble"]) + f" (recording {r['n']}).",
                      {d: {"P1.062": before[d]["P1.062"]} for d in DRIVES})
             self.verify(s)
 
     def verify(self, stage):
         """After taking something back because of programs x / y: is the trouble gone?"""
-        r = self.record(stage, self.recs[-1]["program"], "Kontrolle nach dem Zurücknehmen", "Prüft, ob die Auffälligkeit damit weg ist.")
+        r = self.record(stage, self.recs[-1]["program"], "Check after taking back", "Checks whether the trouble is gone.")
         if not r["trouble"]:
             r = self.moves()
         if r:
@@ -1358,7 +1358,7 @@ class Run:
                 return
             may_raise = False
             # overshoot alone is a matter of the command response; everything else also of the position loop
-            both = r["abort"] or any("Überschwingen" not in t for t in r["trouble"])
+            both = r["abort"] or any("overshoot" not in t for t in r["trouble"])
             ch = {}
             for g in GROUPS:
                 self.cap(g, "P2.089", self.v(g, "P2.089"))
@@ -1367,7 +1367,7 @@ class Run:
                     self.cap(g, "P2.000", self.v(g, "P2.000"))
                     vals["P2.000"] = max(1, down(self.v(g, "P2.000") / f))
                 ch.update(self.both(g, self.legal(g, vals)))
-            if not self.set("CHECK", "Alle Achsen eine Stufe langsamer", "; ".join(r["trouble"]) + f" (Aufnahme {r['n']}).", ch):
+            if not self.set("CHECK", "All axes one step slower", "; ".join(r["trouble"]) + f" (recording {r['n']}).", ch):
                 break
         self.stop_trouble("CHECK", r)
 
@@ -1384,8 +1384,8 @@ class Run:
                 for g in GROUPS:
                     self.cap(g, "P2.002", pfg)
             r = self.try_change(
-                s, f"2DOF aus, Vorsteuerung P2.002 = {pfg} %",
-                f"Ohne 2DOF ist der Nachlauf etwa (1 - P2.002) / P2.000 = {de(10 * (100 - pfg) / kpp)} ms auf allen Achsen.",
+                s, f"2DOF off, feed-forward P2.002 = {pfg} %",
+                f"Without 2DOF the lag is about (1 - P2.002) / P2.000 = {de(10 * (100 - pfg) / kpp)} ms on all axes.",
                 {d: {"P2.094": self.cur[d]["P2.094"] & ~TWO_DOF, "P2.026": self.cur[d]["P2.006"], "P2.007": 0, "P2.002": pfg,
                      "P2.000": kpp} for d in DRIVES},
                 "xy", on_trouble=mark)
@@ -1399,16 +1399,16 @@ class Run:
             sc, vals = min(tried, key=lambda t: t[0])
             if sc >= best0:
                 break
-            self.set(s, f"Beste Vorsteuerung P2.002 = {vals['x']['P2.002']} %", f"Größter Bahnfehler damit {de(100 * sc, 0)} % des Ziels.",
+            self.set(s, f"Best feed-forward P2.002 = {vals['x']['P2.002']} %", f"Largest contour error with it: {de(100 * sc, 0)} % of the goal.",
                      {d: {p: vals[d][p] for p in names} for d in DRIVES})
             r = self.moves()
             if not r:
                 return True
             for g in GROUPS:
                 self.cap(g, "P2.002", vals["x"]["P2.002"])
-            self.note(f"P2.002 = {vals['x']['P2.002']} % verworfen: " + "; ".join(r["trouble"]), s)
+            self.note(f"P2.002 = {vals['x']['P2.002']} % rejected: " + "; ".join(r["trouble"]), s)
             tried = [t for t in tried if t[1]["x"]["P2.002"] < vals["x"]["P2.002"]]
-        moved = self.set(s, "Zurück zu den Werten vor dem Versuch", "Die Vorsteuerung war nicht besser als die Einstellung davor.",
+        moved = self.set(s, "Back to the values before the attempt", "Feed-forward was no better than the setting before.",
                          {d: {p: start[d][p] for p in names} for d in DRIVES})
         if moved and self.recs[-1]["trouble"]:
             self.verify(s)
@@ -1472,8 +1472,8 @@ class Run:
             if p.step["kind"] == "SET":
                 return {k: p.step[k] for k in ("title", "reason", "set")}
             if p.step["kind"] == "RECORD":
-                return {"title": f"erst mit Programm {p.step['record']} prüfen, nichts ändern", "reason": p.step["reason"], "set": {}}
-        return {"title": "nichts mehr ändern", "reason": "Nach den festen Regeln ist dieser Abschnitt fertig.", "set": {}}
+                return {"title": f"check with program {p.step['record']} first, change nothing", "reason": p.step["reason"], "set": {}}
+        return {"title": "change nothing more", "reason": "By the fixed rules this part is finished.", "set": {}}
 
     def lead_step(self, part, proven, failed, rounds, bad):
         groups = tuple(GROUPS) if part == "xy" else (part,)
@@ -1481,9 +1481,9 @@ class Run:
         for g in groups:
             m, v = self.measured_inertia(g), self.v(g, "P1.037")
             if part != "xy" and m is not None and abs(v - m) > LEAD["inertia"] * (1 + m):
-                open_.append(f"P1.037 = {show('P1.037', v)} liegt noch zu weit neben der gemessenen Trägheit {de(m)}.")
+                open_.append(f"P1.037 = {show('P1.037', v)} is still too far from the measured inertia {de(m)}.")
         if part == "xy" and self.ff_untried():
-            open_.append("Diese Sitzung soll Feedforward erproben, aber mit P2.002 über 0 gibt es noch keine Aufnahme von XY.")
+            open_.append("This session is meant to try feed-forward, but there is no XY recording with P2.002 above 0 yet.")
         names = tuple(dict.fromkeys(LEAD_AXIS + ("P1.062", "P2.026") + SAME + (FF_ONLY if self.ff else ())))
         lead = {"part": part, "round": rounds + 1, "rounds": LEAD["rounds"][part], "trouble_left": LEAD["trouble"] - bad, "recording": now["n"],
                 "two_dof": self.two_dof(), "base": {g: {p: self.v(g, p) for p in names} for g in groups},
@@ -1491,15 +1491,15 @@ class Run:
                 "gain_max": {g: min(self.gain_cap(g), self.gm_cap(g), 1e9) for g in groups},
                 "proven": [r["n"] for r in proven], "failed": [{g: {p: f[GROUPS[g][0]][p] for p in names} for g in groups} for f in failed],
                 "rule": self.rule_proposal(part), "open": open_}
-        text = f"Runde {rounds + 1} von höchstens {LEAD['rounds'][part]}. "
+        text = f"Round {rounds + 1} of at most {LEAD['rounds'][part]}. "
         if part == "xy":
             best = min(proven, key=lambda r: score(r["m"], self.goals)[0])
             lead["best"] = best["n"]
             sc, item = self.score(now)
-            text += f"Größter Fehler jetzt {self.worst(item)}, also {de(100 * sc, 0)} % des Ziels; bester sauberer Stand ist Aufnahme {best['n']}."
+            text += f"Largest error now {self.worst(item)}, that is {de(100 * sc, 0)} % of the goal; the best clean state is recording {best['n']}."
         else:
-            text += "Auf der Einzelachse zählen Nachlauf, Überschwingen, Schwingung und Trägheit. Welche Werte passen, entscheidet Claude."
-        return {**make_step("LEAD", "PROPOSE", f"Vorschlag von Claude, {'X und Y zusammen' if part == 'xy' else NAME[part]}", text,
+            text += "On a single axis, lag, overshoot, vibration and inertia count. Claude decides which values fit."
+        return {**make_step("LEAD", "PROPOSE", f"Claude's proposal, {'X and Y together' if part == 'xy' else NAME[part]}", text,
                             checks=open_), "lead": lead}
 
     def figure(self, m, key):
@@ -1523,34 +1523,34 @@ class Run:
     def lead_loop(self, part):
         """Returns the clean recordings of this part. The drives hold clean values whenever Claude is asked."""
         s, failed, rounds, bad = "LEAD", [], 0, 0
-        proven = [self.ensure(s, part, 1, f"Ausgangspunkt, Programm {part}", "Mit den jetzigen Werten fehlt noch eine Aufnahme.")[-1]]
+        proven = [self.ensure(s, part, 1, f"Starting point, program {part}", "There is no recording with the present values yet.")[-1]]
         while self.lead and rounds < LEAD["rounds"][part] and bad < LEAD["trouble"]:
             e = self.idle(lambda: self.lead_step(part, proven, failed, rounds, bad), safe=True)
             if e["k"] != "propose":
                 continue
             if e["what"] == "done":
-                self.note(f"Claude beendet den Abschnitt {part}: {e['reason']}", s)
+                self.note(f"Claude ends the part {part}: {e['reason']}", s)
                 break
             if e["what"] == "back":
                 r = next(r for r in proven if r["n"] == e["back"])
-                self.go_to(s, f"Zurück zu den Werten von Aufnahme {r['n']}", e["reason"], r["values"])
+                self.go_to(s, f"Back to the values of recording {r['n']}", e["reason"], r["values"])
                 continue
             old = snap(self.cur)
             if e["what"] == "two_dof":
                 ch = {d: {"P2.094": self.cur[d]["P2.094"] | TWO_DOF} if e["two_dof"] else
                       {"P2.094": self.cur[d]["P2.094"] & ~TWO_DOF, "P2.026": self.cur[d]["P2.006"], "P2.007": 0, "P2.002": 0} for d in DRIVES}
-                title = "2DOF " + ("ein" if e["two_dof"] else "aus, Vorsteuerung beginnt bei 0")
+                title = "2DOF " + ("on" if e["two_dof"] else "off, feed-forward begins at 0")
             else:
                 ch = {d: c for g, c in e["set"].items() for d in self.both(g, c)}
                 title = "; ".join(f"{NAME[g]}: " + ", ".join(f"{p} = {show(p, v)}" for p, v in c.items()) for g, c in e["set"].items())
             says = ", ".join(f"{k} = {de(v)}" for k, v in sorted(e["predict"].items()))
-            rule = f" Die festen Regeln würden: {e['rule']}." if e["rule"] else ""
-            self.set(s, title, f"Claude: {e['reason']} Vorhersage: {says}.{rule}", ch, then=part)
-            r = self.record(s, part, "Wirkung von Claudes Vorschlag aufnehmen", f"Zuletzt geändert: {title}. Vorhersage: {says}.")
+            rule = f" The fixed rules would: {e['rule']}." if e["rule"] else ""
+            self.set(s, title, f"Claude: {e['reason']} Prediction: {says}.{rule}", ch, then=part)
+            r = self.record(s, part, "Record the effect of Claude's proposal", f"Last change: {title}. Prediction: {says}.")
             rounds += 1
             got = {k: self.figure(r["m"], k) for k in e["predict"]} if not r["abort"] else {}
             self.verdicts.append({"n": r["n"], "part": part, "title": title, "predict": e["predict"], "got": got, "clean": not r["trouble"], "rule": e["rule"]})
-            self.note(f"Aufnahme {r['n']}, Vorhersage gegen Messung: " + ", ".join(
+            self.note(f"Recording {r['n']}, prediction against measurement: " + ", ".join(
                 f"{k} {de(v)} / {de(got[k]) if got.get(k) is not None else '–'}" for k, v in sorted(e["predict"].items())), s)
             if not r["trouble"]:
                 proven.append(r)
@@ -1564,21 +1564,21 @@ class Run:
                     self.cap(g, "gain", b["P2.004"] * (1 + b["P1.037"]))
                 elif len(raised) == 1 and raised[0] in ("P2.000", "P2.089", "P1.062", "P2.002"):
                     self.cap(g, raised[0], b[raised[0]])
-            self.set(s, "Claudes Änderung zurücknehmen", "; ".join(r["trouble"]) + f" (Aufnahme {r['n']}). Die letzten sauberen Werte gelten wieder.",
+            self.set(s, "Take Claude's change back", "; ".join(r["trouble"]) + f" (recording {r['n']}). The last clean values apply again.",
                      old, then=part)
-            v = self.record(s, part, "Kontrolle nach dem Zurücknehmen", "Prüft, ob die Auffälligkeit damit weg ist.")
+            v = self.record(s, part, "Check after taking back", "Checks whether the trouble is gone.")
             if v["trouble"]:
                 self.stop_trouble(s, v, taken_back=True)
         else:
             if self.lead:
-                self.note(f"Abschnitt {part} endet: " + ("zu viele Auffälligkeiten." if bad >= LEAD["trouble"] else "alle Runden verbraucht."), s)
+                self.note(f"Part {part} ends: " + ("too much trouble." if bad >= LEAD["trouble"] else "all rounds used."), s)
         return proven
 
     def lead_axis(self, g):
         self.lead_loop(g)
         m, v = self.measured_inertia(g), self.v(g, "P1.037")
         if self.lead and m is not None and abs(v - m) > LEAD["inertia"] * (1 + m):
-            self.note(f"{NAME[g]}: P1.037 = {show('P1.037', v)} liegt noch neben der gemessenen Trägheit {de(m)}.", "LEAD")
+            self.note(f"{NAME[g]}: P1.037 = {show('P1.037', v)} still differs from the measured inertia {de(m)}.", "LEAD")
 
     def lead_contour(self):
         """X and Y together. Ends with the best clean values that programs x and y confirm as well."""
@@ -1588,13 +1588,13 @@ class Run:
         r = None
         while left:
             best = min(left, key=lambda r: score(r["m"], self.goals)[0])
-            self.go_to(s, f"Beste Werte einstellen (Aufnahme {best['n']})", f"Größter Bahnfehler damit {de(100 * score(best['m'], self.goals)[0], 0)} % des Ziels.",
+            self.go_to(s, f"Set the best values (recording {best['n']})", f"Largest contour error with them: {de(100 * score(best['m'], self.goals)[0], 0)} % of the goal.",
                        best["values"])
             self.margins()
             r = self.moves()
             if not r:
                 break
-            self.note(f"Werte von Aufnahme {best['n']} verworfen: " + "; ".join(r["trouble"]), s)
+            self.note(f"Values of recording {best['n']} rejected: " + "; ".join(r["trouble"]), s)
             left = [q for q in left if q["values"] != best["values"]]
         else:
             self.stop_trouble(s, r)
@@ -1622,12 +1622,12 @@ class Run:
             choice = "try-ff"
             if self.two_dof():
                 choice = self.gate(
-                    "FF", "ff", ["accept", "try-ff"], "Entscheidung: Ziel mit 2DOF nicht erreicht",
-                    f"Mehr geht mit P2.089 nicht. Größter Fehler: {self.worst(item)}.",
-                    ["accept: Ergebnis so behalten und an drei Stellen der Maschine prüfen.",
-                     "try-ff: 2DOF ausschalten und die Vorsteuerung P2.002 stufenweise erhöhen. Weniger Nachlauf, aber mehr Neigung zum "
-                     "Überschwingen. Ist es schlechter, kommt alles zurück.",
-                     "Oder das Ziel ändern: guide/tune.py goal --um ... --feed ..."])
+                    "FF", "ff", ["accept", "try-ff"], "Decision: goal not reached with 2DOF",
+                    f"P2.089 can't do more. Largest error: {self.worst(item)}.",
+                    ["accept: keep the result and check it at three places of the machine.",
+                     "try-ff: switch 2DOF off and raise feed-forward P2.002 in steps. Less lag, but more tendency to "
+                     "overshoot. If it is worse, everything goes back.",
+                     "Or change the goal: guide/tune.py goal --um ... --feed ..."])
             if choice == "try-ff" and self.feedforward():
                 self.friction()
             sc, item = self.score()
@@ -1641,29 +1641,29 @@ class Run:
         return self.ff and not any(r["program"] == "xy" and r["values"]["x"]["P2.002"] > 0 for r in self.recs)
 
     def gate_goal(self, stage, sc, item):
-        self.gate(stage, "goal", ["accept"], "Entscheidung: Ziel nicht erreicht",
-                  f"Alle Mittel dieses Verfahrens sind ausgeschöpft. Größter Fehler: {self.worst(item)}.",
-                  ["accept: Ergebnis so behalten.", "Oder das Ziel ändern: guide/tune.py goal --um ... --feed ..."])
+        self.gate(stage, "goal", ["accept"], "Decision: goal not reached",
+                  f"This procedure has no means left. Largest error: {self.worst(item)}.",
+                  ["accept: keep the result like this.", "Or change the goal: guide/tune.py goal --um ... --feed ..."])
 
     def validate(self):
         s = "VALIDATE"
         sc, item = self.score()                  # clean in the middle with these values, otherwise we wouldn't be here
-        large = self.gate(s, "large", ["run", "skip"], "Entscheidung: Prüfung im großen Bereich",
-                          f"In der Mitte ist alles sauber, größter Fehler: {self.worst(item)}. Bisher fuhren X und Y nur ±100 mm um die Mitte.",
-                          ["run: dieselben Werte im großen Bereich prüfen, X 100 bis 570 und Y 200 bis 1050. Erst X allein, dann Y allein, dann beide an drei Stellen. "
-                           "Jeder Lauf mit eigener Freigabe. Der Tisch muss dort überall frei sein.",
-                           "skip: hier aufhören. Ob es am Rand genauso gut ist, bleibt offen."])
+        large = self.gate(s, "large", ["run", "skip"], "Decision: check in the large range",
+                          f"In the middle everything is clean, largest error: {self.worst(item)}. So far X and Y only moved ±100 mm around the middle.",
+                          ["run: check the same values in the large range, X 100 to 570 and Y 200 to 1050. First X alone, then Y alone, then both at three places. "
+                           "Every run with its own approval. The table must be clear everywhere in that range.",
+                           "skip: stop here. Whether it is just as good near the ends stays open."])
         if large == "run":
             sc, item = self.validate_large(s)
-        self.analysis(s, "Der Drehzahlregler von X hat sich seit der letzten Analyse geändert. Sie gehört zum Endstand dazu.")
+        self.analysis(s, "The speed loop of X has changed since the last analysis. It belongs to the final state.")
         step = make_step(
-            s, "DONE", "Fertig" if sc <= 1 else "Fertig, Ziel nicht erreicht",
-            f"Größter Fehler: {self.worst(item)}." + (" Das Ziel ist " + ("an allen drei Stellen" if large == "run" else "in der Mitte") + " erreicht."
-                                                      if sc <= 1 else " Das Ergebnis wurde so angenommen."),
-            checks=["Die Werte dauerhaft sichern: ./write_params.py save x --write und ./write_params.py save y1 y2 --write",
-                    "In der Antriebssoftware die Parameter von X, Y1 und Y2 jeweils in eine Datei sichern.",
-                    "Zum Schluss ein echtes Teil fräsen und nachmessen: Last beim Zerspanen, Riemendehnung und Umkehrspiel sind in diesen "
-                    "Messungen nicht enthalten."] + self.lead_summary())
+            s, "DONE", "Finished" if sc <= 1 else "Finished, goal not reached",
+            f"Largest error: {self.worst(item)}." + (" The goal is reached " + ("at all three places" if large == "run" else "in the middle") + "."
+                                                      if sc <= 1 else " The result was accepted like this."),
+            checks=["Save the values permanently: ./write_params.py save x --write and ./write_params.py save y1 y2 --write",
+                    "In the drive software, save the parameters of X, Y1 and Y2 to a file each.",
+                    "Finally mill and measure a real part: cutting load, belt stretch and backlash are not included in these "
+                    "measurements."] + self.lead_summary())
         while True:
             self.idle(step, safe=True)
 
@@ -1674,24 +1674,24 @@ class Run:
         off = [abs(v["got"][k] - p) / max(abs(v["got"][k]), 1e-9) for v in self.verdicts for k, p in v["predict"].items()
                if v["got"].get(k) and k.startswith(("lag", "error"))]
         first = next(r for r in self.recs if r["program"] == "xy")
-        return [f"Claude hat {n} Änderungen vorgeschlagen, {clean} davon liefen sauber."
-                + (f" Bei Nachlauf und Bahnfehler lag die Vorhersage im Mittel {de(100 * sum(off) / len(off), 0)} % daneben." if off else ""),
-                f"Größter Bahnfehler: {de(100 * score(first['m'], self.goals)[0], 0)} % des Ziels bei der ersten XY-Aufnahme, jetzt {de(100 * self.score()[0], 0)} %."]
+        return [f"Claude proposed {n} changes, {clean} of them ran cleanly."
+                + (f" For lag and contour error the prediction was off by {de(100 * sum(off) / len(off), 0)} % on average." if off else ""),
+                f"Largest contour error: {de(100 * score(first['m'], self.goals)[0], 0)} % of the goal in the first XY recording, now {de(100 * self.score()[0], 0)} %."]
 
     def validate_large(self, s):
-        for g, name, way in (("x", "X", "100 bis 570"), ("y", "Y1 + Y2", "200 bis 1050")):
-            self.ensure(s, f"{g}_large", 1, f"{name} im großen Bereich", f"{name} allein über {way} mm, mit denselben Werten wie in der Mitte. Zeigt, ob "
-                        "die Achse auch auf langen Wegen und bei langer Fahrt mit 9 m/min ruhig bleibt.")
-        a, b = self.ensure(s, "validate", 2, "Abnahme an drei Stellen, Programm validate",
-                           "Zeigt, ob das Ergebnis im ganzen Arbeitsraum gilt und sich wiederholt.")
+        for g, name, way in (("x", "X", "100 to 570"), ("y", "Y1 + Y2", "200 to 1050")):
+            self.ensure(s, f"{g}_large", 1, f"{name} in the large range", f"{name} alone over {way} mm, with the same values as in the middle. Shows whether "
+                        "the axis also stays calm on long travel and at a sustained 9 m/min.")
+        a, b = self.ensure(s, "validate", 2, "Acceptance at three places, program validate",
+                           "Shows whether the result holds in the whole work area and repeats.")
         self.same(s, a, b)
         sc, item = max((self.score(a), self.score(b)), key=lambda t: t[0])
         if sc > 1 and not (self.accepted and sc <= self.accepted * (1 + self.L["min_gain_percent"] / 100)):
             place = {1: "(150, 250)", 2: "(336, 627)", 3: "(520, 1000)"}.get(item["seg"] // 1000, "?")
-            self.gate(s, "goal", ["accept"], "Entscheidung: Ziel bei der Abnahme nicht erreicht",
-                      f"Größter Fehler an der Stelle X/Y {place}: {self.worst(item)}. In der Mitte war es besser, das deutet auf die Mechanik "
-                      "an dieser Stelle hin.", ["accept: Ergebnis so behalten.", "Oder das Ziel ändern: guide/tune.py goal --um ... --feed ...",
-                                               f"Oder nach einer Reparatur beide Aufnahmen ungültig machen (guide/tune.py void {a['n']} --reason \"...\", dann {b['n']}) und neu aufnehmen."])
+            self.gate(s, "goal", ["accept"], "Decision: goal not reached in the acceptance",
+                      f"Largest error at place X/Y {place}: {self.worst(item)}. It was better in the middle, which points to the mechanics "
+                      "at this place.", ["accept: keep the result like this.", "Or change the goal: guide/tune.py goal --um ... --feed ...",
+                                               f"Or, after a repair, void both recordings (guide/tune.py void {a['n']} --reason \"...\", then {b['n']}) and record again."])
         return sc, item
 
 
@@ -1708,6 +1708,13 @@ def trace(state):
 
 def decide(state):
     return trace(state)["step"]
+
+
+def essence(step):
+    """What a step asks for, without its texts: a new wording doesn't make an old session look different."""
+    lead = step.get("lead")
+    return {k: step[k] for k in ("stage", "kind", "set", "record", "gate")} | (
+        {"lead": {k: v for k, v in lead.items() if k not in ("rule", "open")} | {"rule": lead["rule"]["set"], "open": len(lead["open"])}} if lead else {})
 
 
 def canonical(obj):

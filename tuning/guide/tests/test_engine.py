@@ -236,7 +236,7 @@ class Baseline(unittest.TestCase):
         s.run(lambda t: t["kind"] == "RECORD")
         s.record(noise=True)
         self.assertEqual(s.step()["kind"], "STOP")
-        self.assertIn("Pfeifen", s.step()["reason"])
+        self.assertIn("whistling", s.step()["reason"])
         s.add({"type": "void", "index": len(s.ev), "reason": "Schraube fest"})
         self.assertEqual((s.step()["kind"], s.step()["record"]), ("RECORD", "x"))
 
@@ -245,7 +245,7 @@ class Baseline(unittest.TestCase):
         n = iter(range(100))
         s.plant.jitter = lambda: next(n) * 0.1
         self.assertEqual((s.run()["kind"], s.step()["stage"]), ("STOP", "BASELINE"))
-        self.assertIn("stimmen nicht überein", s.step()["title"])
+        self.assertIn("don't match", s.step()["title"])
 
     def test_overshoot_of_the_untuned_machine_is_no_stop(self):
         s = Session(drive_params(x={"P2.089": 60}), Plant(max_crg={"x": 59, "y": math.inf}))
@@ -308,7 +308,7 @@ class Manual(unittest.TestCase):
         s.after_set = lambda me: me.plant.k.update(x=900.0)
         end = s.run()
         self.assertEqual((end["kind"], end["stage"]), ("STOP", "MANUAL"))
-        self.assertIn("Nachlauf X", end["reason"])
+        self.assertIn("Lag of X", end["reason"])
 
     def test_trouble_goes_back_to_the_old_mode_and_stops(self):
         s = Session()
@@ -362,7 +362,7 @@ class Analysis(unittest.TestCase):
     def test_not_for_the_gantry(self):
         s = Session()
         s.run(lambda t: t["kind"] == "ANALYSIS")
-        self.assertIn("nur für X", engine.admissible(s.state, {"type": "analysis", "drive": "y1", "values": None, "reason": "x"}))
+        self.assertIn("X only", engine.admissible(s.state, {"type": "analysis", "drive": "y1", "values": None, "reason": "x"}))
 
     def test_gain_margin_limits_the_speed_gain(self):
         s = Session()
@@ -380,17 +380,17 @@ class Analysis(unittest.TestCase):
         s.margins = lambda x: {"gm": 20.0, "pm": 20.0, "fc": 35.0, "fp": 150.0}
         end = s.run()
         self.assertEqual((end["kind"], end["stage"]), ("STOP", "SPEED"))
-        self.assertIn("Phasenreserve 20", end["reason"])
+        self.assertIn("phase margin 20", end["reason"])
 
     def test_skipping_goes_on(self):
         s = Session()
         s.margins = lambda x: None
         add = s.add
-        s.add = lambda ev: add(ev | {"reason": "kein Laptop"} if ev["type"] == "analysis" else ev)
+        s.add = lambda ev: add(ev | {"reason": "no laptop"} if ev["type"] == "analysis" else ev)
         self.assertEqual(s.run()["kind"], "DONE")
 
     def test_inertia_of_the_drive_software_is_only_compared(self):
-        for jl, text in ((38.3, "passen zusammen"), (25.0, "% Unterschied")):
+        for jl, text in ((38.3, "fit together"), (25.0, "a difference of")):
             s, base = Session(), Session().margins
             s.margins = lambda x: base(x) | {"inertia": jl}
             s.run(y_stage("SPEED"))
@@ -419,7 +419,7 @@ class Inertia(unittest.TestCase):
         s = Session(plant=Plant(inertia_ok=False))
         s.run(stage("SPEED"))
         self.assertEqual(s.sets("INERTIA"), [])
-        self.assertIn("nicht sicher messbar", s.notes())
+        self.assertIn("can't be measured reliably", s.notes())
 
     def test_trouble_reverts_and_then_keeps_the_real_gain(self):
         s = Session(plant=Plant(max_gain={"x": math.inf, "y": 120.0}))
@@ -471,7 +471,7 @@ class Speed(unittest.TestCase):
         s.plant.noise = lambda prog, p: any(x["stage"] == "SPEED" for x in s.steps)
         end = s.run()
         self.assertEqual((end["kind"], end["stage"]), ("STOP", "SPEED"))
-        self.assertIn("trotz Zurücknehmen", end["title"])
+        self.assertIn("although the change was taken back", end["title"])
 
 
 class Position(unittest.TestCase):
@@ -533,12 +533,12 @@ class Gate(unittest.TestCase):
 
     def test_accept(self):
         s, end = self.hard("accept")
-        self.assertEqual((end["kind"], end["title"]), ("DONE", "Fertig, Ziel nicht erreicht"))
+        self.assertEqual((end["kind"], end["title"]), ("DONE", "Finished, goal not reached"))
         self.assertTrue(s.p["x"]["P2.094"] & TWO_DOF)
 
     def test_feedforward_reaches_it(self):
         s, end = self.hard("try-ff")
-        self.assertEqual((end["kind"], end["title"]), ("DONE", "Fertig"))
+        self.assertEqual((end["kind"], end["title"]), ("DONE", "Finished"))
         self.assertFalse(any(s.p[d]["P2.094"] & TWO_DOF for d in DRIVES))
         self.assertEqual({s.p[d]["P2.026"] for d in DRIVES}, {s.p["x"]["P2.006"]})
         self.assertEqual({s.p[d]["P2.094"] & 0xFFF for d in DRIVES}, {0x090})            # the other bits stay
@@ -617,7 +617,7 @@ class Friction(unittest.TestCase):
 class Validate(unittest.TestCase):
     def test_done_with_defaults(self):
         s = Session()
-        self.assertEqual((s.run()["kind"], s.step()["title"]), ("DONE", "Fertig"))
+        self.assertEqual((s.run()["kind"], s.step()["title"]), ("DONE", "Finished"))
         self.assertLess(len(s.ev), 70)
 
     def test_large_range_only_after_a_clean_small_one_and_a_yes(self):
@@ -627,7 +627,7 @@ class Validate(unittest.TestCase):
         self.assertIn("±100", gate["reason"])
         end = s.run()
         self.assertEqual((end["kind"], [x for x in s.steps if x["record"] == "validate"]), ("DONE", []))
-        self.assertIn("in der Mitte", end["reason"])
+        self.assertIn("in the middle", end["reason"])
 
     def test_large_range_one_axis_after_the_other_then_both(self):
         s = Session()
@@ -664,7 +664,7 @@ class Ledger(unittest.TestCase):
         self.assertIn("300", w["reason"])
         s.params("x", {"P2.004": 271})
         self.assertEqual(s.step()["kind"], "SET")           # the rest of the package is still open
-        s.params("x", {"P2.004": 300}, note="mit Absicht")
+        s.params("x", {"P2.004": 300}, note="on purpose")
         self.assertEqual((s.step()["stage"], s.step()["record"]), ("BASELINE", "x"))
         self.assertEqual(s.run()["kind"], "DONE")
 
@@ -694,7 +694,7 @@ class Ledger(unittest.TestCase):
         s = Session()
         s.run(lambda t: t["kind"] == "RECORD")
         ev = {"type": "record", "program": "x", "version": 1, "metrics": s.plant("x", s.p), "noise": False}
-        self.assertIn("Programmversion", engine.admissible(s.state, ev))
+        self.assertIn("program version", engine.admissible(s.state, ev))
         self.assertEqual(engine.decide(engine.apply(s.state, ev, 99))["kind"], "WAIT")
 
     def test_values_outside_the_manual_are_refused(self):
@@ -713,10 +713,10 @@ class Abort(unittest.TestCase):
         s = Session()
         s.run(lambda t: t["stage"] == "SPEED" and t["kind"] == "RECORD")
         bad = s.p["x"]["P2.004"]
-        s.add({"type": "abort", "program": "x", "reason": "laut"})
+        s.add({"type": "abort", "program": "x", "reason": "loud"})
         t = s.step()
         self.assertEqual((t["kind"], t["record"]), ("SET", "x"))
-        self.assertIn("laut", t["reason"])
+        self.assertIn("loud", t["reason"])
         self.assertLess(t["set"]["x"]["P2.004"][1], bad)
         self.assertEqual(s.run()["kind"], "DONE")
         self.assertLess(s.p["x"]["P2.004"], bad)
@@ -731,7 +731,7 @@ class Abort(unittest.TestCase):
                 t = s.step()
                 if t["kind"] == "RECORD":
                     if seen == k:
-                        s.add({"type": "abort", "program": t["record"], "reason": "laut"})
+                        s.add({"type": "abort", "program": t["record"], "reason": "loud"})
                         break
                     seen += 1
                 s.once()
@@ -740,7 +740,7 @@ class Abort(unittest.TestCase):
             self.assertIn(s.run()["kind"], ("DONE", "STOP"), k)
 
     def test_only_while_a_recording_is_due(self):
-        self.assertIn("keine Aufnahme", engine.admissible(Session().state, {"type": "abort", "program": "x", "reason": "laut"}))
+        self.assertIn("No recording", engine.admissible(Session().state, {"type": "abort", "program": "x", "reason": "loud"}))
 
 
 class ReviewFindings(unittest.TestCase):
@@ -778,7 +778,7 @@ class ReviewFindings(unittest.TestCase):
 
     def test_words_of_the_abort_reason_do_not_matter(self):
         out = []
-        for why in ("Lautes Rütteln", "Rütteln, starkes Überschwingen"):
+        for why in ("Loud shaking", "shaking, strong overshoot"):
             s = Session()
             s.run(lambda t: t["stage"] == "CHECK" and t["kind"] == "RECORD")
             s.add({"type": "abort", "program": s.step()["record"], "reason": why})
@@ -931,7 +931,7 @@ class Lead(unittest.TestCase):
         s = self.session()
         end = s.run()
         self.assertEqual(end["kind"], "DONE", end["reason"])
-        self.assertIn("Claude hat", " ".join(end["checks"]))
+        self.assertIn("Claude proposed", " ".join(end["checks"]))
         self.assertEqual({x["stage"] for x in s.sets()} & {"INERTIA", "SPEED", "POSITION", "MATCH", "RESPONSE", "FF", "FRICTION"}, set())
         parts = [x["lead"]["part"] for x in s.steps if x["kind"] == "PROPOSE"]
         self.assertEqual(sorted(parts, key=["x", "y", "xy"].index), parts)
@@ -950,10 +950,10 @@ class Lead(unittest.TestCase):
         s, lead = self.first()
         b = lead["base"]["x"]
         for p, f in (("P2.004", 1.21), ("P2.006", 1.3), ("P2.000", 1.3), ("P2.089", 1.3), ("P2.004", 0.7), ("P2.089", 0.7)):
-            self.refuse(lead, {"x": {p: math.ceil(b[p] * f) if f > 1 else int(b[p] * f)}}, "nur")
-        self.refuse(lead, {"y": {"P2.004": 100}} if "y" in lead["base"] else {"x": {"P1.062": 2}}, "nicht freigegeben")
-        self.refuse(lead, {"x": {p: lead["range"]["x"][p][0] for p in ("P2.004", "P2.006", "P2.000", "P2.089")}}, "Höchstens 3")
-        self.refuse(lead, {"x": {"P2.004": b["P2.004"]}}, "ändert sich nichts")
+            self.refuse(lead, {"x": {p: math.ceil(b[p] * f) if f > 1 else int(b[p] * f)}}, "only")
+        self.refuse(lead, {"y": {"P2.004": 100}} if "y" in lead["base"] else {"x": {"P1.062": 2}}, "not released")
+        self.refuse(lead, {"x": {p: lead["range"]["x"][p][0] for p in ("P2.004", "P2.006", "P2.000", "P2.089")}}, "At most 3")
+        self.refuse(lead, {"x": {"P2.004": b["P2.004"]}}, "Nothing would change")
         self.assertIsNotNone(engine.admissible(s.state, {"type": "propose", "reason": "x", "set": {"x": {"P2.004": 900}}, "predict": {"lag_x": 1}}))
         self.assertIsNotNone(engine.admissible(s.state, {"type": "propose", "reason": "x", "set": {"x": {"P2.004": b["P2.004"] + 1}}}))      # no prediction
         self.assertIsNotNone(engine.admissible(s.state, {"type": "propose", "reason": " ", "set": {"x": {"P2.004": b["P2.004"] + 1}}, "predict": {"lag_x": 1}}))
@@ -965,13 +965,13 @@ class Lead(unittest.TestCase):
         lead["range"]["y"].update({"P1.037": [2.2, 4.0], "P2.004": [80, 120]})
         lead["gain_max"]["y"] = 1e9
         self.assertEqual(engine.check_proposal(lead, {"set": {"y": {"P2.004": 120}}}), [])
-        self.refuse(lead, {"y": {"P2.004": 120, "P1.037": 3.8}}, "steigt um")
+        self.refuse(lead, {"y": {"P2.004": 120, "P1.037": 3.8}}, "rises by")
         lead["gain_max"]["y"] = 420
-        self.refuse(lead, {"y": {"P2.004": 110}}, "höchstens 420")
+        self.refuse(lead, {"y": {"P2.004": 110}}, "at most 420")
 
     def test_trouble_goes_back_and_isnt_tried_again(self):
         s = self.session(plant=Plant(max_gain={"x": 240, "y": math.inf}))
-        s.run(lambda t: t["kind"] == "SET" and "zurücknehmen" in t["title"])
+        s.run(lambda t: t["kind"] == "SET" and "ake Claude's change back" in t["title"])
         bad = {p: v[0] for p, v in s.step()["set"]["x"].items()}
         s.run(lambda t: t["kind"] == "PROPOSE")
         lead = s.step()["lead"]
@@ -997,7 +997,7 @@ class Lead(unittest.TestCase):
                         new[p] = rnd.choice([lo, hi])
                 ev = {"type": "propose", "reason": "wild", "set": {g: new}, "predict": {"lag_x": 10}}
                 if rnd.random() < 0.1:
-                    ev = {"type": "propose", "reason": "zurück", "back": rnd.choice(lead["proven"])}
+                    ev = {"type": "propose", "reason": "back", "back": rnd.choice(lead["proven"])}
                 if rnd.random() < 0.05 and lead["part"] == "xy":
                     ev = {"type": "propose", "reason": "um", "two_dof": not lead["two_dof"], "predict": {"error": 90}}
                 if engine.admissible(s.state, ev) is None:
@@ -1094,7 +1094,7 @@ class Feedforward(unittest.TestCase):
 
     def test_ledgers_stay_apart(self):
         s = Session()
-        self.assertIn("Feedforward", engine.admissible(s.state, {"type": "params", "drive": "x", "values": {"P2.003": 5}}))
+        self.assertIn("feed-forward", engine.admissible(s.state, {"type": "params", "drive": "x", "values": {"P2.003": 5}}))
 
 
 class Cli(unittest.TestCase):
@@ -1157,7 +1157,7 @@ class Cli(unittest.TestCase):
         self.cli("new", "a", "--rules")
         while json.loads(self.cli("next", "--json"))["kind"] != "ANALYSIS":
             self.follow(1)
-        self.assertIn("im Bild 37.0", self.screenshot(code=1, P1_037=37.0))
+        self.assertIn("37.0 in the image", self.screenshot(code=1, P1_037=37.0))
         self.screenshot()
         self.assertTrue(list((self.dir / "sessions/a/analysis").glob("*.png")))
 
@@ -1172,26 +1172,26 @@ class Cli(unittest.TestCase):
                 break
             self.follow(1)
         text = self.cli("next")
-        self.assertIn("Die festen Regeln würden", text)
-        why = ("--see", "Beule nach dem Umkehren", "--cause", "Reibung.", "--why", "Mehr Integral gegen Reibung", "--after", "kleinere Beule, kein Pfeifen")
-        self.assertIn("nur", self.cli("propose", "x:P2.004=900", "--predict", "lag_x=10", *why, code=1))
-        self.assertIn("Vorhersage", self.cli("propose", "x:P2.004=230", *why, code=1))
+        self.assertIn("The fixed rules would", text)
+        why = ("--see", "Bump after the reversal", "--cause", "Friction.", "--why", "More integral against friction", "--after", "smaller bump, no whistling")
+        self.assertIn("only", self.cli("propose", "x:P2.004=900", "--predict", "lag_x=10", *why, code=1))
+        self.assertIn("prediction", self.cli("propose", "x:P2.004=230", *why, code=1))
         self.assertIn("--after", self.cli("propose", "x:P2.004=230", "--predict", "lag_x=10", *why[:6], code=1))
-        self.assertIn("--see", self.cli("propose", "x:P2.004=230", "--predict", "lag_x=10", "--reason", "nur so", code=1))
-        self.assertIn("Begründung", self.cli("propose", "--done", code=1))
+        self.assertIn("--see", self.cli("propose", "x:P2.004=230", "--predict", "lag_x=10", "--reason", "just so", code=1))
+        self.assertIn("reason", self.cli("propose", "--done", code=1))
         lead = json.loads(self.cli("next", "--json"))["lead"]
         hi = lead["range"]["x"]["P2.006"][1]
         self.cli("propose", f"x:P2.006={hi}", "--predict", "lag_x=15", "vib_x=0,5", *why)
         step = json.loads(self.cli("next", "--json"))
         self.assertEqual((step["kind"], step["set"]["x"]["P2.006"][1], step["record"]), ("SET", hi, "x"))
-        for part in ("Mehr Integral", "vib_x = 0,5", "Die festen Regeln würden"):
+        for part in ("More integral", "vib_x = 0.5", "The fixed rules would"):
             self.assertIn(part, step["reason"])
         text = self.cli("plan")
-        for part in ("\n  Befund: Beule nach dem Umkehren.\n", "\n  Ursache im Regelkreis: Reibung.\n", "\n  Danach zu sehen oder zu hören: ", "\n  Vorhersage: ", "P2.006  " + self.tune.KNOBS["P2.006"]):
+        for part in ("\n  Finding: Bump after the reversal.\n", "\n  Cause in the loop: Friction.\n", "\n  What to see or hear afterwards: ", "\n  Prediction: ", "P2.006  " + self.tune.KNOBS["P2.006"]):
             self.assertIn(part, text)
         self.follow(2)
-        self.assertIn("Vorhersage gegen Messung", " ".join(t.get("text", "") for t in engine.trace(engine.fold(self.tune.current().events()))["timeline"]))
-        self.cli("propose", "--back", lead["recording"], "--reason", "zum Vergleich")
+        self.assertIn("prediction against measurement", " ".join(t.get("text", "") for t in engine.trace(engine.fold(self.tune.current().events()))["timeline"]))
+        self.cli("propose", "--back", lead["recording"], "--reason", "for comparison")
         self.assertEqual(json.loads(self.cli("next", "--json"))["set"]["x"]["P2.006"][1], lead["base"]["x"]["P2.006"])
         self.cli("replay")
 
@@ -1202,16 +1202,16 @@ class Cli(unittest.TestCase):
     def test_plans(self):
         import runner
         self.cli("new", "a", "--rules")
-        self.assertIn("nichts zu planen", self.cli("plan", code=1))
+        self.assertIn("nothing to plan", self.cli("plan", code=1))
         while (s := json.loads(self.cli("next", "--json")))["kind"] != "RECORD":
             self.follow(1)
         d, p = self.plan()                                                       # baseline: no values, one run
         self.assertEqual((p["changes"], p["run"]), ([], runner.run_block("x")))
         self.assertRegex(d["command"], r"^\./guide/tune\.py step [\w./-]+ --write$")
-        self.assertIn("er passt", self.cli("step", d["plan"]))
+        self.assertIn("it fits", self.cli("step", d["plan"]))
         while not (s := json.loads(self.cli("next", "--json")))["set"].get("x", {}).get("P2.032"):
             self.follow(1)
-        self.assertIn("passt nicht mehr", self.cli("step", d["plan"], code=1))
+        self.assertIn("no longer fits", self.cli("step", d["plan"], code=1))
         d, p = self.plan()                                                       # the mode change goes alone, without a run
         self.assertEqual((p["changes"], "run" in p), (["x:P2.032=0x0003:0x0000"], False))
         self.assertTrue(d["command"].startswith("./write_params.py --plan"))
@@ -1246,11 +1246,11 @@ class Cli(unittest.TestCase):
             self.follow(1)
         d, _ = self.plan()
         with mock.patch.object(runner, "approved", return_value=False), mock.patch.object(runner, "execute") as ex:
-            self.assertIn("Keine Freigabe", self.cli("step", d["plan"], "--write", code=1))
+            self.assertIn("No approval", self.cli("step", d["plan"], "--write", code=1))
             ex.assert_not_called()
         with mock.patch.object(runner, "approved", return_value=True):
-            with mock.patch.object(runner, "execute", side_effect=runner.Problem("Not-Aus", moved=True)):
-                self.assertIn("neu freigegeben", self.cli("step", d["plan"], "--write", code=2))
+            with mock.patch.object(runner, "execute", side_effect=runner.Problem("E-stop", moved=True)):
+                self.assertIn("new approval", self.cli("step", d["plan"], "--write", code=2))
             self.assertEqual(json.loads(self.cli("next", "--json"))["kind"], "RECORD")
             d, _ = self.plan()
             csv = self.recording("x")
@@ -1258,20 +1258,20 @@ class Cli(unittest.TestCase):
                 self.assertIn("observe --noise yes", self.cli("step", d["plan"], "--write"))       # evaluated by itself
             doc = json.loads(next((self.dir / "sessions/a/rounds").glob("*.json")).read_text(encoding="utf-8"))
             self.assertEqual((doc["schema"], doc["program"]["name"], doc["params"]["x"]["P2.091"]), (1, "x", 100))
-            self.assertIn("Programm x", doc["approval"]["text"])
+            self.assertIn("program x", doc["approval"]["text"])
             d, _ = self.plan()
-            with mock.patch.object(runner, "execute", side_effect=runner.Problem("Achse schwingt X", moved=True, trip=3)):
-                self.assertIn("Auffälligkeit", self.cli("step", d["plan"], "--write", code=2))
+            with mock.patch.object(runner, "execute", side_effect=runner.Problem("axis oscillates X", moved=True, trip=3)):
+                self.assertIn("trouble", self.cli("step", d["plan"], "--write", code=2))
         self.assertEqual(json.loads(self.cli("next", "--json"))["kind"], "STOP")
-        self.assertIn("keine Abweichung", self.cli("replay"))
+        self.assertIn("no difference", self.cli("replay"))
 
     def test_changed_program_is_refused_without_a_run(self):
         import runner
         text = runner.program_file("x").read_text(encoding="utf-8")
         f = self.dir / "p.ngc"
         with mock.patch.object(runner, "program_file", lambda _p: f):
-            for old, new, word in ((None, None, None), ("G53 G1 X334", "G53 G1 X90", "eingetragen"), ("G53 G1 X334", "G0 X334", "nicht prüfen"),
-                                   ("F600\n", "F20000\n", "Vorschub"), ("G53 G1 X10 Y10", "G53 G1 X10 Y10 Z-5", "letzten Zeilen")):
+            for old, new, word in ((None, None, None), ("G53 G1 X334", "G53 G1 X90", "registered"), ("G53 G1 X334", "G0 X334", "can't be checked"),
+                                   ("F600\n", "F20000\n", "feed"), ("G53 G1 X10 Y10", "G53 G1 X10 Y10 Z-5", "last lines")):
                 with self.subTest(new=new):
                     self.assertIn(old or "", text)
                     f.write_text(text.replace(old, new) if old else text, encoding="utf-8")
@@ -1307,8 +1307,8 @@ class Cli(unittest.TestCase):
     def test_whole_session_and_replay(self):
         self.cli("new", "a", "--rules")
         self.assertEqual(self.follow(100)["kind"], "DONE")
-        self.assertIn("keine Abweichung", self.cli("replay"))
-        self.assertIn("sichern", self.cli("next"))
+        self.assertIn("no difference", self.cli("replay"))
+        self.assertIn("Save the values", self.cli("next"))
         self.cli("status")
         self.cli("report")
         html = (self.dir / "sessions/a/report.html").read_text(encoding="utf-8")
@@ -1330,20 +1330,20 @@ class Cli(unittest.TestCase):
     def test_read_from_the_drives(self):
         self.cli("new", "a", "--rules")
         self.reader({"y2": {"P1.037": 4.0, "P2.031": 25}})                       # as found on the mill on Dec 22
-        self.assertIn("Y1 UND Y2 SIND VERSCHIEDEN", self.cli("read"))
+        self.assertIn("Y1 AND Y2 DIFFER", self.cli("read"))
         step = json.loads(self.cli("next", "--json"))
         self.assertEqual((step["kind"], step["set"]["y2"]), ("SET", {"P1.037": [4.0, 3.2], "P2.031": [25, 19]}))
         self.assertIn("P1.037", self.cli("read", "--check", code=3))
         self.reader()
-        self.assertIn("darf eingeschaltet", self.cli("read"))
+        self.assertIn("may be switched on", self.cli("read"))
         self.assertEqual(json.loads(self.cli("next", "--json"))["kind"], "RECORD")   # everything was read again at once
-        self.assertIn("wie im Protokoll", self.cli("read", "--check"))
-        self.assertIn("Unverändert", self.cli("read"))
+        self.assertIn("as in the ledger", self.cli("read", "--check"))
+        self.assertIn("Unchanged", self.cli("read"))
         self.cli("replay")
         # a recording made with other values than the ledger is refused
         f = self.recording("x")
         f.with_suffix(".params.json").write_text(json.dumps({"drives": {d: {"P2.089": 99} for d in DRIVES}}))
-        self.assertIn("andere Werte", self.cli("add", f, "--noise", "no", code=1))
+        self.assertIn("other values", self.cli("add", f, "--noise", "no", code=1))
         os.environ["TUNE_READER"] = str(self.dir / "missing.py")
         self.cli("read", code=4)
 
@@ -1357,11 +1357,11 @@ class Cli(unittest.TestCase):
         for _ in range(60):
             if self.follow(1)["kind"] == "SET" and json.loads(self.cli("next", "--json"))["stage"] == "POSITION":
                 break
-        self.cli("abort", "--reason", "Portal rüttelt")
-        self.assertIn("Portal rüttelt", self.cli("next"))
+        self.cli("abort", "--reason", "Gantry shakes")
+        self.assertIn("Gantry shakes", self.cli("next"))
         self.cli("status")
         self.cli("report")
-        self.assertIn("Portal rüttelt", (self.dir / "sessions/a/report.html").read_text(encoding="utf-8"))
+        self.assertIn("Gantry shakes", (self.dir / "sessions/a/report.html").read_text(encoding="utf-8"))
         self.assertEqual(self.follow(100)["kind"], "DONE")
         self.cli("replay")
 
@@ -1374,33 +1374,42 @@ class Cli(unittest.TestCase):
         self.assertNotIn("<script", html)
         self.assertIn("&lt;script&gt;", html)
 
+    def test_new_wording_is_no_difference(self):
+        self.cli("new", "a", "--rules")
+        self.follow(4)
+        real = engine.decide
+        with mock.patch.object(engine, "decide", lambda s: {**real(s), "title": "other", "reason": "words", "checks": ["x"]}):
+            self.assertIn("no difference", self.cli("replay"))
+        with mock.patch.object(engine, "decide", lambda s: {**real(s), "stage": "OTHER"}):
+            self.assertIn("comes out differently", self.cli("replay", code=1))
+
     def test_tampering_is_found(self):
         self.cli("new", "a", "--rules")
         self.follow(4)
         rec = self.dir / "rec1.csv"
         good = rec.read_text()
         rec.write_text(good.replace("0.5", "0.6"))
-        self.assertIn("wurde verändert", self.cli("replay", code=1))
+        self.assertIn("was changed", self.cli("replay", code=1))
         rec.unlink()
-        self.assertIn("fehlt", self.cli("replay", code=1))
+        self.assertIn("is missing", self.cli("replay", code=1))
         rec.write_text(good)
         self.cli("replay")
         path = self.dir / "sessions/a/events.jsonl"
         text = path.read_text(encoding="utf-8")
         path.write_text(text.replace('"P2.089":56', '"P2.089":57', 1), encoding="utf-8")
-        self.assertIn("nachträglich verändert", self.cli("replay", code=1))
+        self.assertIn("changed", self.cli("replay", code=1))
         self.cli("next", code=1)
         path.write_text(text, encoding="utf-8")
         m = next((self.dir / "sessions/a/metrics").iterdir())
         m.write_text(m.read_text(encoding="utf-8").replace("180.0", "181.0"), encoding="utf-8")
-        self.assertIn("nachträglich verändert", self.cli("replay", code=1))
+        self.assertIn("changed afterwards", self.cli("replay", code=1))
 
     def test_broken_last_line(self):
         self.cli("new", "a", "--rules")
         path = self.dir / "sessions/a/events.jsonl"
         good = path.read_bytes()
         path.write_bytes(good + b'{"n":2,"type":"par')
-        self.assertIn("unvollständig", self.cli("next", code=1))
+        self.assertIn("incomplete", self.cli("next", code=1))
         self.cli("repair")
         self.assertEqual(path.read_bytes(), good)
         self.cli("next")
@@ -1430,21 +1439,21 @@ class Cli(unittest.TestCase):
         self.follow(1)
         f = self.recording("x")
         old = f.rename(self.dir / "rec-x-run-20200101-120000.csv")
-        self.assertIn("älter", self.cli("add", old, "--noise", "no", code=1))
+        self.assertIn("older", self.cli("add", old, "--noise", "no", code=1))
 
     def test_loud_warnings(self):
         self.cli("new", "a", "--rules")
         self.follow(1)
-        self.assertIn("Y1 UND Y2 SIND VERSCHIEDEN", self.cli("params", "y1", "P2.089=33", code=3))
+        self.assertIn("Y1 AND Y2 DIFFER", self.cli("params", "y1", "P2.089=33", code=3))
         self.cli("params", "y1", "P2.089=30")
-        self.assertIn("NICHT vorgesehen", self.cli("params", "x", "P2.089=33", code=3))
+        self.assertIn("NOT planned", self.cli("params", "x", "P2.089=33", code=3))
 
     def test_set_text_has_the_order(self):
         self.cli("new", "a", "--rules")
         while not (s := json.loads(self.cli("next", "--json")))["set"].get("y1"):
             self.follow(1)
         text = self.cli("next")
-        order = [text.index(w) for w in ("Maschine AUS", "eintragen", "zurücklesen", "guide/tune.py read", "guide/tune.py params", "Y1 UND Y2", "Maschine bleibt AUS. Es folgt")]
+        order = [text.index(w) for w in ("achine OFF", "Enter these", "Read the values back", "guide/tune.py read", "guide/tune.py params", "Y1 AND Y2", "machine stays OFF. One more")]
         self.assertEqual(order, sorted(order))
 
 
