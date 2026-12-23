@@ -51,7 +51,7 @@ class Dit(unittest.TestCase):
         self.assertAlmostEqual(m["gm"], 20 * np.log10(2 * np.pi * 250 / 300), delta=0.05)
 
     def test_refuses(self):
-        for bad, word in ((b"", "keine"), (b"[Header]\nFileCode=27184", ".txt"), (DATA[:5000], "Aufbau"), (DATA[:0x100] + b"\x02" + DATA[0x101:], "Analysis Type")):
+        for bad, word in ((b"", "not a"), (b"[Header]\nFileCode=27184", ".txt"), (DATA[:5000], "structure"), (DATA[:0x100] + b"\x02" + DATA[0x101:], "Analysis Type")):
             with self.assertRaisesRegex(dit.BadFile, word):
                 dit.read(bad)
 

@@ -48,7 +48,7 @@ What frustrated them in servo tuning so far: not knowing which knob to turn. So 
    with 1 / P2.089; P2.000 needs P2.004 at least 4 times as large; P2.004 needs faster filters (P2.025, P2.049) and P2.006 near the bandwidth P2.004 / 2 pi; lag difference X - Y bends diagonals
    and circles; a bump after a reversal is friction, P1.062; shrinking circles are lag.
 3. `guide/tune.py propose x:P2.004=... --predict lag_x=... vib_x=... --see "..." --cause "..." --why "..." --after "..."`. The prediction is your honest best estimate, made before the run. It is
-   compared with the measurement and shown at the end. The four texts go to the user, German, one or two plain sentences each, no jargon without an explanation:
+   compared with the measurement and shown at the end. The four texts go to the user and to toolcrib, so write them in English like all stored texts (reasons, notes); in the chat you explain them in the user's language. One or two plain sentences each, no jargon without an explanation:
    - `--see`: what the recording shows, with the number and where (which axis, at the reversal, while moving, at the stop, on the circle).
    - `--cause`: which part of the control loop it comes from (position loop, speed loop, filter, command response, friction, inertia value) and how you can tell. Unsure: say so and name the other candidate.
    - `--why`: why this parameter and not the obvious other one, and why this direction. If you differ from the fixed rules, say why.
@@ -69,7 +69,7 @@ ANALYSIS or DONE needs the user. Don't ask "shall I go on?".
 1. `guide/tune.py plan`. Show the user: old and new values, the explanation (finding, cause, why this parameter, what to see or hear afterwards) and what the parameters do, which axes move, the permitted area.
    For a step of the fixed rules or a revert you give the same four points yourself, in short. With it: table clear there, no tool in the spindle,
    E-stop in hand, LinuxCNC closed if values change.
-2. Say what they do after the approval: start LinuxCNC (`tuning/run-xy.sh`), F1, F2, Home All, wait for "Aufzeichnung bereit", then start the loaded program (R). **You never start it.** While your step waits, `run-xy.sh` shows the program right at the start: so start the step before they start LinuxCNC. Homing is the first motion
+2. Say what they do after the approval: start LinuxCNC (`tuning/run-xy.sh`), F1, F2, Home All, wait for "Recording ready", then start the loaded program (R). **You never start it.** While your step waits, `run-xy.sh` shows the program right at the start: so start the step before they start LinuxCNC. Homing is the first motion
    with new values, so the E-stop belongs in the hand then too.
 3. Run the printed command `./guide/tune.py step guide/sessions/<name>/plans/NNN.json --write` as a Bash call of its own, nothing chained, **in the background**
    (`run_in_background`), because it waits for the user. The permission prompt is the approval. It records and evaluates by itself.

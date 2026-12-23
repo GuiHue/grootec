@@ -58,9 +58,9 @@ class Sets(test_engine.Cli):
     def test_everything(self):
         text = self.set("save", "a", "--session", "a", code=1)
         self.assertIn("--replace", text)
-        self.assertIn("Feedforward", self.set("list"))
+        self.assertIn("feed-forward", self.set("list"))
         text = self.set("compare", "a", "b")
-        for part in ("Nachlauf X", "Überschwingen X", "Kreis", "Größter Bahnfehler"):
+        for part in ("Lag of X", "Overshoot of X", "Circle", "Largest contour error"):
             self.assertIn(part, text)
 
         case = self.drives("a")
@@ -91,13 +91,13 @@ class Sets(test_engine.Cli):
         doc = json.loads(f.read_text())
         doc["drives"]["x"]["P2.000"] = "149"
         f.write_text(json.dumps(doc))
-        self.assertIn("weicht", case.run_script("set b")[1])
+        self.assertIn("differs", case.run_script("set b")[1])
         self.assertEqual(case.hook("./write_params.py set ../b --write")[0], "deny")
 
     def test_only_values_that_were_recorded(self):
         self.cli("use", "a")
         self.cli("params", "x", "P2.000=33", "--note", "ausprobiert", code=3)
-        self.assertIn("fehlt eine saubere Aufnahme", self.set("save", "c", code=1))
+        self.assertIn("has no clean recording", self.set("save", "c", code=1))
 
 
 def writer_number(p, text):

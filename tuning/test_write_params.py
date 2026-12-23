@@ -211,7 +211,7 @@ class Script(Case):
         f = self.dir / "sessions" / "t" / "events.jsonl"
         f.write_text(f.read_text().replace("257", "900"))
         self.cleared()
-        self.refused(plan("x:P2.004=0:800"), "verändert")
+        self.refused(plan("x:P2.004=0:800"), "was changed")
 
     def test_from_0_absolute_range(self):
         plan = self.session({"x": {**self.X, "P2.089": 200}})

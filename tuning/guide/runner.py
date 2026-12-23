@@ -1,7 +1,7 @@
 """One approved test run: values into the drives, wait for the user's homing, load the program, record and watch it.
 
 Used by `tune.py step PLAN.json --write` and nothing else. It never starts motion: the user presses Cycle Start, always.
-Texts are German (read at the machine).
+Texts are English, reasons of an abort also go to toolcrib.
 """
 import contextlib
 import fcntl
@@ -28,13 +28,13 @@ WAIT_HOME = 900      # s for: start LinuxCNC, machine on, home all
 REACH = {"x": ({"x": (236, 436), "y": (50, 50)}, 9000), "y": ({"x": (336, 336), "y": (527, 727)}, 9000),
          "xy": ({"x": (286, 386), "y": (577, 677)}, 8000), "validate": ({"x": (100, 570), "y": (200, 1050)}, 6000),
          "x_large": ({"x": (100, 570), "y": (50, 50)}, 9000), "y_large": ({"x": (336, 336), "y": (200, 1050)}, 9000)}
-TRIPS = {1: "Moment zu hoch", 2: "Schleppfehler zu groß", 3: "Achse schwingt", 4: "erlaubten Bereich verlassen",
-         5: "Startskript hat nicht mehr geantwortet"}
+TRIPS = {1: "torque too high", 2: "following error too large", 3: "axis oscillates", 4: "left the permitted area",
+         5: "start script stopped answering"}
 AXIS = {0: "X", 1: "Y1", 2: "Y2", 3: "Z"}
 
 
 class Problem(Exception):
-    """German text. moved = the axes may have moved in this run."""
+    """Text for the user. moved = the axes may have moved in this run."""
 
     def __init__(self, text, moved=False, trip=None):
         super().__init__(text)
@@ -64,7 +64,7 @@ def area(program):
     for a, (lo, hi) in travel().items():
         least, most = lo + MARGIN, hi - MARGIN
         if reach[a][0] < least or reach[a][1] > most:
-            raise Problem(f"Programm {program} fährt {a.upper()} {reach[a][0]} bis {reach[a][1]}, erlaubt ist {least:.0f} bis {most:.0f}.")
+            raise Problem(f"Program {program} moves {a.upper()} {reach[a][0]} to {reach[a][1]}, allowed is {least:.0f} to {most:.0f}.")
         out[a] = [round(max(least, reach[a][0] - OUT), 2), round(min(most, reach[a][1] + OUT), 2)]
     return {**out, "z": [-0.5, 0.5]}
 
@@ -75,7 +75,7 @@ def check_program(program):
     head, end, tail = program_file(program).read_text(encoding="utf-8").partition("\nM68 E1 Q0\n")
     code = [ln for ln in (re.sub(r"\(.*?\)", "", ln).strip() for ln in tail.splitlines()) if ln]
     if not end or code != ["M66 P0 L3 Q20", "o900 if [#5399 EQ 1]", "F6000", f"G53 G1 X{PARK} Y{PARK}", "o900 endif", "M2"]:
-        raise Problem(f"guide_{program}.ngc: Die letzten Zeilen (Ende der Aufnahme, Fahrt nach X{PARK} Y{PARK}) sind verändert.")
+        raise Problem(f"guide_{program}.ngc: the last lines (end of the recording, way to X{PARK} Y{PARK}) were changed.")
     reach, fmax = REACH[program]
     known, seen = {}, {"x": [], "y": []}
 
@@ -104,12 +104,12 @@ def check_program(program):
             elif re.search(r"\bG(0?[0-3]|28|30|38\.\d|53|8[1-9]|92)\b|[XYZ]", ln):
                 raise KeyError(ln)
             elif (m := re.fullmatch(r"F(.+)", ln)) and "#<k>" not in ln and value(m[1]) > fmax:
-                raise Problem(f"guide_{program}.ngc: Vorschub {ln} ist höher als {fmax}.")
+                raise Problem(f"guide_{program}.ngc: feed {ln} is higher than {fmax}.")
         except KeyError:
-            raise Problem(f"guide_{program}.ngc: Diese Zeile lässt sich nicht prüfen: {ln}") from None
+            raise Problem(f"guide_{program}.ngc: this line can't be checked: {ln}") from None
     for a, v in seen.items():
         if not v or min(v) < reach[a][0] - 0.01 or max(v) > reach[a][1] + 0.01:
-            raise Problem(f"guide_{program}.ngc fährt {a.upper()} {min(v, default=0):g} bis {max(v, default=0):g}, eingetragen ist {reach[a][0]} bis {reach[a][1]} "
+            raise Problem(f"guide_{program}.ngc moves {a.upper()} {min(v, default=0):g} to {max(v, default=0):g}, registered is {reach[a][0]} to {reach[a][1]} "
                           "(REACH in guide/runner.py).")
 
 
@@ -118,16 +118,16 @@ def run_block(program):
     f = program_file(program)
     return {"program": f"nc/{f.name}", "program_sha256": sha(f),
             "axes": {"x": "X", "y": "Y1 + Y2", "x_large": "X", "y_large": "Y1 + Y2"}.get(program, "X, Y1 + Y2")
-            + ("" if program in ("xy", "validate") else ". Vorher fahren X und Y mit 50 mm/s auf X336 " + ("Y50" if program[0] == "x" else "Y627")),
+            + ("" if program in ("xy", "validate") else ". Before that X and Y move at 50 mm/s to X336 " + ("Y50" if program[0] == "x" else "Y627")),
             "max_feed": f"{REACH[program][1]} mm/min", "area_abs_mm": area(program),
-            "before": "Tisch leer, kein Werkzeug in der Spindel, Z oben. Not-Aus in der Hand",
-            "after": f"Nach vollständiger Aufnahme fahren X und Y mit 100 mm/s auf X{PARK} Y{PARK}, dafür gilt der Bereich ab {PARK_MIN} mm"}
+            "before": "Table clear, no tool in the spindle, Z at the top. E-stop in hand",
+            "after": f"After a complete recording X and Y move at 100 mm/s to X{PARK} Y{PARK}, for this the range from {PARK_MIN} mm applies"}
 
 
 def check_run_block(program, run):
     """The plan must still describe exactly what this version of the files would do."""
     if run != run_block(program):
-        raise Problem("Programm, Fahrbereich oder Fassung haben sich seit dem Plan geändert. Bitte neu planen: guide/tune.py plan")
+        raise Problem("Program, travel or version have changed since the plan. Please plan again: guide/tune.py plan")
 
 
 # ------------------------------------------------------------------ LinuxCNC
@@ -153,7 +153,7 @@ class Mill:
     def setp(pin, value):
         r = subprocess.run(["halcmd", "setp", pin, str(value)], capture_output=True, text=True, timeout=10)
         if r.returncode:
-            raise Problem(f"HAL-Pin {pin} lässt sich nicht setzen: {r.stderr.strip()}")
+            raise Problem(f"HAL pin {pin} can't be set: {r.stderr.strip()}")
 
     def trip(self):
         """(code, text) if the guard has tripped, else None"""
@@ -161,7 +161,7 @@ class Mill:
             return None
         code = int(self.getp("tune-guard.code") or 0)
         axis = AXIS.get(int(self.getp("tune-guard.joint") or -1), "")
-        return code, f"{TRIPS.get(code, 'unbekannt')} {axis} (Wert {float(self.getp('tune-guard.value') or 0):.1f})"
+        return code, f"{TRIPS.get(code, 'unknown')} {axis} (value {float(self.getp('tune-guard.value') or 0):.1f})"
 
     def stop_early(self):
         """The program is visible before the recorder and the guard are ready. Started too early it must not go on."""
@@ -172,7 +172,7 @@ class Mill:
         c = l.command()
         c.abort()
         c.wait_complete(5)
-        c.error_msg("Zu früh gestartet und gestoppt. Auf die Meldung 'Aufzeichnung bereit' warten.")
+        c.error_msg("Started too early and stopped. Wait for the message 'Recording ready'.")
         return True
 
     def missing(self):
@@ -180,20 +180,20 @@ class Mill:
         s, l = self.s, self.l
         s.poll()
         if self.getp("tune-guard.ok") is None:
-            raise Problem("In LinuxCNC läuft nicht die Tuning-Konfiguration mit der Abschaltung. LinuxCNC schließen und mit ./run-xy.sh starten.")
+            raise Problem("LinuxCNC isn't running the tuning configuration with the guard. Close LinuxCNC and start it with ./run-xy.sh.")
         t = self.trip()
         if t:
-            raise Problem(f"Die Abschaltung hat schon beim Einschalten oder Referenzieren ausgelöst: {t[1]}.", moved=True, trip=t[0])
+            raise Problem(f"The guard already tripped while switching on or homing: {t[1]}.", moved=True, trip=t[0])
         if s.estop or not s.enabled:
-            return "Not-Aus zurücksetzen (F1) und Maschine EIN (F2)"
+            return "Reset the E-stop (F1) and switch the machine ON (F2)"
         if not all(s.homed[:s.joints]):
-            return "Alle Achsen referenzieren (Home All). Z fährt zuerst hoch"
+            return "Home all axes (Home All). Z goes up first"
         if s.interp_state != l.INTERP_IDLE or not s.inpos:
-            return "Laufende Bewegung oder Programm beenden"
+            return "End the running motion or program"
         if abs(s.joint_actual_position[3]) > 0.4:
-            raise Problem(f"Z steht nicht oben, sondern bei {s.joint_actual_position[3]:.1f} mm. Kein Lauf.")
+            raise Problem(f"Z is not at the top but at {s.joint_actual_position[3]:.1f} mm. No run.")
         if s.rotation_xy:
-            return "Drehung des Werkstück-Koordinatensystems auf 0 setzen"
+            return "Set the rotation of the work coordinate system to 0"
         return None
 
 
@@ -220,26 +220,26 @@ def wait_ready(say, timeout=WAIT_HOME):
     t0, told, mill = time.time(), None, None
     while time.time() - t0 < timeout:
         if not Mill.running():
-            mill, need = None, "LinuxCNC mit ./run-xy.sh starten, dann F1, F2 und Home All"
+            mill, need = None, "Start LinuxCNC with ./run-xy.sh, then F1, F2 and Home All"
         else:
             try:
                 mill = mill or Mill()
                 if mill.stop_early():
-                    say("ZU FRÜH GESTARTET, das Programm ist gestoppt: Aufzeichnung und Abschaltung waren noch nicht bereit. Warte auf die Meldung.")
+                    say("STARTED TOO EARLY, the program is stopped: recording and guard weren't ready yet. Wait for the message.")
                 need = mill.missing()
             except (ImportError, RuntimeError) as e:          # still starting up
                 if isinstance(e, ImportError):
-                    raise Problem("Das Python-Modul von LinuxCNC fehlt. Dieser Befehl läuft nur am Maschinenrechner.") from None
-                mill, need = None, "LinuxCNC startet noch"
+                    raise Problem("The Python module of LinuxCNC is missing. This command only runs on the mill's computer.") from None
+                mill, need = None, "LinuxCNC is still starting"
             except mill_error() as e:
-                mill, need = None, f"LinuxCNC startet noch ({e})"
+                mill, need = None, f"LinuxCNC is still starting ({e})"
         if need is None:
             return mill
         if need != told:
-            say("JETZT DU: " + need)
+            say("YOUR TURN: " + need)
             told = need
         time.sleep(0.5)
-    raise Problem(f"Nach {timeout // 60} Minuten war die Maschine nicht bereit. Es ist nichts gefahren.")
+    raise Problem(f"After {timeout // 60} minutes the machine wasn't ready. Nothing has moved.")
 
 
 def mill_error():
@@ -256,7 +256,7 @@ def execute(program, limits, label, say):
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
-            raise Problem("Es wartet oder läuft schon ein Testlauf. Diesen zuerst zu Ende bringen oder abbrechen.") from None
+            raise Problem("A test run is already waiting or running. Finish or abort that one first.") from None
         return _execute(program, limits, label, say)
 
 
@@ -290,13 +290,13 @@ def _execute(program, limits, label, say):
                 csv = TUNING / m[1]
                 break
         if not csv:
-            raise Problem("Die Aufzeichnung startet nicht:\n  " + "\n  ".join(lines[-6:]))
+            raise Problem("The recording doesn't start:\n  " + "\n  ".join(lines[-6:]))
 
         beat = False
         started = parked = False
         name = program_file(program).name
-        say(f"JETZT DU: Not-Aus in die Hand. {name} ist geladen, starte es in LinuxCNC (R). Vorschub 100 %.")
-        c.display_msg(f"Aufzeichnung bereit. {name} jetzt starten (R).")
+        say(f"YOUR TURN: E-stop in hand. {name} is loaded, start it in LinuxCNC (R). Feed 100 %.")
+        c.display_msg(f"Recording ready. Start {name} now (R).")
         while True:
             time.sleep(0.2)
             beat = not beat
@@ -310,16 +310,16 @@ def _execute(program, limits, label, say):
                 for a in ("x", "y"):
                     for k, i in (("min", 0), ("max", 1)):
                         mill.setp(f"ini.{a}.{k}_limit", limits[a][i])
-                say("Programm läuft.")
+                say("Program running.")
             t = mill.trip()
             if t:
-                raise Problem(f"ABSCHALTUNG: {t[1]}. Die Maschine ist aus.", moved=True, trip=t[0])
+                raise Problem(f"GUARD TRIPPED: {t[1]}. The machine is off.", moved=True, trip=t[0])
             if not s.enabled:
-                raise Problem("Die Maschine wurde ausgeschaltet.", moved=moved)
+                raise Problem("The machine was switched off.", moved=moved)
             if started and s.interp_state == l.INTERP_IDLE and s.inpos:
                 break
             if rec.poll() is not None and rec.returncode:
-                raise Problem("Die Aufzeichnung hat aufgehört: " + " ".join(rec.stdout.read().splitlines()[-2:]), moved=moved)
+                raise Problem("The recording has stopped: " + " ".join(rec.stdout.read().splitlines()[-2:]), moved=moved)
             if started and not parked and rec.poll() == 0:            # recording complete: open the way, the guard stays armed
                 parked = True
                 for a, js in (("x", (0,)), ("y", (1, 2))):
@@ -328,17 +328,17 @@ def _execute(program, limits, label, say):
                         mill.setp(f"tune-guard.min-{j}", PARK_MIN)
                 time.sleep(0.2)                                       # LinuxCNC takes the new limits over
                 mill.setp(PARK_PIN, 1)
-                say(f"Aufnahme vollständig. X und Y fahren auf X{PARK} Y{PARK}, damit das nächste Referenzieren schneller geht.")
+                say(f"Recording complete. X and Y move to X{PARK} Y{PARK}, so that the next homing is faster.")
         mill.setp("tune-guard.armed", 0)                      # standing still again, nothing to watch over any more
         try:
             rest = rec.communicate(timeout=60)[0].splitlines()
         except subprocess.TimeoutExpired:
-            raise Problem("Die Aufzeichnung wird nicht fertig.", moved=True) from None
+            raise Problem("The recording doesn't finish.", moved=True) from None
         if rec.returncode:
-            raise Problem("Aufnahme unbrauchbar. Hat LinuxCNC eine Meldung gezeigt? " + " ".join(rest[-2:]), moved=True)
+            raise Problem("Recording unusable. Did LinuxCNC show a message? " + " ".join(rest[-2:]), moved=True)
         return csv
     except KeyboardInterrupt:
-        raise Problem("Abgebrochen.", moved=moved) from None
+        raise Problem("Aborted.", moved=moved) from None
     finally:
         signal.signal(signal.SIGINT, signal.SIG_IGN)
         # c.abort only when it didn't end by itself; harmless otherwise
@@ -364,7 +364,7 @@ def write_values(plan_file, out):
                        stdin=subprocess.DEVNULL, capture_output=True, text=True)
     text = (r.stdout + r.stderr).strip()
     if r.returncode:
-        raise Problem(("Die Werte wurden NICHT geschrieben" if r.returncode == 1 else "FEHLER BEIM SCHREIBEN, Maschine AUS lassen") + f":\n{text}")
+        raise Problem(("The values were NOT written" if r.returncode == 1 else "ERROR WHILE WRITING, leave the machine OFF") + f":\n{text}")
     return text
 
 

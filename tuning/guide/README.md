@@ -95,6 +95,10 @@ Vor jedem Lauf sagt Claude voraus, was herauskommt. Am Ende steht, wie gut das g
 Nur nach festen Regeln: `guide/tune.py new <name> --rules`, oder in einer laufenden Sitzung ab dem nächsten Abschnitt `guide/tune.py lead rules`. Zurück zu Claude: `lead claude`.
 Eine Sitzung aus der Zeit vor dieser Funktion läuft nach festen Regeln weiter.
 
+## Sprache
+
+Die Skripte schreiben alles auf Englisch, weil dieselben Texte in toolcrib landen. Claude erklärt sie dir an der Maschine auf Deutsch. Ältere Einträge einer Sitzung bleiben, wie sie sind.
+
 ## Woran drehen?
 
 Zu jedem Vorschlag gehören der Befund, die Ursache im Regelkreis, warum genau dieser Parameter, und was du danach sehen oder hören solltest. Fehlt etwas davon, nimmt das Skript den Vorschlag nicht an.
@@ -151,7 +155,7 @@ ausführen, dieselben Werte in `grootec-axes.ini` eintragen, neu referenzieren u
 4. Die Werte werden geschrieben und zurückgelesen.
 5. **Du** startest LinuxCNC (`tuning/run-xy.sh`), F1, F2, Home All. Z fährt zuerst hoch.
    Wartet Claude schon auf den Lauf, zeigt LinuxCNC das richtige Testprogramm gleich beim Start an. Sonst wird nichts geladen.
-6. Auf „Aufzeichnung bereit“ warten (bis zu 15 Minuten Zeit). Dann startest **du** das Programm (Taste R), Vorschub 100 %.
+6. Auf „Recording ready“ warten (bis zu 15 Minuten Zeit). Dann startest **du** das Programm (Taste R), Vorschub 100 %.
    Ist die Aufnahme vollständig, fahren X und Y noch mit 100 mm/s auf X 10 Y 10, damit das nächste Referenzieren schneller geht.
    Die Abschaltung bleibt dabei scharf. Nach einem Abbruch gibt es diese Fahrt nicht.
    Startest du zu früh, stoppt das Skript das Programm sofort wieder, und du wartest auf die Meldung.

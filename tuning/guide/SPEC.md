@@ -108,6 +108,12 @@ proposed when it was added, so `replay` finds an edited line and a changed decis
   Because they ran together, the limit of +25 % per write doesn't apply to X and Y; absolute ranges, Y1 = Y2, P2.089 <= 2 x P2.000 (with 2DOF) and the roll-back do. Z keeps the step limit.
 - `runner.check_program` compares positions, feeds and the ending of the program file with REACH at every plan. Lines it can't read are refused.
 
+## Texts
+
+All texts are English; they also go to toolcrib. The labels of a proposal ("Finding", "Cause in the loop", "Why turn this", "What to see or hear afterwards", "Prediction", "The fixed rules would") are split there, so
+change them together. An event stores `asked`, a hash of what the step before it asked for without its texts (`engine.essence`). Events up to Dec 23, 2026 have `decision` instead, which covered the German wording;
+`replay` only checks that these were admissible.
+
 ## Approved runs (`tune.py plan`, `tune.py step`, `runner.py`, `components/tune_guard.comp`)
 
 - The plan holds reason, changes in the notation of `write_params.py`, session, hash of the open step, and the run: program and sha256, axes, highest feed, permitted area. `step`

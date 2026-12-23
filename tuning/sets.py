@@ -7,7 +7,7 @@
     ./write_params.py set feedforward     what would change in the drives; with --write it is written after approval
 
 A set is sets/NAME.json. It needs a clean recording of X and Y together (program xy) with exactly its values; the values come
-from the ledger of the session, not from this file. Z is stored too when it can be read and is in manual mode. Texts are German.
+from the ledger of the session, not from this file. Z is stored too when it can be read and is in manual mode.
 This script only reads. Standard library only.
 """
 import argparse
@@ -30,7 +30,7 @@ NAMES = {**engine.NAME, "z": "Z"}
 
 
 class Problem(Exception):
-    """German text for the user."""
+    """Text for the user."""
 
 
 def path(name):
@@ -44,8 +44,8 @@ def load(name):
     try:
         return json.loads(path(name).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        have = ", ".join(sorted(p.stem for p in SETS.glob("*.json"))) or "keine"
-        raise Problem(f"Den Satz '{name}' gibt es nicht oder er ist nicht lesbar. Vorhanden: {have}.") from None
+        have = ", ".join(sorted(p.stem for p in SETS.glob("*.json"))) or "none"
+        raise Problem(f"The set '{name}' doesn't exist or can't be read. Available: {have}.") from None
 
 
 def session(name):
@@ -53,7 +53,7 @@ def session(name):
         s = tune.Session(tune.check_name(name)) if name else tune.current()
         return s, engine.trace(engine.fold(s.events()))
     except (tune.Refused, OSError) as err:
-        raise Problem(f"Die Sitzung lässt sich nicht lesen: {err}") from None
+        raise Problem(f"The session can't be read: {err}") from None
 
 
 def clean(tr, program, values):
@@ -72,14 +72,14 @@ def proven(name):
     _, tr = session(doc["session"])
     rec = next((t for t in tr["timeline"] if t["type"] == "record" and t["n"] == doc["recording"]), None)
     if not rec or rec["trouble"] or rec["program"] != "xy":
-        raise Problem(f"Zum Satz '{name}' fehlt in der Sitzung {doc['session']} die saubere Aufnahme {doc['recording']}.")
+        raise Problem(f"The clean recording {doc['recording']} of set '{name}' is missing in session {doc['session']}.")
     drives = as_text(rec["values"])
     if any(doc["drives"].get(d) != drives[d] for d in drives):
-        raise Problem(f"sets/{name}.json weicht vom Protokoll der Sitzung ab. Neu speichern: ./sets.py save {name} --replace")
+        raise Problem(f"sets/{name}.json differs from the ledger of the session. Save it again: ./sets.py save {name} --replace")
     if drives["y1"] != drives["y2"]:
-        raise Problem("Y1 und Y2 sind in diesem Satz verschieden.")
+        raise Problem("Y1 and Y2 differ in this set.")
     if any(int(drives[d]["P2.032"], 16) for d in drives):
-        raise Problem("Ein Satz gilt nur im manuellen Modus (P2.032 = 0).")
+        raise Problem("A set is only valid in manual mode (P2.032 = 0).")
     return doc, drives | ({"z": doc["drives"]["z"]} if "z" in doc["drives"] else {})
 
 
@@ -92,11 +92,11 @@ def read_z(two_dof):
             z = json.loads(f.read_text())["drives"]["z"]
             mode, special = int(z["P2.032"], 16), int(z["P2.094"], 16)
         except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
-            return None, "Z lässt sich gerade nicht lesen"
+            return None, "Z can't be read right now"
     if mode:
-        return None, "Z ist noch nicht getunt (P2.032 ist nicht 0)"
+        return None, "Z isn't tuned yet (P2.032 is not 0)"
     if bool(special & DOF) != two_dof:
-        return None, "Z hat 2DOF anders eingestellt als dieser Satz"
+        return None, "Z has another 2DOF setting than this set"
     import write_params
     return {p: f"0x{int(v, 16):04X}" if isinstance(v, str) else f"{v:g}" for p, v in z.items() if p in write_params.LIMITS and v is not None}, ""
 
@@ -106,11 +106,11 @@ def cmd_save(o):
     now = tr["params"]
     rec = clean(tr, "xy", now)
     if not rec:
-        raise Problem(f"In der Sitzung {s.name} fehlt eine saubere Aufnahme mit Programm xy und genau den jetzigen Werten. "
-                      "Ein Satz gilt erst, wenn X und Y zusammen gelaufen sind.")
+        raise Problem(f"Session {s.name} has no clean recording of program xy with exactly the present values. "
+                      "A set only counts once X and Y have run together.")
     f = path(o.name)
     if f.exists() and not o.replace:
-        raise Problem(f"Den Satz '{o.name}' gibt es schon. Überschreiben mit --replace.")
+        raise Problem(f"The set '{o.name}' already exists. Overwrite it with --replace.")
     two_dof = bool(now["x"]["P2.094"] & DOF)
     z, why = read_z(two_dof)
     single = {g: clean(tr, g, now) for g in engine.GROUPS}
@@ -120,11 +120,11 @@ def cmd_save(o):
            **{g: r["metrics"] for g, r in single.items() if r}}
     SETS.mkdir(exist_ok=True)
     tune.write_file(f, json.dumps(doc, ensure_ascii=False, indent=1) + "\n")
-    out = [f"Satz '{o.name}' gespeichert ({tune.MODE_NAME[doc['mode']]}), belegt durch Aufnahme {rec['n']} der Sitzung {s.name}."]
+    out = [f"Set '{o.name}' saved ({tune.MODE_NAME[doc['mode']]}), proven by recording {rec['n']} of session {s.name}."]
     if why:
-        out.append(f"Ohne Z: {why}. Beim Umschalten bleibt Z, wie es ist.")
+        out.append(f"Without Z: {why}. Z stays as it is when you switch.")
     if (now["x"]["P2.094"] ^ now["y1"]["P2.094"]) & 0x300:
-        out.append("Achtung: Die Schwingungstilgung (P2.094 Bit 8 und 9) steht bei X anders als bei Y. Sie wirkt nur mit 2DOF und verformt dort den Befehl.")
+        out.append("Caution: vibration elimination (P2.094 bits 8 and 9) is set differently on X and Y. It only acts with 2DOF and shapes the command there.")
     return out
 
 
@@ -133,27 +133,27 @@ def cmd_list(_o):
     for f in sorted(SETS.glob("*.json")):
         d = load(f.stem)
         rows.append((d["name"], tune.MODE_NAME[d["mode"]], d["session"], d["saved_at"][:16].replace("T", " "), ", ".join(NAMES[a] for a in d["drives"])))
-    return tune.table(rows, ("Satz", "Verfahren", "Sitzung", "gespeichert", "Achsen")) if rows else ["Noch kein Satz gespeichert."]
+    return tune.table(rows, ("Set", "Method", "Session", "saved", "Axes")) if rows else ["No set saved yet."]
 
 
 def figures(d):
     """{what: value or None}. Smaller is better."""
     out = {}
     for g in engine.GROUPS:
-        out[f"Nachlauf {engine.NAME[g]}, ms"] = engine.lag(d["xy"], g)
-        for key, text in (("overshoot_um", "Überschwingen {}, µm"), ("settle_ms", "Einschwingen {}, ms"), ("vib_pct", "Schwingung {}, %")):
+        out[f"Lag of {engine.NAME[g]}, ms"] = engine.lag(d["xy"], g)
+        for key, text in (("overshoot_um", "Overshoot of {}, µm"), ("settle_ms", "Settling of {}, ms"), ("vib_pct", "Vibration of {}, %")):
             v = [d[g]["axes"][a].get(key) for a in engine.GROUPS[g]] if g in d else [None]
             out[text.format(engine.NAME[g])] = None if None in v else max(v)
     for i in engine.contour_items(d["xy"]):
         out[f"{i['what']}, µm"] = i["um"]
-    out["Größter Bahnfehler, % des Ziels"] = 100 * engine.score(d["xy"], d["goals"])[0]
+    out["Largest contour error, % of the goal"] = 100 * engine.score(d["xy"], d["goals"])[0]
     return out
 
 
 def cmd_compare(o):
     a, b = load(o.a), load(o.b)
     if a["xy"]["version"] != b["xy"]["version"] or a["xy"]["method"] != b["xy"]["method"]:
-        raise Problem("Die Aufnahmen stammen von verschiedenen Programm- oder Auswertungsversionen und lassen sich nicht vergleichen.")
+        raise Problem("The recordings come from different program or evaluation versions and can't be compared.")
     fa, fb = figures(a), figures(b)
     rows = []
     for k in fa:
@@ -161,11 +161,11 @@ def cmd_compare(o):
         both = x is not None and y is not None
         better = "" if not both or abs(x - y) <= 0.05 * max(x, y) else o.a if x < y else o.b
         rows.append((k, *("–" if v is None else tune.de(v) for v in (x, y)), better))
-    out = [f"{d['name']}: {tune.MODE_NAME[d['mode']]}, Aufnahme {d['recording']} der Sitzung {d['session']}" for d in (a, b)] + [""]
-    out += tune.table(rows, ("", o.a, o.b, "kleiner (über 5 %)"))
+    out = [f"{d['name']}: {tune.MODE_NAME[d['mode']]}, recording {d['recording']} of session {d['session']}" for d in (a, b)] + [""]
+    out += tune.table(rows, ("", o.a, o.b, "smaller (by over 5 %)"))
     if a["goals"] != b["goals"]:
-        out += ["", "Achtung: Die Sitzungen hatten verschiedene Ziele, die letzte Zeile ist nicht vergleichbar."]
-    return out + ["", "Es zählen die Bahnfehler, nicht der Nachlauf: Wenig Nachlauf mit zu großen Kreisen ist schlechter."]
+        out += ["", "Caution: the sessions had different goals, the last line can't be compared."]
+    return out + ["", "Contour errors count, not lag: little lag with circles that are too large is worse."]
 
 
 def main(argv=None):
@@ -173,7 +173,7 @@ def main(argv=None):
     sub = ap.add_subparsers(required=True)
     c = sub.add_parser("save")
     c.add_argument("name")
-    c.add_argument("--session", help="sonst die aktive")
+    c.add_argument("--session", help="otherwise the active one")
     c.add_argument("--replace", action="store_true")
     c.set_defaults(fn=cmd_save)
     sub.add_parser("list").set_defaults(fn=cmd_list)

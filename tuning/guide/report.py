@@ -12,7 +12,7 @@ from engine import DRIVES, NAME, PARAMS, de, show
 
 INK, SOFT, GRID = "#191919", "#666666", "#e3e3e3"
 C1, C2 = "#257de0", "#e16314"          # X / Y, and G3 / G2
-GOALS = {"aluminium": "Aluminium", "wood, plastic": "Holz, Kunststoff"}
+GOALS = {"aluminium": "Aluminium", "wood, plastic": "Wood, plastic"}
 CSS = """
 :root{color-scheme:light}*{box-sizing:border-box}
 body{margin:0;background:#f4f4f2;color:#191919;font:17px/1.5 system-ui,sans-serif}
@@ -68,7 +68,7 @@ def line_chart(xs, series, unit, limit=None, digits=1):
     for i, x in enumerate(xs):
         if i % every == 0:
             o.append(f'<text x="{px(i):.1f}" y="{ht - bot + 18}" text-anchor="middle">{h(x)}</text>')
-    o.append(f'<text x="{(left + w - right) / 2}" y="{ht - 4}" text-anchor="middle">Nummer der Aufnahme</text>'
+    o.append(f'<text x="{(left + w - right) / 2}" y="{ht - 4}" text-anchor="middle">Number of the recording</text>'
              f'<text x="4" y="12">{h(unit)}</text>')
     ends = []
     for name, col, ys in series:
@@ -78,7 +78,7 @@ def line_chart(xs, series, unit, limit=None, digits=1):
         o.append(f'<polyline fill="none" stroke="{col}" stroke-width="2" stroke-linejoin="round" points="'
                  + " ".join(f"{a:.1f},{b:.1f}" for a, b, *_ in pts) + '"/>')
         o += [f'<circle cx="{a:.1f}" cy="{b:.1f}" r="4.5" fill="{col}" stroke="#fff" stroke-width="2">'
-              f'<title>{h(name)}, Aufnahme {h(n)}: {h(de(v, digits))} {h(unit)}</title></circle>' for a, b, v, n in pts]
+              f'<title>{h(name)}, recording {h(n)}: {h(de(v, digits))} {h(unit)}</title></circle>' for a, b, v, n in pts]
         ends.append([pts[-1][1] + 4, (f"{name} " if len(series) > 1 else "") + de(pts[-1][2], digits)])
     if limit:
         y = py(limit[0])
@@ -111,11 +111,11 @@ def circle_data(path, digest, segs):
                     a = [float(c[i]) for i in ix]
                     rows[int(float(c[si]))].append((a[0], (a[1] + a[2]) / 2, a[3], (a[4] + a[5]) / 2))
     except OSError:
-        raise ValueError("die Rohdatei fehlt") from None
+        raise ValueError("the raw file is missing") from None
     except (ValueError, IndexError):
-        raise ValueError("die Rohdatei ist nicht lesbar") from None
+        raise ValueError("the raw file can't be read") from None
     if hsh.hexdigest() != digest:
-        raise ValueError("die Rohdatei wurde seit der Auswertung verändert")
+        raise ValueError("the raw file was changed since the evaluation")
     out = {}
     for s, r in rows.items():
         if len(r) < 100:
@@ -154,7 +154,7 @@ def polar(curves, goal):
         p = " ".join(f"{c + (r0 + e * k) * math.cos(a):.1f},{c - (r0 + e * k) * math.sin(a):.1f}" for a, e in pts)
         o.append(f'<polygon points="{p}" fill="none" stroke="{col}" stroke-width="2" stroke-linejoin="round"><title>{h(name)}</title></polygon>')
     o.append(f'<text x="{size - 4}" y="{c - 6}" text-anchor="end">X+</text><text x="{c + 6}" y="14">Y+</text>'
-             f'<text class="k" x="{c}" y="{c - 8}" text-anchor="middle">größte im Bild</text>'
+             f'<text class="k" x="{c}" y="{c - 8}" text-anchor="middle">largest in the picture</text>'
              f'<text class="k" x="{c}" y="{c + 18}" text-anchor="middle">{h(de(big))} µm</text></svg>')
     return "".join(o)
 
@@ -162,33 +162,33 @@ def polar(curves, goal):
 def circles_section(records, by_n, goals, csv_path):
     recs = [r for r in records if r["program"] in ("xy", "validate") and r["metrics"]["contour"]]
     if not recs:
-        return "<p>Noch keine Aufnahme der Bahnen vorhanden.</p>"
+        return "<p>No recording of the contours yet.</p>"
     judged = [(engine.goal_for(c["feed"], goals), c) for c in recs[-1]["metrics"]["contour"]["circles"]]
     judged = [(max(abs(c["max_um"]), abs(c["min_um"])) / g["um"], c["seg"], c, g) for g, c in judged if g]
     if not judged:
-        return "<p>Kein Kreis liegt im Bereich der Ziele.</p>"
+        return "<p>No circle lies in the range of the goals.</p>"
     _, seg, worst, goal = max(judged, key=lambda t: t[:2])
     base = seg % 1000
     pair = (base, base + 1) if base % 2 else (base - 1, base)
     first = next((r for r in recs if any(c["seg"] % 1000 == base for c in r["metrics"]["contour"]["circles"])), None)
     out = []
-    for r, title in ((first, "Vorher"), (recs[-1], "Jetzt")):
-        if r is None or (title == "Vorher" and r is recs[-1]):
+    for r, title in ((first, "Before"), (recs[-1], "Now")):
+        if r is None or (title == "Before" and r is recs[-1]):
             continue
         add = seg - base if r is recs[-1] else next(c["seg"] for c in r["metrics"]["contour"]["circles"] if c["seg"] % 1000 == base) - base
         ev = by_n[r["n"]]
-        head = f"<h3>{title}: Aufnahme {h(r['n'])}</h3>"
+        head = f"<h3>{title}: recording {h(r['n'])}</h3>"
         try:
             data = circle_data(csv_path(ev), ev["sha256"], [add + s for s in pair])
             if not data:
-                raise ValueError("der Kreis kommt in der Rohdatei nicht vor")
+                raise ValueError("the circle isn't in the raw file")
             curves = [("G3" if s % 2 else "G2", C1 if s % 2 else C2, *data[s]) for s in sorted(data)]
             out.append(f"<div>{head}{polar(curves, goal)}</div>")
         except ValueError as e:
-            out.append(f'<div>{head}<p class="warn">Kein Kreisbild: {h(e)} ({h(ev["csv"])}). Die Kennzahlen oben gelten weiter.</p></div>')
-    return (f"<p>Kreis mit Radius {h(de(worst.get('radius'), 0))} mm bei F{h(de(worst['feed'], 0))}, der am schlechtesten zum Ziel liegt. Die Abweichung "
-            "vom Sollkreis ist stark vergrößert, in jedem Bild anders. Schwarz: Sollkreis. Gestrichelt: Ziel "
-            f"±{h(de(goal['um'], 0))} µm (nur wenn es ins Bild passt).</p>" + key([("gegen den Uhrzeigersinn (G3)", C1), ("im Uhrzeigersinn (G2)", C2)])
+            out.append(f'<div>{head}<p class="warn">No picture of the circle: {h(e)} ({h(ev["csv"])}). The figures above still hold.</p></div>')
+    return (f"<p>Circle with radius {h(de(worst.get('radius'), 0))} mm at F{h(de(worst['feed'], 0))}, the one that is worst against its goal. The deviation "
+            "from the ideal circle is strongly magnified, differently in each picture. Black: ideal circle. Dashed: goal "
+            f"±{h(de(goal['um'], 0))} µm (only if it fits in the picture).</p>" + key([("counter-clockwise (G3)", C1), ("clockwise (G2)", C2)])
             + f'<div class="pair">{"".join(out)}</div>')
 
 
@@ -204,33 +204,33 @@ def set_table(change, big=False):
             who = "Y1 + Y2" if d == "y1" and twin else NAME[d]
             rows.append(f'<tr><td>{h(who)}</td><td><b>{h(p)}</b>' + (f'<br><span class="soft">{h(PARAMS[p][3])}</span>' if big else "")
                         + f'</td><td class="v">{h(show(p, a))}</td><td class="v new">{h(show(p, b))}</td></tr>')
-    return ('<div class="wide"><table><tr><th>Antrieb</th><th>Parameter</th><th class="v">alt</th><th class="v">neu</th></tr>'
+    return ('<div class="wide"><table><tr><th>Drive</th><th>Parameter</th><th class="v">old</th><th class="v">new</th></tr>'
             + "".join(rows) + "</table></div>")
 
 
 def step_section(step):
-    o = [f'<section class="now"><p class="soft">Nächster Schritt, Stufe {h(step["stage"])}</p><h2>{h(step["title"])}</h2>']
+    o = [f'<section class="now"><p class="soft">Next step, stage {h(step["stage"])}</p><h2>{h(step["title"])}</h2>']
     k = step["kind"]
     if k in ("STOP", "WAIT"):
         o.append(f'<p class="warn">{h(step["reason"])}</p>')
     elif k == "DONE":
-        o.append(f'<p class="{"ok" if step["title"] == "Fertig" else "warn"}">{h(step["reason"])}</p>')
+        o.append(f'<p class="{"ok" if step["title"] == "Finished" else "warn"}">{h(step["reason"])}</p>')
     else:
         o.append(f"<p>{h(step['reason'])}</p>")
     if k == "SET":
         y = any(d in step["set"] for d in ("y1", "y2"))
-        o.append('<p class="warn">Zuerst: Maschine AUS.' + (" Sie bleibt aus, bis Y1 UND Y2 beide fertig sind." if y else "") + "</p>"
+        o.append('<p class="warn">First: machine OFF.' + (" It stays off until Y1 AND Y2 are both finished." if y else "") + "</p>"
                  + set_table(step["set"], big=True)
-                 + "<ol><li>Werte eintragen.</li><li>Maschine bleibt aus, Werte zurücklesen: <code>guide/tune.py read</code>.</li>"
-                 + (f"<li>Erst wenn keine Abweichung angezeigt wird: Maschine EIN.</li><li>Aufnahme mit Programm <b>{h(step['record'])}</b>.</li>"
-                    if step["record"] else "<li>Maschine bleibt AUS, es folgt noch ein Schritt.</li>") + "</ol>")
+                 + "<ol><li>Enter the values.</li><li>Machine stays off, read the values back: <code>guide/tune.py read</code>.</li>"
+                 + (f"<li>Only when no deviation is shown: machine ON.</li><li>Recording with program <b>{h(step['record'])}</b>.</li>"
+                    if step["record"] else "<li>The machine stays OFF, one more step follows.</li>") + "</ol>")
     elif k == "RECORD":
-        o.append(f"<p>Aufzeichnung: <code>./record.sh {h(step['record'])}</code>, dann <code>nc/guide_{h(step['record'])}.ngc</code> mit "
-                 "Vorschub-Override 100 % starten.</p>")
+        o.append(f"<p>Recording: <code>./record.sh {h(step['record'])}</code>, then <code>nc/guide_{h(step['record'])}.ngc</code> with "
+                 "feed override 100 %.</p>")
     if step["checks"]:
         o.append("<ul>" + "".join(f"<li>{h(c)}</li>" for c in step["checks"]) + "</ul>")
     if step.get("gate"):
-        o.append("<p>Entscheiden mit: " + " oder ".join(f"<code>guide/tune.py approve {h(step['gate']['name'])} {h(c)}</code>"
+        o.append("<p>Decide with: " + " or ".join(f"<code>guide/tune.py approve {h(step['gate']['name'])} {h(c)}</code>"
                                                          for c in step["gate"]["choices"]) + "</p>")
     return "".join(o) + "</section>"
 
@@ -243,11 +243,11 @@ def figures(t, goals):
             f = lambda key, n=1: "–" if a.get(key) is None else de(a[key], n)       # noqa: E731, B023
             rows.append(f'<tr><td>{h(NAME[d])}</td><td class="v">{h(f("lag_ms", 2))}</td><td class="v">{h(f("overshoot_um"))}</td>'
                         f'<td class="v">{h(f("vib_pct"))}</td><td class="v">{h(f("peak_torque_pct", 0))}</td></tr>')
-    o = ['<div class="wide"><table><tr><th>Achse</th><th class="v">Nachlauf ms</th><th class="v">Überschw. µm</th><th class="v">Schwing. %</th>'
-         '<th class="v">Moment %</th></tr>' + "".join(rows) + "</table></div>"]
+    o = ['<div class="wide"><table><tr><th>Axis</th><th class="v">Lag ms</th><th class="v">Overshoot µm</th><th class="v">Vibration %</th>'
+         '<th class="v">Torque %</th></tr>' + "".join(rows) + "</table></div>"]
     for g, um in errors(m, goals):
-        o.append(f"<p>Bahnfehler bis F{h(g['feed'])}: <b>{h(de(um))} µm</b>, Ziel {h(de(g['um'], 0))} µm "
-                 + ("✓ erreicht" if um <= g["um"] else "✗ nicht erreicht") + "</p>")
+        o.append(f"<p>Contour error up to F{h(g['feed'])}: <b>{h(de(um))} µm</b>, goal {h(de(g['um'], 0))} µm "
+                 + ("✓ reached" if um <= g["um"] else "✗ not reached") + "</p>")
     o += [f'<p class="warn">{h(x)}</p>' for x in t["trouble"]]
     return "".join(o)
 
@@ -268,23 +268,23 @@ def history(timeline, goals):
         if t["type"] == "set":
             o.append(f'<div class="round"><h3>{h(t["title"])}</h3><p class="soft">{h(t["reason"])}</p>{set_table(t["set"])}</div>')
         elif t["type"] == "record":
-            o.append(f'<div class="round"><h3>Aufnahme {h(t["n"])}, Programm {h(t["program"])}</h3>{figures(t, goals)}</div>')
+            o.append(f'<div class="round"><h3>Recording {h(t["n"])}, program {h(t["program"])}</h3>{figures(t, goals)}</div>')
         elif t["type"] == "restart":
-            o.append(f'<div class="round"><h3>Neubeginn mit eigenen Werten</h3><p>{h(t["text"])}</p></div>')
+            o.append(f'<div class="round"><h3>New start with own values</h3><p>{h(t["text"])}</p></div>')
         else:
             o.append(f'<div class="round"><p>{h(t["text"])}</p></div>')
-    return "".join(o) or "<p>Noch nichts aufgezeichnet.</p>"
+    return "".join(o) or "<p>Nothing recorded yet.</p>"
 
 
 def ledger(events):
     o = []
     for e in events:
-        what = {"void": lambda: f"Aufnahme {e['index']} ungültig: {e['reason']}", "observe": lambda: f"Beobachtung: Geräusch "
-                f"{'ja' if e['noise'] else 'nein'} {e.get('note') or ''}", "params": lambda: f"Parameter {e['drive'].upper()}: {e['note']}"
+        what = {"void": lambda: f"Recording {e['index']} void: {e['reason']}", "observe": lambda: f"Observation: noise "
+                f"{'yes' if e['noise'] else 'no'} {e.get('note') or ''}", "params": lambda: f"Parameters {e['drive'].upper()}: {e['note']}"
                 if e.get("note") else None}.get(e["type"], lambda: None)()
         if what:
-            o.append(f"<li>{h(e['t'][:16].replace('T', ' '))} (Ereignis {h(e['n'])}): {h(what)}</li>")
-    return "<ul>" + "".join(o) + "</ul>" if o else "<p>Keine.</p>"
+            o.append(f"<li>{h(e['t'][:16].replace('T', ' '))} (event {h(e['n'])}): {h(what)}</li>")
+    return "<ul>" + "".join(o) + "</ul>" if o else "<p>None.</p>"
 
 
 def render(name, events, csv_path):
@@ -292,29 +292,29 @@ def render(name, events, csv_path):
     goals, by_n = t["goals"], {e["n"]: e for e in events}
     records = [r for r in t["timeline"] if r["type"] == "record"]
     paths = [r for r in records if r["program"] in ("xy", "validate") and r["metrics"]["contour"]]
-    o = [f'<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-         f"<title>Abstimmung {h(name)}</title><style>{CSS}</style></head><body><main><h1>Abstimmung X und Y: {h(name)}</h1>"
-         f'<p class="soft">Stand: {h(events[-1]["t"][:16].replace("T", " "))}, {len(records)} Aufnahmen. Ziele: '
-         + h(", ".join(f"{de(g['um'], 0)} µm bis F{g['feed']}" for g in goals)) + ".</p>", step_section(t["step"])]
+    o = [f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+         f"<title>Tuning {h(name)}</title><style>{CSS}</style></head><body><main><h1>Tuning of X and Y: {h(name)}</h1>"
+         f'<p class="soft">As of {h(events[-1]["t"][:16].replace("T", " "))}, {len(records)} recordings. Goals: '
+         + h(", ".join(f"{de(g['um'], 0)} µm up to F{g['feed']}" for g in goals)) + ".</p>", step_section(t["step"])]
     if paths:
         xs = [r["n"] for r in paths]
         lags = [[engine.lag(r["metrics"], g) for r in paths] for g in ("x", "y")]
-        o.append("<section><h2>Nachlauf X und Y</h2><p>Beide Linien sollen aufeinander liegen. Dann bleiben schräge Linien genau. Je kleiner, "
-                 "desto genauer werden Kreise.</p>" + key([("X", C1), ("Y (Mittel Y1, Y2)", C2)])
+        o.append("<section><h2>Lag of X and Y</h2><p>Both lines should lie on top of each other. Then diagonal lines stay accurate. The smaller, "
+                 "the more accurate circles become.</p>" + key([("X", C1), ("Y (mean of Y1, Y2)", C2)])
                  + line_chart(xs, [("X", C1, lags[0]), ("Y", C2, lags[1])], "ms", digits=1) + "</section>")
-        o.append('<section><h2>Bahnfehler gegen die Ziele</h2><p>Größte Abweichung aller Linien und Kreise, die zum Ziel gehören. Gemessen an den '
-                 'Motoren, nicht am Werkzeug.</p>')
+        o.append('<section><h2>Contour error against the goals</h2><p>Largest deviation of all lines and circles that belong to the goal. Measured at the '
+                 'motors, not at the tool.</p>')
         for g in goals:
             ys = [next((um for q, um in errors(r["metrics"], goals) if q == g), None) for r in paths]
             if any(y is not None for y in ys):
-                o.append(f"<h3>Bis F{h(g['feed'])} mm/min ({h(GOALS.get(g['name'], g['name']))})</h3>"
-                         + line_chart(xs, [("Bahnfehler", C1, ys)], "µm", (g["um"], f"Ziel {de(g['um'], 0)} µm")))
+                o.append(f"<h3>Up to F{h(g['feed'])} mm/min ({h(GOALS.get(g['name'], g['name']))})</h3>"
+                         + line_chart(xs, [("Contour error", C1, ys)], "µm", (g["um"], f"Goal {de(g['um'], 0)} µm")))
         o.append("</section>")
-    o.append(f"<section><h2>Kreisform</h2>{circles_section(records, by_n, goals, csv_path)}</section>")
-    o.append(f"<section><h2>Verlauf, das Neueste zuerst</h2>{history(t['timeline'], goals)}</section>")
+    o.append(f"<section><h2>Shape of the circles</h2>{circles_section(records, by_n, goals, csv_path)}</section>")
+    o.append(f"<section><h2>History, newest first</h2>{history(t['timeline'], goals)}</section>")
     rows = "".join(f'<tr><td><b>{h(p)}</b><br><span class="soft">{h(s[3])}</span></td>'
                    + "".join(f'<td class="v">{h(show(p, t["params"][d].get(p)))}</td>' for d in DRIVES) + "</tr>" for p, s in PARAMS.items())
-    o.append(f'<section><details><summary>Alle Parameter, wie zuletzt gemeldet</summary><div class="wide"><table><tr><th>Parameter</th>'
+    o.append(f'<section><details><summary>All parameters as last reported</summary><div class="wide"><table><tr><th>Parameter</th>'
              f'<th class="v">X</th><th class="v">Y1</th><th class="v">Y2</th></tr>{rows}</table></div></details></section>')
-    o.append(f"<section><h2>Notizen</h2>{ledger(events)}</section></main></body></html>\n")
+    o.append(f"<section><h2>Notes</h2>{ledger(events)}</section></main></body></html>\n")
     return "".join(o)
