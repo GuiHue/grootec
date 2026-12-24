@@ -1,0 +1,44 @@
+component whb_wheel "Drops wheel clicks that the WHB04B-6 pendant has saved up while it was not jogging";
+description """
+In MPG mode (after start and after the LEAD position) the wheel does not jog, but xhc-whb04b-6 (LinuxCNC 2.9.10)
+goes on counting. It passes the saved clicks on with the first click after STEP or CONT, and the axis
+moves by all of them at once. One turn in MPG mode and one click at 1 mm would be 101 mm.
+
+This component drops the first change of the counts after MPG mode, so that click only wakes the wheel up.
+Run it before motion-controller.
+""";
+
+option singleton yes;
+
+pin in s32 counts_in_#[4] "whb.axis.L.jog-counts";
+pin out s32 counts_#[4] "to axis.L.jog-counts";
+pin in bit mpg "whb.halui.feed.selected-mpg-feed";
+
+variable int last[4];
+variable int sleeping = 1;
+
+function _;
+license "GPL";
+;;
+
+FUNCTION(_) {
+  int i, delta[4], moved = 0;
+
+  if (mpg) sleeping = 1;
+
+  for (i = 0; i < 4; i++) {
+    int now = counts_in(i);
+    delta[i] = now - last[i];
+    last[i] = now;
+    if (delta[i]) moved = 1;
+  }
+
+  if (!moved) return;
+
+  if (sleeping) {
+    sleeping = mpg;
+    return;
+  }
+
+  for (i = 0; i < 4; i++) counts(i) += delta[i];
+}
