@@ -18,6 +18,8 @@ cmd = linuxcnc.command()
 stat = linuxcnc.stat()
 errors = linuxcnc.error_channel()
 
+TEST_COAST_TIME = 5  # seconds, instead of [SPINDLE]COAST_TIME, so that the checks stay short
+
 
 def halcmd(*args):
     return subprocess.run(("halcmd",) + args, capture_output=True, text=True)
@@ -91,8 +93,13 @@ def machine_on():
     mdi("M5")
     mdi("M48")
     mdi("G21 G90 G94 G53 G0 X50 Y50 Z-10")
-    assert wait(lambda: get("lcec.0.spindle.vel-fb-rpm-abs") < 1, 10), "spindle does not stop"
+    assert wait(drawbar_free, 15), "spindle does not stop"
     messages()
+
+
+def drawbar_free():
+    """HAL accepts a drawbar request: spindle stopped and the time after the stop is over."""
+    return not get("or.spindleturning.out")
 
 
 def vfd_runs():
@@ -152,7 +159,7 @@ def test_lock_manual_button():
     assert not get("lcec.0.DO1.dout-4"), "button opens the drawbar on a turning spindle"
     put("sim.DI4.din-0", 0)
     mdi("M5")
-    assert wait(lambda: get("lcec.0.spindle.vel-fb-rpm-abs") < 1, 10)
+    assert wait(drawbar_free, 10)
     time.sleep(0.2)
     for expected in (True, False):
         put("sim.DI4.din-0", 1)
@@ -170,7 +177,7 @@ def test_lock_m130_refused_while_turning():
     cmd.abort()
     cmd.wait_complete()
     mdi("M5")
-    assert wait(lambda: get("lcec.0.spindle.vel-fb-rpm-abs") < 1, 10)
+    assert wait(drawbar_free, 10)
     time.sleep(0.5)
     assert not get("lcec.0.DO1.dout-4"), "refused M130 opens the drawbar later"
 
@@ -181,7 +188,7 @@ def test_lock_request_does_not_wait_for_standstill():
     time.sleep(0.5)
     halcmd("sets", "DO-SPINDLE-drawbar-actuator-auto", "True")
     mdi("M5")
-    assert wait(lambda: get("lcec.0.spindle.vel-fb-rpm-abs") < 1, 10)
+    assert wait(drawbar_free, 10)
     time.sleep(0.5)
     assert not get("lcec.0.DO1.dout-4"), "old request opens the drawbar at standstill"
 
@@ -195,6 +202,50 @@ def test_lock_m130_at_standstill():
     mdi("M5")
     mdi("M131")
     assert wait(lambda: not get("lcec.0.DO1.dout-4"))
+
+
+def button_opens():
+    put("sim.DI4.din-0", 1)
+    time.sleep(0.1)
+    put("sim.DI4.din-0", 0)
+    time.sleep(0.1)
+    return get("lcec.0.DO1.dout-4")
+
+
+def test_lock_after_normal_stop():
+    """M5: locked during the ramp and the short reserve, not for the coast time."""
+    mdi("M3 S3000")
+    assert wait(lambda: get("spindle.0.at-speed"))
+    mdi("M5")
+    assert wait(lambda: get("lcec.0.spindle.vel-fb-rpm-abs") < 1, 5)
+    assert not button_opens(), "no reserve after the ramp"
+    assert not get("timedelay.spindlecoast.out"), "M5 is taken for an uncontrolled stop"
+    assert wait(drawbar_free, 3), "normal stop locks too long"
+
+
+def test_lock_after_uncontrolled_stop():
+    """E-stop and drive fault: the speed value is 0 at once, the drawbar must stay locked all the same."""
+    for pin, bad, good in (("sim.DI2.din-2", 0, 1), ("sim.spindle.fault", 1, 0)):
+        mdi("M3 S6000")
+        time.sleep(1)
+        put(pin, bad)
+        time.sleep(0.2)
+        assert get("lcec.0.spindle.vel-fb-rpm-abs") < 1
+        put(pin, good)
+        time.sleep(3)
+        assert not button_opens(), "%s: drawbar opens on a coasting spindle" % pin
+        halcmd("sets", "DO-SPINDLE-drawbar-actuator-auto", "True")
+        time.sleep(0.1)
+        assert not get("lcec.0.DO1.dout-4"), "%s: M130 opens the drawbar on a coasting spindle" % pin
+        halcmd("sets", "DO-SPINDLE-drawbar-actuator-auto", "False")
+        assert wait(drawbar_free, TEST_COAST_TIME + 1), "%s: lock does not end" % pin
+        machine_on()
+
+
+def test_lock_estop_at_standstill():
+    put("sim.DI2.din-2", 0)
+    time.sleep(0.3)
+    assert drawbar_free(), "E-stop locks the drawbar although the spindle was not turning"
 
 
 def test_motion_after_m5():
@@ -284,6 +335,8 @@ def main():
         sys.exit("No sim.* pins: this is not the simulation. Nothing was done.")
     wanted = sys.argv[1] if len(sys.argv) > 1 else ""
     failed = 0
+    coast_time = get("timedelay.spindlecoast.off-delay")
+    put("timedelay.spindlecoast.off-delay", TEST_COAST_TIME)
     for name, test in list(globals().items()):
         if not name.startswith("test_") or wanted not in name:
             continue
@@ -295,6 +348,7 @@ def main():
             failed += 1
             print("FAILED ", name, "-", error, messages())
     machine_on()
+    put("timedelay.spindlecoast.off-delay", coast_time)
     sys.exit(1 if failed else 0)
 
 

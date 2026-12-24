@@ -63,6 +63,7 @@ class UserTab(QWidget):
             ValueRow("DRIVE TEMP", "groot.vfd-temp", "\u00b0C", "{:.0f}", warn=70, alarm=85),
             SpindleLockRow("groot"),
             StateRow("SPINDLE TURNING", "groot.spindle-running", OFF, ACTIVE),
+            StateRow("COAST-DOWN LOCK", "groot.spindle-coasting", OFF, ("DRAWBAR LOCKED", AMBER)),
             StateRow("AT SPEED", "groot.spindle-at-speed", ("NO", GREY), ("YES", GREEN)),
             StateRow("CONE BLOW-OFF", "groot.cone-clean", OFF, ACTIVE),
             VfdCodeRow("groot"),
