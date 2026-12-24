@@ -32,14 +32,16 @@ import numpy as np
 AXES = ("x", "y1", "y2")
 COLS = ["sample", "prog", "ver", "seg"] + [f"{a}_{c}" for a in AXES
                                            for c in ("pos_cmd", "pos_fb", "ferr_drive", "vel_rpm", "torque_pct")]
-PROGRAMS = {"x": 1, "y": 2, "xy": 3, "validate": 4, "x_large": 5, "y_large": 6, "play": 20}
+SOLO = ("z",)                            # recorded alone
+PROGRAMS = {"x": 1, "y": 2, "xy": 3, "validate": 4, "x_large": 5, "y_large": 6, "z": 7, "z_large": 8, "play": 20}
 VERSION = 2
 MS = 1e-3
 SUB = 4                                  # inner steps per ms
 DT = MS / SUB
-UPR = {"x": 440 / 56, "y1": 10.0, "y2": 10.0}     # mm per motor rev
+UPR = {"x": 440 / 56, "y1": 10.0, "y2": 10.0, "z": 200 / 52}     # mm per motor rev
 ACC = (1000.0, 750.0)                    # mm/s^2, X and Y
-OFFSET = {"x": 0.5, "y1": 1.285, "y2": 0.1}       # mm, motor - machine coordinates
+ACC_Z = 1250.0
+OFFSET = {"x": 0.5, "y1": 1.285, "y2": 0.1, "z": 1.5}       # mm, motor - machine coordinates
 TRATED, JM = 1.27, 0.277e-4              # Nm, kg m^2
 CMD_DELAY, FB_DELAY = 3, 1               # samples; one of them is the row itself, so LinuxCNC sees 3 ms more lag than the drive
 DST_SHARE = 0.4                          # effect of P2.026 as bandwidth of a disturbance observer, assumed
@@ -48,8 +50,8 @@ LAG_K = 15.28e-3 * 56                    # lag = LAG_K / P2.089, from the X base
 
 # ---------------------------------------------------------------- parameters and plants
 
-def default_params():
-    """The present machine. Values not known from it are the defaults of the manual."""
+def default_params(solo=None):
+    """The present machine, solo = only this axis. Values not known from it are the defaults of the manual."""
     rest = {"P1.008": 0, "P1.036": 0, "P1.062": 0, "P1.063": 100, "P1.068": 0, "P2.002": 0, "P2.003": 5, "P2.007": 0, "P2.026": 0,
             "P2.031": 19, "P2.032": 3, "P2.053": 0, "P2.090": 850, "P2.091": 1000, "P2.092": 1000,
             "P2.047": 0x0001, "P2.094": 0x1090, "P3.018": 0,
@@ -58,7 +60,8 @@ def default_params():
     x = {**rest, "P1.037": 37.7, "P2.000": 56, "P2.004": 226, "P2.006": 36, "P2.089": 56, "P2.025": 3.4, "P2.049": 3.4,
          "P2.023": 546, "P2.024": 40, "P2.031": 25}
     y = {**rest, "P1.037": 3.2, "P2.000": 40, "P2.004": 163, "P2.006": 26, "P2.089": 30, "P2.025": 4.8, "P2.049": 4.8}
-    return {"x": x, "y1": y, "y2": dict(y)}
+    z = {**y, "P1.037": 24.7, "P2.000": 59, "P2.004": 157, "P2.006": 25, "P2.089": 59}      # P2.004 and P2.006 assumed
+    return {"z": z} if solo else {"x": x, "y1": y, "y2": dict(y)}
 
 
 def default_plant():
@@ -73,6 +76,8 @@ def default_plant():
                             # would always end in the torque limit)
                             # play_mm = free travel between motor and load; motor_coulomb_pct = friction in front of it, which stays
         "y1": y, "y2": dict(y),
+        # everything about Z is assumed, the motor is taken to be the same as on X; gravity_pct = torque that only holds the spindle
+        "z": {**y, "ratio": 24.0, "coulomb_pct": 8.0, "res_hz": 210.0, "gravity_pct": 25.0},
         # racking stiffness between the sides as a frequency; torque of the sides against each other as a
         # polynomial over the travel, u = -1..1 (constant, linear, quadratic), % rated torque
         "gantry": {"rack_hz": 8.0, "rack_zeta": 0.1, "fight_pct": [2.0, 3.0, -4.0]},
@@ -123,7 +128,8 @@ def _num(v):
 class Path:
     """Commanded path in machine coordinates, one row per ms."""
 
-    def __init__(self, x=0.0, y=0.0):
+    def __init__(self, x=0.0, y=0.0, acc=ACC):
+        self.acc = acc
         self.p = (x, y)
         self.prog = self.ver = self.seg = 0
         self.rows, self.marks = [], []
@@ -149,7 +155,7 @@ class Path:
         length = math.hypot(dx, dy)
         if length < 1e-9:
             return
-        a = min(lim / abs(d) * length for lim, d in zip(ACC, (dx, dy)) if abs(d) > 1e-9)
+        a = min(lim / abs(d) * length for lim, d in zip(self.acc, (dx, dy)) if abs(d) > 1e-9)
         s = self._trapezoid(length, feed / 60, a)[:, None] / length
         self._add(np.array(self.p) + s * [dx, dy])
         self.p = (x, y)
@@ -214,6 +220,24 @@ def _play(p):
         p.line(336.0, 627.0, 3000)
 
 
+def _single_z(p, a, b):
+    """guide_z*.ngc; Z is the first coordinate of the path."""
+    def there_and_back(b, feed, n, dwell):
+        def go():
+            for _ in range(n):
+                for q in (b, a):
+                    p.line(q, 0.0, feed)
+                    if dwell:
+                        p.dwell(dwell)
+        return go
+    p.line(-55.0, 0.0, 1000)
+    p.test(10, (a, 0.0), there_and_back(b, 1200, 1, 0.5), approach=1200, end=0)
+    for seg, feed in zip((21, 22, 23, 24), (1500, 3000, 4500, 6000)):
+        p.test(seg, (a, 0.0), there_and_back(b, feed, 2, 0.5), end=0)
+    p.test(30, (a, 0.0), there_and_back(a - 30, 6000, 10, 0.3), end=0.2)
+    p.test(40, (a, 0.0), there_and_back(a - 2, 200, 5, 0))
+
+
 LINES = {110: (45, 6000), 111: (-45, 6000), 120: (30, 6000), 121: (60, 6000), 112: (45, 1500)}
 CIRCLES = {201: (10, 1500), 203: (25, 1500), 205: (25, 6000), 207: (50, 6000), 209: (50, 8000)}
 
@@ -231,11 +255,13 @@ def _contour(p, seg, cx, cy, add=0):
 
 def trajectory(program):
     """(xy[n, 2], marks[n, 3] = prog, ver, seg)"""
-    p = Path()
+    p = Path(acc=(ACC_Z, ACC_Z)) if program[0] in SOLO else Path()
     p.dwell(1.0)
     p.prog, p.ver = PROGRAMS[program], 1 if program == "play" else VERSION
     ends = {"x": (236.0, 436.0), "y": (527.0, 727.0), "x_large": (100.0, 570.0), "y_large": (200.0, 1050.0)}
-    if program in ends:
+    if program[0] == "z":
+        _single_z(p, -20.0, {"z": -90.0, "z_large": -180.0}[program])
+    elif program in ends:
         _single(p, program[0] == "y", *ends[program])
     elif program == "play":
         _play(p)
@@ -419,13 +445,13 @@ def _run_group(axes, cmd, params, plant, seed):
     g = plant["gantry"]
     shape = np.polynomial.polynomial.polyval(u, g["fight_pct"])
     for a in axes:
-        rng = np.random.default_rng([int(seed), AXES.index(a)])
+        rng = np.random.default_rng([int(seed), (*AXES, *SOLO).index(a)])
         m = dict(plant[a])
         m["coulomb_pct"] *= max(0.3, 1 + m["run_spread"] * float(rng.standard_normal()))
         p = {k: _num(v) for k, v in params[a].items()}
         w_mm = UPR[a] / (2 * math.pi)
         refs = references(fine / w_mm, p)
-        dist = _disturbance(m, rng, cmd, cmd / UPR[a], {"x": 0, "y1": shape, "y2": -shape}[a])
+        dist = _disturbance(m, rng, cmd, cmd / UPR[a], {"x": 0, "y1": shape, "y2": -shape, "z": plant["z"]["gravity_pct"]}[a])
         gens[a] = _axis(p, m, float(cmd[0]) / w_mm, refs, dist.tolist(), w_mm)
         next(gens[a])
         # digit B of P3.018 = 1: assumed to compare with the filtered command and so to hide the lag
@@ -468,11 +494,19 @@ def _child(conn, *args):
     conn.close()
 
 
+def columns(program):
+    return [c for c in COLS if c[1:2] != "_" and c[2:3] != "_"] + [f"{program[0]}_{c.split('_', 1)[1]}" for c in COLS if c.startswith("x_")] if program[0] in SOLO else COLS
+
+
 def run(program, params=None, plant=None, seed=1):
-    """The recording as an array with the columns COLS."""
-    params = _merge(default_params(), params, "parameter")
+    """The recording as an array with the columns of columns(program)."""
+    solo = program[0] if program[0] in SOLO else None
+    params = _merge(default_params(solo), params, "parameter")
     plant = _merge(default_plant(), plant, "plant value")
     xy, marks = trajectory(program)
+    if solo:
+        res = _run_group((solo,), xy[:, 0], params, plant, seed)
+        return np.column_stack([np.arange(len(xy)), marks, res[solo]])
     jobs = [(("x",), xy[:, 0], params, plant, seed), (("y1", "y2"), xy[:, 1], params, plant, seed)]
     if "fork" in multiprocessing.get_all_start_methods():
         # X and the gantry don't touch each other: two processes, half the time, same result
@@ -495,9 +529,10 @@ def run(program, params=None, plant=None, seed=1):
 def simulate(program, params=None, plant=None, seed=1, out="out.csv"):
     """Simulate a program and write the recording to `out` (a path). Returns the path."""
     a = run(program, params, plant, seed) + 0.0        # + 0.0: no "-0.000000"
-    fmt = " ".join(["%d"] + ["%.6f"] * (len(COLS) - 1)) + "\n"
+    cols = columns(program)
+    fmt = " ".join(["%d"] + ["%.6f"] * (len(cols) - 1)) + "\n"
     with open(out, "w") as f:
-        f.write(" ".join(COLS) + "\n")
+        f.write(" ".join(cols) + "\n")
         f.writelines(fmt % tuple(r) for r in a.tolist())
     return out
 

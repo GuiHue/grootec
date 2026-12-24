@@ -1,4 +1,4 @@
-# Geführtes Tuning: erst X, dann Y1 + Y2, dann XY
+# Geführtes Tuning: erst X, dann Y1 + Y2, dann XY, Z für sich
 
 Claude Code auf dem Maschinenrechner liest die Aufnahmen, wählt die nächsten Werte und begründet sie. Du gibst sie frei. Dann schreibt Claude die Werte und lädt
 das Testprogramm. **LinuxCNC, Referenzfahrt und Testlauf startest immer nur du**, mit dem Not-Aus in der Hand. Claude nimmt auf, wertet aus und kommt von
@@ -257,6 +257,25 @@ Taschen und Konturen in XY reicht das. Für 3D-Flächen nicht, dort muss Z zum V
 Übertragung zu toolcrib: `~/.config/groot/toolcrib.json` mit `{"url": "...", "token": "..."}`. Ohne Datei wird nichts übertragen, ein
 Fehler dabei hält nichts auf.
 
+## Z für sich
+
+Z ist eine eigene Sitzung, am besten nach XY. Sag Claude „Z tunen“ und nenne das Typenschild des Z-Motors.
+
+```
+guide/tune.py new z-1 --axis z --lag 13.06 --motor NM:KGM2
+```
+
+- `--lag` ist der Schleppverzug von X in ms. Z wird darauf gebracht, damit schräge Flächen beim 3D-Fräsen passen.
+- `--motor` sind Nennmoment und Rotorträgheit mit Bremse aus dem Datenblatt. Ohne sie wird das Trägheitsverhältnis nicht gemessen und P1.037 bleibt, wie es ist.
+- Der Ablauf ist derselbe wie bei X: Plan, Freigabe, Start durch dich. Du startest aber **`./run-z.sh`** statt `./run-xy.sh`.
+- Vor jedem Lauf: kein Werkzeug in der Spindel und nichts darunter. Klein fährt Z von -20 bis -90 mm, groß von -20 bis -180 mm.
+- Auf und Ab werden getrennt ausgewertet. Der Unterschied im Moment ist das Gewicht der Spindel, kein Fehler.
+- Schaltet die Abschaltung aus, greift die Bremse. LinuxCNC nennt in seiner Meldung dann „X“, gemeint ist Z. `tune.py` zeigt es richtig.
+- Keine System Analysis an Z: ASDA-Soft bewegt dabei den Motor, an dem die Spindel hängt.
+- Am Ende: `./write_params.py save z --write`.
+
+Bisher nur mit simulierten Antrieben und LinuxCNC in Simulation getestet, noch nie an der Maschine.
+
 ## Grenzen
 
 - Geschriebene Werte sind vorläufig, bis sie gesichert werden: `./write_params.py save x --write`, danach `save y1 y2`. Nach dem Aus- und Einschalten
@@ -266,7 +285,7 @@ Fehler dabei hält nichts auf.
   Werten mit `write_params.py`. **Neu und dort noch nie gelaufen:** Abschaltung, `tune-xy.ini`, Testprogramme, `tune.py step`, das Lesen der Antriebe bei
   laufendem LinuxCNC (klappt das nicht, warnt `record.sh` nur).
 - Eine Aufnahme hat 21 bis 57 MB. Sie liegen in `tuning/` und nicht in git.
-- Z und A sind nicht enthalten, dafür gibt es `capture.sh` und `analyze_axis.py`.
+- A ist nicht enthalten, dafür gibt es `capture.sh` und `analyze_axis.py`.
 
 ## Notiz für V2 (nicht gebaut)
 
