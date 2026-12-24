@@ -2,7 +2,7 @@
 (  M88 P80  air and fluid, volume 80, the operator's override applies)
 (  M88 P0   air only, same as M7 without fluid)
 (  M88      air and fluid at the manual volume of the MQL page)
-(M88 stops path blending for a moment. To change the volume within a cut use M67 E1 Q<volume>,)
+(M88 stops path blending for a moment. To change the volume within a cut use M67 E3 Q<volume>,)
 (it switches together with the next move.)
 
 o<m88> sub

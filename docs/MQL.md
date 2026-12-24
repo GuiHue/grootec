@@ -12,22 +12,22 @@ is locked (`[MQL]PUMP_RELEASED = 0`) until the motor data are entered.
 | `M88` or `M8` | air and fluid at the manual volume of the MQL page |
 | `M7` | air only |
 | `M89` or `M9` | all off |
-| `M67 E1 Q120` | new volume within a cut, switches together with the next move, no stop |
+| `M67 E3 Q120` | new volume within a cut, switches together with the next move, no stop |
 
-`M88` interrupts path blending for a moment, `M67 E1` does not. `M67 E1` only has an effect after `M88 P`.
+`M88` interrupts path blending for a moment, `M67 E3` does not. `M67 E3` only has an effect after `M88 P`.
 A negative P aborts the program with a message; a value above `VOLUME_MAX` is limited to it.
 Program end, abort and E-stop switch everything off. After that, the program volume is forgotten: a plain
 `M8` uses the manual volume again.
 
 Difference to the first version (GuiHue/kondor, M88/M89 with M178-M180): the volume goes through motion
-(`motion.analog-out-01`, `motion.digital-out-05`) instead of `halcmd` in M-code scripts, so it is in step with
+(`motion.analog-out-03`, `motion.digital-out-05`) instead of `halcmd` in M-code scripts, so it is in step with
 the program. FILL HOSE now also opens the fluid valve.
 
 ## Which volume counts
 
 1. FILL HOSE held: `VOLUME_MAX`, also without a running program.
 2. USE MANUAL VOLUME on the page: manual volume, even if the program says otherwise.
-3. Program volume from `M88 P` or `M67 E1`, times the override (0 to 200 %).
+3. Program volume from `M88 P` or `M67 E3`, times the override (0 to 200 %).
 4. Otherwise the manual volume, without override.
 
 The result is limited to `VOLUME_MAX`. At each start of the fluid the pump runs for the priming time of the page

@@ -17,9 +17,9 @@ setp    mql.direction               [MQL]DIRECTION
 net     SYS-machine-is-enabled      => mql.machine-on
 net     mql-flood-request           iocontrol.0.coolant-flood   => mql.flood
 net     mql-mist-request            iocontrol.0.coolant-mist    => mql.mist
-# M88 P: volume on motion.analog-out-01 ([MQL]VOLUME_AOUT), "use it" on motion.digital-out-05 ([MQL]SELECT_DOUT).
-# analog-out-00 stays free, the Probe Basic coolant nozzle macro (program_coolant.ngc) writes it with M68 E0.
-net     mql-volume-program          motion.analog-out-01        => mql.volume-program
+# M88 P: volume on motion.analog-out-03 ([MQL]VOLUME_AOUT), "use it" on motion.digital-out-05 ([MQL]SELECT_DOUT).
+# analog-out-00 to -02 stay free: M68 E0 is used by program_coolant.ngc, E0 to E2 by the programs in tuning/nc.
+net     mql-volume-program          motion.analog-out-03        => mql.volume-program
 # lib/io.hal already links digital-out-05 to this (otherwise unused) signal
 net     motion-digitial-out-05      => mql.program-select
 

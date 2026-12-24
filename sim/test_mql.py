@@ -66,9 +66,9 @@ found = any("negative" in m for m in messages())
 failed += not found
 print("ok  " if found else "FAIL", "M88 P-1 is refused with a message")
 
-program("G21 G91 G94 G64 P0.05\nM88 P60\nG1 X30 F600\nM67 E1 Q90\nG1 X10\nG1 X30\nM2\n")
+program("G21 G91 G94 G64 P0.05\nM88 P60\nG1 X30 F600\nM67 E3 Q90\nG1 X10\nG1 X30\nM2\n")
 expect("program: M88 P60", 8, volume=60)
-expect("program: M67 E1 Q90 within the cut", 8, volume=90)
+expect("program: M67 E3 Q90 within the cut", 8, volume=90)
 cmd.abort()
 expect("abort: all off", air_valve=0, fluid_valve=0, velocity=0)
 wait(lambda: not get("mql.program-active"))
