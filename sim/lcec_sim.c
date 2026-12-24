@@ -90,7 +90,7 @@ static int u32(hal_u32_t **p, hal_pin_dir_t dir, unsigned init, const char *fmt,
 }
 
 static void read_all(void *arg, long period) {
-  int i, c;
+  int i, c, sto, fault;
   double dt = period * 1e-9, target, step, r;
 
   *d->link_up = *d->sim_link;
@@ -132,18 +132,22 @@ static void read_all(void *arg, long period) {
   r = 10000.0 * exp(3950.0 * (1.0 / (*d->sim_ntc_temp + 273.15) - 1.0 / 298.15));
   *d->ain_val[1] = *d->sim_ntc_open ? 0.0 : 24.23 * 3250.0 / (3250.0 + r);
 
-  /* spindle: ramps 0..24000 in 8 s */
-  target = (*d->sp_enable && !*d->sim_vfd_fault) ? *d->sp_cmd : 0.0;
+  /* spindle: ramps 0..24000 in 8 s. The speed value is the setpoint of the drive: with STO (safety relay
+     open) or a fault it drops to 0 at once, although a real spindle would still coast. */
+  sto = !*di[1].sim[2];
+  fault = sto || *d->sim_vfd_fault;
+  target = (*d->sp_enable && !fault) ? *d->sp_cmd : 0.0;
+  if (fault) sp_speed = 0.0;
   step = 24000.0 / 8.0 * dt;
   if (sp_speed < target - step) sp_speed += step;
   else if (sp_speed > target + step) sp_speed -= step;
   else sp_speed = target;
   *d->sp_fb = sp_speed;
   *d->sp_fb_abs = fabs(sp_speed);
-  *d->sp_op_enabled = *d->sp_enable && !*d->sim_vfd_fault;
+  *d->sp_op_enabled = *d->sp_enable && !fault;
   *d->sp_at_speed = fabs(sp_speed - *d->sp_cmd) < 1.0;
-  *d->sp_fault = *d->sim_vfd_fault;
-  *d->sp_error = *d->sim_vfd_fault ? *d->sim_vfd_error : 0;
+  *d->sp_fault = fault;
+  *d->sp_error = *d->sim_vfd_fault ? *d->sim_vfd_error : (sto ? 76 : 0);
   *d->sp_warn = *d->sim_vfd_warn;
   *d->sp_warning = *d->sim_vfd_warn != 0;
   *d->sp_current = *d->sp_op_enabled ? *d->sim_current : 0;

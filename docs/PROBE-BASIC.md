@@ -60,11 +60,23 @@ Panel: the public drawing of the 840C panel numbers keys from 0 and puts the two
 and 58-62. `EasyCAT.in-*` counts from 1, so they are probably `in-55` to `in-58` and `in-59` to `in-63`,
 active low. Check with `halcmd show pin lcec.0.EasyCAT` while pressing.
 
-## Still open for the spindle
+## Drawbar lock after the spindle stops
 
-The speed "from the drive" is object 0x6043, the speed the drive wants, not a measured one. After an E-stop
-(STO) it can read 0 while the spindle is still coasting, and the drawbar would then be released too early.
-This needs a decision: a fixed time after switching off, or a real speed signal.
+The speed "from the drive" (`vel-fb-rpm`) is object 0x6043, the setpoint of the drive, not a measurement.
+After an E-stop it can read 0 while the spindle still coasts. `lib/spindle.hal` tells two cases apart:
+
+| Stop | Drawbar locked until | Setting in `[SPINDLE]` |
+|---|---|---|
+| M5, program end | speed value below 30 rpm, plus a reserve | `STOP_RESERVE` = 2 s |
+| E-stop (STO), drive fault, bus lost, while turning | fixed time is over | `COAST_TIME` = 60 s, **a guess** |
+
+To check on the mill, during the run-in:
+
+* Coast-down time after an E-stop from the highest speed. Put it into `COAST_TIME` with a reserve.
+* Does the spindle brake on M5, or does it roll out? The driver takes away "enable voltage" together with
+  the speed, and the CMM-EC02 manual only calls that "servo off". If it rolls out, the first row is wrong and
+  the drive must stay enabled until the ramp has ended.
+* A restart of LinuxCNC forgets the running time. Do not restart it while the spindle coasts.
 
 ## First start on the mill
 
