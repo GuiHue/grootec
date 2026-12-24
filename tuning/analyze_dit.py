@@ -19,12 +19,20 @@ import numpy as np
 
 RATE = 16000                    # samples/s of the high sweep, stored in the file; the low sweep has half of it
 SPLIT = 100.0                   # Hz: ASDA-Soft draws the low sweep below and the high sweep above
+GAP = 8                         # samples: this many zeros in a row in output and input at once are lost data (1 ms of the low sweep)
 LOW, HIGH = 1.0, 4000.0         # Hz, range of the sweeps
 TENTHS = ("P1.037", "P2.025", "P2.049")
 
 
 class BadFile(Exception):
     pass
+
+
+def lost(output, input_):
+    """Share of samples ASDA-Soft didn't receive ("Data Loss"). It fills those gaps with zeros, in output and input at the same places."""
+    edge = np.flatnonzero(np.diff(np.r_[0, (output == 0) & (input_ == 0), 0]))
+    length = edge[1::2] - edge[::2]
+    return length[length >= GAP].sum() / len(output)
 
 
 def read(data):
@@ -58,6 +66,9 @@ def read(data):
         raise BadFile(f"sampling rate {rate} instead of {RATE}, the script isn't tested for that")
     if not raw[2].any() or not raw[3].any():
         raise BadFile("recorded without low frequencies, tick 'Enable Low Frequency Analysis'")
+    high, low = lost(raw[0], raw[1]), lost(raw[2], raw[3])
+    if high or low:
+        raise BadFile(f"Data Loss: {high:.1%} of the high and {low:.1%} of the low sweep are missing, margins would be wrong. Please measure again")
     spec = np.fft.rfft(raw)
     bins = np.arange(spec.shape[1]) * rate / n
     high, low = spec[0] / np.where(spec[1] == 0, np.nan, spec[1]), spec[2] / np.where(spec[3] == 0, np.nan, spec[3])
