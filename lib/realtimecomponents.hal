@@ -4,6 +4,7 @@
 # Note: TWOPASS is NOT enabled in the INI. Every component is loaded exactly once, here, which is what makes that work.
 loadrt    [KINS]KINEMATICS
 loadrt  [EMCMOT]EMCMOT servo_period_nsec=[EMCMOT]SERVO_PERIOD num_joints=[KINS]JOINTS num_dio=20 num_aio=4
+loadrt      whb_wheel
 loadusr     -W lcec_conf lib/ethercat-conf.xml
 loadrt      lcec
 loadrt      groot_error
@@ -34,6 +35,7 @@ loadrt  oneshot                             names=oneshot.fault
 # Order: read EtherCAT -> motion -> logic -> error chain -> write EtherCAT
 
 addf    lcec.read-all servo-thread
+addf    whb-wheel servo-thread
 
 addf    motion-command-handler servo-thread
 addf    motion-controller servo-thread

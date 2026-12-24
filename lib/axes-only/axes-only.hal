@@ -12,10 +12,19 @@ loadrt  lcec
 loadrt  groot_error
 # OR of machine-is-on and the AXIS panel "Alarm reset" button -> drive fault reset (see postgui.hal)
 loadrt  or2 names=drive-reset-or
+# Pendant (wired in pendant.hal)
+loadrt  whb_wheel
+loadrt  toggle names=pdnt-estop-toggle
+loadrt  not names=pdnt-estop-not
+loadrt  and2 names=pdnt-y-homed
 
 addf    lcec.read-all           servo-thread
+addf    whb-wheel               servo-thread
 addf    motion-command-handler  servo-thread
 addf    motion-controller       servo-thread
+addf    pdnt-y-homed            servo-thread
+addf    pdnt-estop-toggle       servo-thread
+addf    pdnt-estop-not          servo-thread
 addf    groot-error             servo-thread
 addf    drive-reset-or          servo-thread
 addf    lcec.write-all          servo-thread
@@ -41,6 +50,7 @@ net     ec-link-up              <= lcec.link-up          => groot-error.ec-link-
 net     ec-all-op               <= lcec.all-op           => groot-error.ec-all-op
 
 # Everything else in the error chain is held in its "OK" state (not present in this config)
+# estop-pendant: RESET key, connected in pendant.hal after the GUI is up
 setp    groot-error.estop-pendant    1
 setp    groot-error.air-ok           1
 setp    groot-error.tls-overtravel   1

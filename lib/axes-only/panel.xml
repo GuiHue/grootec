@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<!-- AXIS side panel for grootec-axes.ini: drive alarm LEDs + alarm reset button (wired in postgui.hal) -->
+<!-- AXIS side panel for grootec-axes.ini: drive alarm LEDs + alarm reset button, pendant state (wired in postgui.hal, pendant.hal) -->
 <pyvcp>
   <labelframe text="Drive alarms">
     <font>("Helvetica",11)</font>
@@ -20,5 +20,15 @@
       <halpin>"alarm-reset"</halpin>
       <text>"Alarm reset"</text>
     </button>
+  </labelframe>
+  <labelframe text="Pendant">
+    <font>("Helvetica",11)</font>
+    <table>
+      <tablesticky sticky="w"/>
+      <tablerow/>
+      <label><text>"Receiver found"</text></label> <led><halpin>"pendant-connected"</halpin><on_color>"green"</on_color><off_color>"gray"</off_color><size>14</size></led>
+      <tablerow/>
+      <label><text>"RESET active"</text></label>   <led><halpin>"pendant-stop"</halpin><on_color>"red"</on_color><off_color>"gray"</off_color><size>14</size></led>
+    </table>
   </labelframe>
 </pyvcp>
