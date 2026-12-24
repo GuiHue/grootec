@@ -2,6 +2,7 @@
 """Guided XY tuning: keeps the ledger of a session and tells the next step (rules in SPEC.md and engine.py).
 
     guide/tune.py new <name>                     new session, becomes the current one
+    guide/tune.py new a-1 --axis a --motor 2.39:1.18e-4              A alone, always without 2DOF
     guide/tune.py new z-1 --axis z --lag 13.1 --motor 2.39:1.18e-4   Z alone. lag = what X and Y have; motor = rated torque Nm : rotor inertia kg m2
     guide/tune.py use <name>                     switch to another session
     guide/tune.py status                         stage, parameters per drive, last results
@@ -298,7 +299,7 @@ def step_text(step):
     elif k == "RECORD":
         p = step["record"]
         out += ["1. Start the recording in a second terminal:", "", f"     cd {HERE.parent}", f"     ./record.sh {p}", "",
-                f"2. In LinuxCNC (started with ./run-{'z' if p[0] == 'z' else 'xy'}.sh) load and start nc/guide_{p}.ngc. Feed override 100 %. Hand on the E-stop.",
+                f"2. In LinuxCNC (started with ./run-{p[0] if p[0] in engine.SOLO else 'xy'}.sh) load and start nc/guide_{p}.ngc. Feed override 100 %. Hand on the E-stop.",
                 "3. Listen: does anything whistle or hum? On loud whistling or shaking E-stop, then: guide/tune.py abort --reason \"...\"", "4. Evaluate after the end of the program:", "",
                 "     guide/tune.py add <file> --noise yes|no"]
     elif k == "ANALYSIS":
@@ -343,7 +344,7 @@ def lead_text(lead):
         f"Clean recordings to go back to: {', '.join(map(str, lead['proven']))}. Trouble still allowed: {lead['trouble_left']}.", "",
         "The fixed rules would: " + rule_text(lead["rule"]), "  Reason: " + lead["rule"]["reason"], "",
         f"     guide/tune.py propose {(g := next(iter(lead['base'])))}:P2.004=... --predict lag_{g}=... --see \"finding\" --cause \"cause\" --why \"why this parameter\" --after \"what to see or hear afterwards\"",
-        f"     Predictions: {', '.join(engine.predictable(lead['base']))} (ms, µm, %{', % of the goal' if 'x' in lead['base'] else ''})",
+        f"     Predictions: {', '.join(engine.predictable(lead['base']))} (ms, {engine.UM.get(next(iter(lead["base"])), "µm")}, %{', % of the goal' if 'x' in lead['base'] else ''})",
         "     guide/tune.py propose --back <recording> | --done, each with --reason" + ("" if lead["part"] != "xy" else ", or --two-dof on|off, explained like values"), ""]
 
 
@@ -351,7 +352,7 @@ def param_table(params):
     rows = []
     for p, spec in PARAMS.items():
         v = [params[d].get(p) for d in params]
-        if p in engine.FF_ONLY and v == [None] * len(v):
+        if v == [None] * len(v) and (p in engine.FF_ONLY or any(p in engine.ABSENT.get(d, ()) for d in params)):
             continue
         rows.append((p, *[show(p, x) for x in v], spec[3] + ("   <-- Y1 and Y2 differ!" if "y1" in params and v[1] != v[2] else "")))
     return table(rows, ("Parameter", *[NAME[d] for d in params], "Meaning"))
@@ -365,14 +366,17 @@ def record_text(t, goals):
         if a:
             rows.append((NAME[d], de(a["lag_ms"], 2), de(a.get("overshoot_um")), de(a["vib_pct"]), de(a["peak_torque_pct"], 0),
                          de(a.get("friction_pct")), de(a.get("inertia_ratio"))))
+    um = engine.UM.get(t["program"][0], "µm")
     out = [f"Recording {t['n']}, program {t['program']}"]
     if rows:
         out += table([[c if c != "?" else "-" for c in r] for r in rows],
-                     ("Axis", "Lag ms", "Overshoot µm", "Vibration %", "Peak torque %", "Friction %", "Inertia"))
-    z = (m.get("axes") or {}).get("z") or {}
+                     ("Axis", "Lag ms", f"Overshoot {um}", "Vibration %", "Peak torque %", "Friction %", "Inertia"))
+    solo = t["program"][0]
+    z = (m.get("axes") or {}).get(solo) or {}
     if z.get("gravity_pct") is not None:
-        out.append(f"  Up / down: torque {de(z['torque_up_pct'])} / {de(z['torque_down_pct'])} %, lag {de(z['lag_up_ms'], 2)} / {de(z['lag_down_ms'], 2)} ms, "
-                   f"overshoot {de(z['overshoot_up_um'])} / {de(z['overshoot_down_um'])} µm. The weight of the spindle takes {de(z['gravity_pct'])} %.")
+        out.append(f"  {'Plus / minus' if solo == 'a' else 'Up / down'}: torque {de(z['torque_up_pct'])} / {de(z['torque_down_pct'])} %, lag {de(z['lag_up_ms'], 2)} / {de(z['lag_down_ms'], 2)} ms, "
+                   f"overshoot {de(z['overshoot_up_um'])} / {de(z['overshoot_down_um'])} {um}."
+                   + (f" The weight of the spindle takes {de(z['gravity_pct'])} %." if solo == "z" else ""))
     y = m.get("gantry") or {}
     if y.get("skew_um") is not None:
         out.append(f"  Gantry: Y1 and Y2 drift up to {de(y['skew_um'])} µm apart.")
@@ -435,6 +439,8 @@ def cmd_new(o):
         raise Refused(f"The session '{o.name}' already exists. Switch with: guide/tune.py use {o.name}")
     if (o.lag or o.motor) and not o.axis:
         raise Refused("--lag and --motor only belong to a session for one axis (--axis z).")
+    if o.axis in engine.ABSENT:
+        o.mode = "feedforward"                    # that drive has no 2DOF
     motor = None
     if o.motor:
         m = re.fullmatch(r"([\d.]+):([\d.]+(?:e-?\d+)?)", o.motor.lower())
@@ -535,7 +541,7 @@ def from_reader(doc, mode="2dof", drives=DRIVES):
     for d in drives:
         got = (doc.get("drives") or {}).get(d) or {}
         out[d] = {}
-        for p in engine.names(mode):
+        for p in engine.names(mode, d):
             v = got.get(p)
             if v is None:
                 missing.append(f"{NAME[d]} {p}")
@@ -728,7 +734,7 @@ def cmd_plan(o):
     if run:
         a = run["area_abs_mm"]
         out += ["", f"Then ONE test run: {run['program']}, moves {run['axes']}, at most {run['max_feed']}.",
-                "Permitted area, machine coordinates: " + ", ".join(f"{k.upper()} {lo:g} to {hi:g}" for k, (lo, hi) in a.items() if k != "z" or len(a) == 1)
+                "Permitted area, machine coordinates: " + ", ".join(f"{k.upper()} {lo:g} to {hi:g}" for k, (lo, hi) in a.items() if k != "z" or len(a) == 1) + ("°" if "a" in a else "")
                 + ("." if len(a) == 1 else ", Z stays at the top."),
                 f"Before: {run['before']}.", "",
                 *(["1. Close LinuxCNC (otherwise nothing is written)."] if now else []),
@@ -923,7 +929,7 @@ def cmd_lead(o):
 def cmd_propose(o):
     s, new, predict = current(), {}, {}
     for a in o.values:
-        m = re.fullmatch(r"([xyzXYZ]):[Pp](\d)[.-](\d{1,3})=(.+)", a)
+        m = re.fullmatch(r"([xyzaXYZA]):[Pp](\d)[.-](\d{1,3})=(.+)", a)
         if not m:
             raise Refused(f"I don't understand '{a}'. Write it as x:P2.004=250 or y:P2.089=60 (y = Y1 and Y2)")
         g, p = m[1].lower(), f"P{m[2]}.{int(m[3]):03d}"
@@ -1041,7 +1047,7 @@ def main(argv=None):
     c.add_argument("name")
     c.add_argument("--mode", choices=engine.MODES, default="2dof", help="feedforward: 2DOF off, feed-forward P2.002; gets a session of its own")
     c.add_argument("--axis", choices=engine.SOLO, type=str.lower, help="a session for this axis alone")
-    c.add_argument("--lag", type=float, metavar="MS", help="with --axis: the lag X and Y have, so that 3D surfaces fit")
+    c.add_argument("--lag", type=float, metavar="MS", help="with --axis: the lag X and Y have, so that surfaces fit")
     c.add_argument("--motor", metavar="NM:KGM2", help="with --axis: rated torque and rotor inertia (with brake) from the data sheet; without it the inertia ratio isn't measured")
     c.add_argument("--rules", action="store_true", help="the fixed rules choose the values, not Claude")
     add("use", cmd_use).add_argument("name")
@@ -1052,7 +1058,7 @@ def main(argv=None):
     c.add_argument("--check", action="store_true", help="only compare with the ledger, enter nothing")
     c.add_argument("--save", metavar="FILE", help="also store the values read as JSON")
     c = add("params", cmd_params)
-    c.add_argument("drive", choices=["x", "y", "y1", "y2", "z"], type=str.lower)
+    c.add_argument("drive", choices=["x", "y", *ALL[1:]], type=str.lower)
     c.add_argument("values", nargs="*", metavar="P2.004=226")
     c.add_argument("--file", help="text file with one line per parameter: P2.004 226")
     c.add_argument("--note", help="reason for a deliberate deviation; the measurement then begins again")

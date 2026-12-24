@@ -13,18 +13,18 @@ everything else (spindle, air, TLS, probe, pendant, Probe Basic) is out. GUI: st
 | `nc/tune_<axis>.ngc` | back-and-forth test move with dwell (edit positions/feed at the top) |
 | `nc/tune_y_gantry.ngc`, `capture-gantry.sh`, `analyze_gantry.py` | Y1+Y2 together: test run, recording of both drives, evaluation (see "Tuning the Y gantry") |
 | `capture.sh <x\|y1\|y2\|z\|a> [n]` | record n servo cycles (1 ms) to CSV while a test move runs |
-| `read_params.py [axis ...]` | read P1.037, P2.xxx etc. of the A3 drives over EtherCAT, side by side; warns when Y1 and Y2 differ; read only; `--json` saves them |
+| `read_params.py [axis ...]` | read P1.037, P2.xxx etc. of the A3 drives over EtherCAT, side by side (`a`, the ASDA-A2, by itself); warns when Y1 and Y2 differ; read only; `--json` saves them |
 | `write_params.py <drive:Pn.nnn=old:new ...>` | change tuning parameters of the A3 drives after approval, see "Writing drive parameters" |
 | `sets.py`, `sets/` | complete tunings (2DOF, feed-forward): save, list, compare. Switch with `write_params.py set NAME`, see [guide/README.md](guide/README.md) |
 | `test_write_params.py` | tests of the above against simulated drives. No test runs on the mill's computer (`nomill.py`) |
 | `analyze_axis.py <csv>` | evaluate a `capture.sh` recording, always with the same method; `--compare` checks it against an earlier result |
-| `run-xy.sh`, `run-z.sh`, `record.sh`, `nc/guide_*.ngc`, `guide/` | guided tuning of X, Y and the XY plane, and of Z alone, see [guide/README.md](guide/README.md) |
+| `run-xy.sh`, `run-z.sh`, `run-a.sh`, `record.sh`, `nc/guide_*.ngc`, `guide/` | guided tuning of X, Y and the XY plane, and of Z or A alone, see [guide/README.md](guide/README.md) |
 | `check/` | quick check and play test (`check/play.py`: is a bearing, nut or coupling loose?), see [check/README.md](check/README.md) |
-| `guard.hal`, `guard-z.hal`, `../components/tune_guard.comp` | real-time shutdown for the guided tuning, install once: `sudo halcompile --install components/tune_guard.comp` |
+| `guard.hal`, `guard-z.hal`, `guard-a.hal`, `../components/tune_guard.comp` | real-time shutdown for the guided tuning, install once: `sudo halcompile --install components/tune_guard.comp` |
 | `results/` | results kept for comparison, e.g. the X baseline |
 
 Claude Code: start it in the repo root and ask for the analysis. The skill `.claude/skills/servo-analysis`
-sets the procedure, the scripts give the numbers. For the guided tuning of X, Y and Z say "weiter mit dem Tuning" (skill `servo-tuning`).
+sets the procedure, the scripts give the numbers. For the guided tuning of X, Y, Z and A say "weiter mit dem Tuning" (skill `servo-tuning`).
 
 After changing scaling/homing/limits in `../grootec.ini`: `python3 gen.py`.
 

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Read the tuning parameters of the A3 drives over EtherCAT.
+"""Read the tuning parameters of the servo drives over EtherCAT.
 
     ./read_params.py                      X, Y1, Y2 and Z side by side
     ./read_params.py y1 y2                only these drives
+    ./read_params.py a                    A, an ASDA-A2: only by itself, it has other parameters
     ./read_params.py --json before.json   also save the values
 
 READ ONLY: the only command it runs is `ethercat upload`. Needs the EtherCAT master, not LinuxCNC.
@@ -10,6 +11,9 @@ Reading was confirmed on all four drives with LinuxCNC closed (PREOP). Standard 
 
 Parameter Pa.bcd is object 0x2aBC, BC = bcd in hex. The A3 answers there although it does not list
 these objects (Dec 22, 2026). Units and scaling are from Delta's A3-EP manual.
+
+The ASDA-A2 of A lists the same addresses in its object dictionary (../docs/drives/asda-a2-sdos.txt); units from the ASDA-A2
+manual, chapter 8. Reading it was never tried on the real drive: compare the first values with ASDA-Soft.
 """
 import argparse
 import datetime
@@ -22,6 +26,7 @@ from pathlib import Path
 CONF = Path(__file__).resolve().parent.parent / "lib" / "ethercat-conf.xml"
 AXES = ("x", "y1", "y2", "z")
 VENDOR, PRODUCT = 0x1DD, 0x6010  # Delta, ASDA-A3-E
+A2, PRODUCT_A2 = "a", 0x10305070  # the axis with an ASDA-A2-E
 
 # P2.025 and P2.049 are no time constants although Delta gives them in ms: the cutoff is 1000/x Hz (A3-EP manual
 # 5.7.2 for P2.025). With that for both, X (P2.004 226, P2.006 36, both 3.4) calculates to the phase margin of
@@ -68,6 +73,13 @@ PARAMS = {
     "P3.018": ("hex", "", "EtherCAT special functions"),
     "P2.030": (1, "", "5 = changes are temporary"),
 }
+# What the A2 doesn't have or gives another meaning. P2.049 is a code there (0x00 = 2500 Hz to 0x1F), no time; P2.031 is in Hz.
+NOT_A2 = {"P2.031", "P2.049", "P2.089", "P2.090", "P2.091", "P2.092", "P2.094", "P2.098", "P2.099", "P2.101", "P2.102", "P3.018"}
+
+
+def params(axis):
+    """The parameters of the drive of this axis."""
+    return {p: v for p, v in PARAMS.items() if axis != A2 or p not in NOT_A2}
 
 
 def index(param):
@@ -82,7 +94,7 @@ def positions():
     for tag in re.findall(r"<slave\s[^>]*>", xml):
         attr = dict(re.findall(r'(\w+)="([^"]*)"', tag))
         name = attr.get("name", "").removesuffix("-axis")
-        if name in AXES and attr.get("type") == "DeASDA3":
+        if (name in AXES and attr.get("type") == "DeASDA3") or (name == A2 and attr.get("type") == "DeASDA"):
             found[name] = int(attr["idx"])
     return found
 
@@ -114,33 +126,35 @@ def read(position, param):
 
 
 def check_identity(pos, axes):
-    """Exit unless every position really holds an A3."""
+    """Exit unless every position really holds the expected drive."""
     for axis in axes:
         try:
             ident = tuple(int.from_bytes(upload(pos[axis], 0x1018, s), "little") for s in (1, 2))
         except RuntimeError as err:
             sys.exit(f"{axis} (position {pos[axis]}): {err}")
-        if ident != (VENDOR, PRODUCT):
-            sys.exit(f"position {pos[axis]} should be the A3 of {axis}, but is "
+        if ident != (VENDOR, PRODUCT_A2 if axis == A2 else PRODUCT):
+            sys.exit(f"position {pos[axis]} should be the {'A2' if axis == A2 else 'A3'} of {axis}, but is "
                      f"vendor 0x{ident[0]:x} product 0x{ident[1]:x}. Compare `ethercat slaves` with {CONF.name}")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("axis", nargs="*", help="x y1 y2 z (default: all)")
+    ap.add_argument("axis", nargs="*", help="x y1 y2 z (default: these four), or a alone")
     ap.add_argument("--json", metavar="FILE", help="also save the values")
     args = ap.parse_args()
     axes = args.axis or list(AXES)
     pos = positions()
     for axis in axes:
         if axis not in pos:
-            ap.error(f"no A3 drive '{axis}' in {CONF.name}, known: {' '.join(pos)}")
+            ap.error(f"no drive '{axis}' in {CONF.name}, known: {' '.join(pos)}")
 
+    if A2 in axes and len(axes) > 1:
+        ap.error("read a by itself, its parameters differ from those of the others")
     check_identity(pos, axes)
     values, errors, unequal = {axis: {} for axis in axes}, [], []
     print(f"{'':37}" + "".join(f"{a:>12}" for a in axes))
     print(f"{'bus position':37}" + "".join(f"{pos[a]:>12}" for a in axes))
-    for param, (_, unit, name) in PARAMS.items():
+    for param, (_, unit, name) in params(axes[0]).items():
         for axis in axes:
             try:
                 values[axis][param] = read(pos[axis], param)

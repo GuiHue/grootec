@@ -1,6 +1,6 @@
 ---
 name: servo-tuning
-description: Guide the user step by step through tuning X, then the Y1/Y2 gantry, then the XY plane, or Z on its own, of the groot mill (contour, circles, diagonals, following error, P-parameters). Use for "tune the axes", "Achsen tunen", "weiter mit dem Tuning", "nächster Schritt", a rec-*.csv recording or an ASDA-Soft System Analysis screenshot.
+description: Guide the user step by step through tuning X, then the Y1/Y2 gantry, then the XY plane, or Z or A on its own, of the groot mill (contour, circles, diagonals, following error, P-parameters). Use for "tune the axes", "Achsen tunen", "weiter mit dem Tuning", "nächster Schritt", a rec-*.csv recording or an ASDA-Soft System Analysis screenshot.
 ---
 # Guided tuning, groot mill
 
@@ -110,6 +110,18 @@ user which axis and why. After F2 or E-stop by the user because of noise or shak
 - Without 2DOF: P2.000, P2.002 and P2.003 like X and Y.
 - DONE: `./write_params.py save z --write`, with the user's yes. A set takes Z in when it is saved after that and Z is in the same mode as X and Y.
 
+## A on its own
+
+- `guide/tune.py new a-1 --axis a --motor <Nm>:<kgm2>`, started with `tuning/run-a.sh`. `--lag` only if A is to turn while X, Y or Z cut.
+- The drive is an ASDA-A2: no 2DOF, so the session always works with feed-forward (P2.002, P2.003). P2.089, P2.094 and P2.049 are not used; P2.049 is a code there, no time.
+- **First `read` on the real drive**: reading and writing the A2 over EtherCAT was never tried. Show the user P1.037, P2.000, P2.002, P2.004, P2.006 and P2.025 and have them compared with
+  ASDA-Soft before the first `plan`. If one differs, stop. The first write should be a small one; after it the user looks at that value in ASDA-Soft too.
+- Units are degrees. What the metrics call `um` is 0.001 degrees, about 1 um at a radius of 57 mm.
+- Before each run: no workpiece, jaws closed, everything free to turn, tool well clear. Tune with the chuck that is normally used.
+- The encoder sits on the motor, behind a 1:40 gearbox. Its play (up to 9 arc minutes by the catalogue, 0.13 mm at 50 mm radius) is larger than anything gains can improve. Say so and stop early.
+- LinuxCNC's own message after a trip says "X" also for A.
+- DONE: `./write_params.py save a --write`, with the user's yes. A is not part of a set.
+
 ## System Analysis screenshot (X only)
 
 - Best is the `.dit` file (ASDA-Soft, save): `./analyze_dit.py FILE.dit --png curve.png` computes everything and prints the complete `guide/tune.py analysis` command; `--image` takes the user's
@@ -127,4 +139,4 @@ user which axis and why. After F2 or E-stop by the user because of noise or shak
 
 - All values come from the motor encoders. Belt stretch, backlash and screw error don't show. A measured part comes at the end.
 - `sim.py` is a test bench for the software. Never quote its numbers as a forecast for the mill.
-- A, or an older `capture-*.csv`: skill `servo-analysis`.
+- An older `capture-*.csv`: skill `servo-analysis`.

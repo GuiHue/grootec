@@ -1,4 +1,4 @@
-# Geführtes Tuning: erst X, dann Y1 + Y2, dann XY, Z für sich
+# Geführtes Tuning: erst X, dann Y1 + Y2, dann XY, Z und A für sich
 
 Claude Code auf dem Maschinenrechner liest die Aufnahmen, wählt die nächsten Werte und begründet sie. Du gibst sie frei. Dann schreibt Claude die Werte und lädt
 das Testprogramm. **LinuxCNC, Referenzfahrt und Testlauf startest immer nur du**, mit dem Not-Aus in der Hand. Claude nimmt auf, wertet aus und kommt von
@@ -276,6 +276,22 @@ guide/tune.py new z-1 --axis z --lag 13.06 --motor NM:KGM2
 
 Bisher nur mit simulierten Antrieben und LinuxCNC in Simulation getestet, noch nie an der Maschine.
 
+## A für sich
+
+```
+guide/tune.py new a-1 --axis a --motor NM:KGM2
+```
+
+- Ablauf wie bei Z, gestartet mit **`./run-a.sh`**. X, Y und Z bleiben stehen.
+- A hat einen ASDA-A2. Er kennt kein 2DOF, deshalb arbeitet die Sitzung immer mit Vorsteuerung (P2.002).
+- **Beim ersten Mal:** Lesen und Schreiben über EtherCAT ist an diesem Antrieb noch nie erprobt. Vergleiche die gelesenen Werte (P1.037, P2.000, P2.002, P2.004, P2.006,
+  P2.025) mit ASDA-Soft, bevor du etwas freigibst.
+- Vor jedem Lauf: kein Werkstück, Backen geschlossen, alles frei drehbar, Werkzeug weit weg. Das übliche Futter bleibt montiert.
+- Klein dreht A zwischen 0 und 90°, groß zweimal ganz herum (0 bis 720°), höchstens 200°/s.
+- Überschwingen steht in 0,001°. Bei 57 mm Radius ist das 1 µm.
+- Der Geber sitzt am Motor vor dem Getriebe 1:40. Das Getriebespiel sieht er nicht. Miss es mit der Messuhr am Futter.
+- Am Ende: `./write_params.py save a --write`.
+
 ## Grenzen
 
 - Geschriebene Werte sind vorläufig, bis sie gesichert werden: `./write_params.py save x --write`, danach `save y1 y2`. Nach dem Aus- und Einschalten
@@ -285,7 +301,6 @@ Bisher nur mit simulierten Antrieben und LinuxCNC in Simulation getestet, noch n
   Werten mit `write_params.py`. **Neu und dort noch nie gelaufen:** Abschaltung, `tune-xy.ini`, Testprogramme, `tune.py step`, das Lesen der Antriebe bei
   laufendem LinuxCNC (klappt das nicht, warnt `record.sh` nur).
 - Eine Aufnahme hat 21 bis 57 MB. Sie liegen in `tuning/` und nicht in git.
-- A ist nicht enthalten, dafür gibt es `capture.sh` und `analyze_axis.py`.
 
 ## Notiz für V2 (nicht gebaut)
 

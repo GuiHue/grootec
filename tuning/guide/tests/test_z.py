@@ -26,7 +26,10 @@ MOTOR = "1.27:0.277e-4"
 WHY = ("--see", "finding", "--cause", "cause", "--why", "why", "--after", "after")
 
 
-class Z(unittest.TestCase):
+class Solo(unittest.TestCase):
+    """What the tests of one axis alone need, without tests of its own."""
+    axis, mode = "z", "2dof"
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -34,7 +37,7 @@ class Z(unittest.TestCase):
         self.enterContext(mock.patch.dict(os.environ, {"TUNE_SESSIONS": str(self.dir / "sessions"), "TOOLCRIB_CONFIG": str(self.dir / "none")}))
         import tune
         self.tune = importlib.reload(tune)
-        self.p = sim.default_params("z")["z"]
+        self.p = sim.default_params(self.axis)[self.axis]
 
     def cli(self, *a, code=0):
         out = io.StringIO()
@@ -49,20 +52,20 @@ class Z(unittest.TestCase):
     def record(self, program, **plant):
         self.n += 1
         f = self.dir / f"rec{self.n}.csv"
-        return sim.simulate(program, {"z": self.p}, {"z": {**self.plant, **plant}}, self.n, f)
+        return sim.simulate(program, {self.axis: self.p}, {self.axis: {**self.plant, **plant}}, self.n, f)
 
     def follow(self, stop=("PROPOSE", "STOP", "WAIT", "DONE")):
         for _ in range(120):
             s = self.next()
             if s["kind"] in stop:
                 return s
-            self.assertLessEqual(set(s["set"]), {"z"})
+            self.assertLessEqual(set(s["set"]), {self.axis})
             if s["kind"] == "READ":
-                self.cli("params", "z", *[f"{k}={engine.show(k, v)}" for k, v in self.p.items() if k in engine.names(self.mode)])
+                self.cli("params", self.axis, *[f"{k}={engine.show(k, v)}" for k, v in self.p.items() if k in engine.names(self.mode, self.axis)])
             elif s["kind"] == "SET":
                 self.cli("plan")
-                self.p.update({k: v[1] for k, v in s["set"]["z"].items()})
-                self.cli("params", "z", *[f"{k}={engine.show(k, v[1])}" for k, v in s["set"]["z"].items()])
+                self.p.update({k: v[1] for k, v in s["set"][self.axis].items()})
+                self.cli("params", self.axis, *[f"{k}={engine.show(k, v[1])}" for k, v in s["set"][self.axis].items()])
             elif s["kind"] == "GATE":
                 self.assertEqual(s["gate"]["name"], "large")
                 self.cli("approve", "large", "run")
@@ -72,8 +75,8 @@ class Z(unittest.TestCase):
                 self.cli("add", self.record(s["record"]), "--noise", "no")
         self.fail("no end")
 
-    mode = "2dof"
 
+class Z(Solo):
     def test_fixed_rules(self):
         self.cli("new", "z1", "--axis", "z", "--rules", "--lag", 11, "--motor", MOTOR)
         self.p["P1.037"] = 12.0                                  # wrong on purpose

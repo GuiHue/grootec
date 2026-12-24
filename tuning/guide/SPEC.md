@@ -25,7 +25,7 @@ encoders can't: belt stretch, backlash, screw error.
 ## Recording
 
 One config `tune-xy.ini` (`run-xy.sh`) for all steps: Z homes to the top first, then Y1 + Y2, then X; Z and A are pinned.
-`record.sh <x|y|xy|validate|x_large|y_large|z|z_large|play> [label]` writes `rec-<program>-<label>-<YYYYmmdd-HHMMSS>.csv`, space separated, 1 row per ms:
+`record.sh <x|y|xy|validate|x_large|y_large|z|z_large|a|a_large|play> [label]` writes `rec-<program>-<label>-<YYYYmmdd-HHMMSS>.csv`, space separated, 1 row per ms:
 
     sample prog ver seg x_pos_cmd x_pos_fb x_ferr_drive x_vel_rpm x_torque_pct y1_pos_cmd ... y1_torque_pct y2_pos_cmd ... y2_torque_pct
 
@@ -108,7 +108,7 @@ proposed when it was added, so `replay` finds an edited line and a changed decis
   Because they ran together, the limit of +25 % per write doesn't apply to X and Y; absolute ranges, Y1 = Y2, P2.089 <= 2 x P2.000 (with 2DOF) and the roll-back do. Z keeps the step limit.
 - `runner.check_program` compares positions, feeds and the ending of the program file with REACH at every plan. Lines it can't read are refused.
 
-## Session for one axis (Z)
+## Session for one axis (Z, A)
 
 - `init` carries `"axis": "z"`, `"lag"` (target in ms, normally the lag of X) and optionally `"motor"` (rated torque, rotor inertia). Without `axis` the session is XY; old ledgers decide exactly as before.
 - Programs, version 2: 7 `guide_z.ngc` (Z -20..-90) and 8 `guide_z_large.ngc` (-20..-180), segments as in program 1: 10 scan at 1200; 21..24 strokes at 1500/3000/4500/6000;
@@ -117,6 +117,15 @@ proposed when it was added, so `replay` finds an edited line and a changed decis
 - Metrics in addition: torque, lag and overshoot up and down; `gravity_pct` = half the difference of the torque up and down at constant speed. Without `motor` there is no inertia ratio and P1.037 stays.
 - POSITION brings the lag to the target +-0.5 ms. No XY stages, no circles, no ANALYSIS stage. After that the gate `large`, then DONE.
 - `tune-z.ini` loads `guard-z.hal`: the same component `tune_guard`, Z wired to its input 0. So LinuxCNC's message names X; `runner.py` translates it.
+
+A, in addition:
+
+- `"axis": "a"` needs `"mode": "feedforward"`. The drive is an ASDA-A2: `engine.ABSENT` lists the parameters it lacks or uses differently (no 2DOF; P2.049 is a code 0x00 to 0x1F). They count as switched
+  off, are never read, written or proposed. Units and ranges: ASDA-A2 manual, chapter 8. P2.032 other than 0 goes to 0 before the baseline; by the manual the A2 keeps its gains then.
+- Programs, version 2: 9 `guide_a.ngc` (0..90 deg) and 10 `guide_a_large.ngc` (0..720). 10 scan at 1800 deg/min; 21..24 at 3000/6000/9000/12000; 30 ten moves of 30 deg at 12000; 40 five reversals of
+  2 deg at 200. 9 deg per motor rev (1:40). Keys of the metrics stay `_um`, for A they are 0.001 deg.
+- `tune-a.ini` limits A to -40..760 (the main config lets it turn endlessly) and has `guard-a.hal`, thresholds 0.5 deg + 40 ms * speed. FERROR 40, MIN_FERROR 10: in simulation an untuned A was 4.7 deg
+  behind after braking from 200 deg/s.
 
 ## Texts
 
