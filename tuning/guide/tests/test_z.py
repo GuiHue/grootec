@@ -33,7 +33,7 @@ class Solo(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.dir, self.n, self.plant = Path(tmp.name), 0, {}
+        self.dir, self.n, self.plant, self.gates = Path(tmp.name), 0, {}, []
         self.enterContext(mock.patch.dict(os.environ, {"TUNE_SESSIONS": str(self.dir / "sessions"), "TOOLCRIB_CONFIG": str(self.dir / "none")}))
         import tune
         self.tune = importlib.reload(tune)
@@ -67,8 +67,8 @@ class Solo(unittest.TestCase):
                 self.p.update({k: v[1] for k, v in s["set"][self.axis].items()})
                 self.cli("params", self.axis, *[f"{k}={engine.show(k, v[1])}" for k, v in s["set"][self.axis].items()])
             elif s["kind"] == "GATE":
-                self.assertEqual(s["gate"]["name"], "large")
-                self.cli("approve", "large", "run")
+                self.gates.append(s["gate"]["name"])
+                self.cli("approve", s["gate"]["name"], s["gate"]["choices"][0])
             else:
                 self.assertEqual(s["kind"], "RECORD")
                 self.cli("plan")
@@ -83,6 +83,7 @@ class Z(Solo):
         s = self.follow()
         self.assertEqual((s["kind"], s["title"]), ("DONE", "Finished"), s["reason"])
         self.assertAlmostEqual(self.p["P1.037"], 24.0, delta=4.5)
+        self.assertEqual(self.gates, ["bearing", "large"])                  # each asked once
         self.assertIn("save z", " ".join(s["checks"]))
         text = self.cli("status")
         self.assertIn("Up / down", text)
@@ -117,6 +118,16 @@ class Z(Solo):
         self.cli("propose", "--done", "--reason", "enough")
         self.assertEqual(self.follow()["kind"], "DONE")
         self.assertIn("no difference", self.cli("replay"))
+
+    def test_bearing_comes_before_the_first_run(self):
+        self.cli("new", "z1", "--axis", "z")
+        s = self.follow(("GATE", "RECORD"))
+        self.assertEqual((s["kind"], s["gate"]["name"]), ("GATE", "bearing"))
+        text = self.cli("next")
+        self.assertIn("support the spindle", text)
+        self.assertIn("approve bearing done", text)
+        self.cli("approve", "bearing", "done")
+        self.assertEqual(self.next()["kind"], "RECORD")
 
     def test_feedforward(self):
         self.mode = "feedforward"

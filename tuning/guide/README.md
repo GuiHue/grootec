@@ -268,6 +268,8 @@ guide/tune.py new z-1 --axis z --lag 13.06 --motor 1.27:0.30e-4
 - `--lag` ist der Schleppverzug von X in ms. Z wird darauf gebracht, damit schräge Flächen beim 3D-Fräsen passen.
 - `--motor` sind Nennmoment und Rotorträgheit aus dem Datenblatt: ECMA-C10604SS, 1,27 Nm, mit Bremse 0,30e-4 kg m² (ASDA-A2-Handbuch, Kapitel 11.2). Ohne sie wird das Trägheitsverhältnis nicht gemessen und P1.037 bleibt, wie es ist.
 - Der Ablauf ist derselbe wie bei X: Plan, Freigabe, Start durch dich. Du startest aber **`./run-z.sh`** statt `./run-xy.sh`.
+- **Vor dem ersten Lauf** fragt der Ablauf nach dem Festlager von Z, denn an X und Y2 war es locker. Stütze zuerst die Spindel ab: Ihr Gewicht hängt an diesem Lager,
+  und die Bremse am Motor hilft dagegen nicht.
 - Vor jedem Lauf: kein Werkzeug in der Spindel und nichts darunter. Klein fährt Z von -20 bis -90 mm, groß von -20 bis -180 mm.
 - Auf und Ab werden getrennt ausgewertet. Der Unterschied im Moment ist das Gewicht der Spindel, kein Fehler.
 - Schaltet die Abschaltung aus, greift die Bremse. LinuxCNC nennt in seiner Meldung dann „X“, gemeint ist Z. `tune.py` zeigt es richtig.

@@ -30,6 +30,7 @@ Work in `tuning/` (`cd tuning`), Claude Code started in the repo root. `guide/tu
 | PROPOSE | you choose the next values, see "Your proposals" |
 | ANALYSIS | pass on the instructions, wait for the screenshot, see below |
 | GATE `squared` | before the first Y run: the user squares the gantry by hand. Approve only after they say it is square and checked against the reference square |
+| GATE `bearing` | before the first Z run: the user checks the fixed bearing of Z. Remind them to support the spindle first, its weight hangs on that bearing. Approve only after they say it is tight and the support is gone |
 | GATE | explain the choices with their consequences, then `guide/tune.py approve <gate> <choice>` with the user's choice |
 | STOP | show the reason; no way around it by changing gains |
 | WAIT | say exactly which drive and parameter differs; `guide/tune.py read` after it is corrected |

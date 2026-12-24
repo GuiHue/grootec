@@ -592,7 +592,7 @@ class Run:
         self.given = {d: set() for d in self.drives}
         self.caps = {g: {} for g in self.groups}           # values that caused trouble; survive a restart
         self.timeline = []
-        self.jl_noted = self.squared = self.lead = False
+        self.jl_noted = self.squared = self.bearing = self.lead = False
         self.verdicts = []                       # what Claude predicted and what came out
         self.ana = None                          # newest System Analysis of X with the loop values it was made with
         self.reset()
@@ -610,6 +610,8 @@ class Run:
             raise Pending(step() if callable(step) else step)
         self.i += 1
         e = self.log[self.i - 1]
+        if e["k"] == "approve" and e["gate"] == "bearing":
+            self.bearing = True
         if e["k"] == "approve" and e["gate"] == "squared":      # stays true when an older recording is voided later
             self.squared = True
         if e["k"] == "lead":
@@ -916,6 +918,8 @@ class Run:
                 for g in self.groups:                 # X alone, then Y1 + Y2, then both together
                     if g == "y":
                         self.square_gantry()
+                    if g == "z":
+                        self.check_bearing()
                     self.baseline(g)
                     if g == "x":
                         self.analysis("BASELINE", "Initial state of the speed loop: margins and resonances. They show how far P2.004 "
@@ -1069,6 +1073,18 @@ class Run:
                        "Change HOME_OFFSET in grootec.ini (JOINT_1 and JOINT_2), then python3 tuning/gen.py: this carries the values over to tune-xy.ini. Enter the same values in grootec-axes.ini.",
                        "done: the gantry is square and checked."])
             self.squared = True
+
+    def check_bearing(self):
+        """Before the first Z run. Asked once. X and Y2 had loose fixed bearings, and what was tuned with one has to be tuned again."""
+        if not self.bearing:
+            self.gate("BEARING", "bearing", ["done"], "Check the fixed bearing of Z before Z moves",
+                      "X and Y2 had loose fixed bearings. With a loose one Z has play, and values tuned like that don't fit any more once it is tight. "
+                      "The weight of the spindle hangs on this bearing, and the brake sits on the motor: it holds the screw from turning, not a loose bearing.",
+                      ["First support the spindle from below (a block of wood on the table), so that it rests there. Then switch the machine and the control cabinet off.",
+                       "Check the fixed bearing of the Z screw and its lock nut, tighten if needed. Then the screws of the nut bracket.",
+                       "Take the support away before the machine moves again.",
+                       "done: the fixed bearing of Z is tight and the support is gone."])
+            self.bearing = True
 
     def baseline(self, p):
         a, b = self.ensure("BASELINE", p, 2, f"Initial state, program {p}",

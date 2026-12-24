@@ -33,6 +33,7 @@ class A(test_z.Solo):
         self.assertEqual((s["kind"], s["title"]), ("DONE", "Finished"), s["reason"])
         self.assertEqual((self.p["P2.032"], self.p["P2.047"]), (0, 0))
         self.assertGreater(self.p["P2.000"], 40)
+        self.assertEqual(self.gates, ["large"])
         self.assertEqual((self.p["P2.049"], self.p["P2.089"], self.p["P2.094"]), (0, 1, 0))       # what an A2 doesn't have stays alone
         self.assertIn("save a", " ".join(s["checks"]))
         self.assertIn("gearbox", " ".join(s["checks"]))

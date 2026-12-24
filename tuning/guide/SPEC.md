@@ -115,6 +115,7 @@ proposed when it was added, so `replay` finds an edited line and a changed decis
   30 ten short moves of 30 mm at 6000; 40 five slow reversals of 2 mm at 200. First move to Z-55. No parking at the end.
 - 3.846 mm per motor rev (screw 5 mm, belt 40:52). `record.sh` writes only the columns of Z.
 - Metrics in addition: torque, lag and overshoot up and down; `gravity_pct` = half the difference of the torque up and down at constant speed. Without `motor` there is no inertia ratio and P1.037 stays.
+- Gate `bearing` (stage BEARING) comes once, before the first recording of Z. Like `squared` it survives a restart.
 - POSITION brings the lag to the target +-0.5 ms. No XY stages, no circles, no ANALYSIS stage. After that the gate `large`, then DONE.
 - `tune-z.ini` loads `guard-z.hal`: the same component `tune_guard`, Z wired to its input 0. So LinuxCNC's message names X; `runner.py` translates it.
 
