@@ -1,0 +1,98 @@
+( Guided tuning of Z alone, program 8 "z_large", version 2 )
+( WHAT MOVES: only Z, first down to -55, then between -20 and -180. Machine coordinates. X and Y stand still. )
+( BEFORE: no tool in the spindle, nothing under the spindle nose down to Z-190. Hand on the E-stop. )
+(         start run-z.sh, Home All - Z goes up. )
+( FIRST TIME: run it once at 10 to 20 % feed override without recording and watch it to the end. )
+( MEASURING: ./record.sh z_large  in a second terminal, then this program at exactly 100 % feed override. )
+( Don't edit it: recordings only compare if the program is the same. A change needs a new version number below. )
+
+G17 G21 G40 G49 G61 G80 G90 G94
+M68 E0 Q0          ( segment 0 = not measured )
+M68 E2 Q2          ( program version )
+M68 E1 Q8          ( program number )
+
+#<lo>   = -20      ( slow scan start )
+#<hi>   = -180      ( slow scan end )
+#<p1>   = -20      ( test strokes from here ... )
+#<p2>   = -180      ( ... to here )
+#<vmax> = 6000     ( highest feed, mm/min )
+
+F1000
+G53 G1 Z-55
+
+( --- not measured: small swings around the middle, getting wider and faster. If new gains ring, it shows here --- )
+G4 P0.5
+F600
+G53 G1 Z-53
+G53 G1 Z-57
+F1500
+G53 G1 Z-47
+G53 G1 Z-63
+F3000
+G53 G1 Z-37
+G53 G1 Z-73
+F4500
+G53 G1 Z-25
+G53 G1 Z-85
+F1200
+G53 G1 Z-55
+
+( --- 10: slow scan, there and back --- )
+G53 G1 Z#<lo>
+G4 P0.5
+M68 E0 Q10
+G53 G1 Z#<hi>
+G4 P0.5
+G53 G1 Z#<lo>
+G4 P0.5
+M68 E0 Q0
+
+( --- 21 .. 24: two strokes there and back at 1/4, 2/4, 3/4 and 4/4 of vmax --- )
+G53 G1 Z#<p1>
+#<k> = 1
+o100 while [#<k> LE 4]
+  F[#<vmax> * #<k> / 4]
+  G4 P0.5
+  M68 E0 Q[20 + #<k>]
+  #<n> = 0
+  o110 while [#<n> LT 2]
+    G53 G1 Z#<p2>
+    G4 P0.5
+    G53 G1 Z#<p1>
+    G4 P0.5
+    #<n> = [#<n> + 1]
+  o110 endwhile
+  M68 E0 Q0
+  #<k> = [#<k> + 1]
+o100 endwhile
+
+( --- 30: ten short moves of 30 mm there and back with full acceleration --- )
+F#<vmax>
+G4 P0.5
+M68 E0 Q30
+#<n> = 0
+o200 while [#<n> LT 10]
+  G53 G1 Z[#<p1> - 30]
+  G4 P0.3
+  G53 G1 Z#<p1>
+  G4 P0.3
+  #<n> = [#<n> + 1]
+o200 endwhile
+G4 P0.2            ( together with the last 0.3 the usual 0.5 s )
+M68 E0 Q0
+
+( --- 40: five slow reversals of 2 mm --- )
+F200
+G4 P0.5
+M68 E0 Q40
+#<n> = 0
+o300 while [#<n> LT 5]
+  G53 G1 Z[#<p1> - 2]
+  G53 G1 Z#<p1>
+  #<n> = [#<n> + 1]
+o300 endwhile
+G4 P0.5
+
+M68 E0 Q0          ( tells record.sh that the program is finished )
+M68 E1 Q0
+M2

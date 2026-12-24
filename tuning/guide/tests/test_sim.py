@@ -94,6 +94,10 @@ class Trajectory(unittest.TestCase):
             xy, _ = sim.trajectory(prog)
             v, a = np.diff(xy, axis=0) / 1e-3, np.diff(xy, 2, axis=0) / 1e-6
             self.assertLess(np.abs(v).max(), 150.01)
+            if prog[0] == "z":
+                self.assertLess(np.abs(a[:, 0]).max(), 1251)
+                self.assertTrue((xy <= 0).all() and (xy >= [-207, 0]).all())
+                continue
             self.assertLess(np.abs(a[:, 0]).max(), 1001)
             self.assertLess(np.abs(a[:, 1]).max(), 751)
             self.assertTrue((xy >= 0).all() and (xy <= [672, 1254]).all())

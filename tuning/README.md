@@ -18,13 +18,13 @@ everything else (spindle, air, TLS, probe, pendant, Probe Basic) is out. GUI: st
 | `sets.py`, `sets/` | complete tunings (2DOF, feed-forward): save, list, compare. Switch with `write_params.py set NAME`, see [guide/README.md](guide/README.md) |
 | `test_write_params.py` | tests of the above against simulated drives. No test runs on the mill's computer (`nomill.py`) |
 | `analyze_axis.py <csv>` | evaluate a `capture.sh` recording, always with the same method; `--compare` checks it against an earlier result |
-| `run-xy.sh`, `record.sh`, `nc/guide_*.ngc`, `guide/` | guided tuning of X, Y and the XY plane, see [guide/README.md](guide/README.md) |
+| `run-xy.sh`, `run-z.sh`, `record.sh`, `nc/guide_*.ngc`, `guide/` | guided tuning of X, Y and the XY plane, and of Z alone, see [guide/README.md](guide/README.md) |
 | `check/` | quick check and play test (`check/play.py`: is a bearing, nut or coupling loose?), see [check/README.md](check/README.md) |
-| `guard.hal`, `../components/tune_guard.comp` | real-time shutdown for the guided tuning, install once: `sudo halcompile --install components/tune_guard.comp` |
+| `guard.hal`, `guard-z.hal`, `../components/tune_guard.comp` | real-time shutdown for the guided tuning, install once: `sudo halcompile --install components/tune_guard.comp` |
 | `results/` | results kept for comparison, e.g. the X baseline |
 
 Claude Code: start it in the repo root and ask for the analysis. The skill `.claude/skills/servo-analysis`
-sets the procedure, the scripts give the numbers. For the guided tuning of X and Y say "weiter mit dem Tuning" (skill `servo-tuning`).
+sets the procedure, the scripts give the numbers. For the guided tuning of X, Y and Z say "weiter mit dem Tuning" (skill `servo-tuning`).
 
 After changing scaling/homing/limits in `../grootec.ini`: `python3 gen.py`.
 

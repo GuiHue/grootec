@@ -1107,7 +1107,7 @@ class Cli(unittest.TestCase):
         fake = types.ModuleType("metrics")
         fake.Unusable = type("Unusable", (Exception,), {})
 
-        def evaluate(path):
+        def evaluate(path, motor=None):
             data = Path(path).read_bytes()
             if b"overrun" in data:
                 raise fake.Unusable("samples were lost")
@@ -1290,8 +1290,8 @@ class Cli(unittest.TestCase):
         for name, (reach, _feed) in runner.REACH.items():
             xy, _ = sim.trajectory(name)
             a = runner.area(name)
-            for i, ax in enumerate("xy"):
-                inside = xy[(xy[:, i] >= reach[ax][0] - 1e-6).argmax():, i]
+            for i, ax in enumerate(reach):
+                inside = xy[((xy[:, i] >= reach[ax][0] - 1e-6) & (xy[:, i] <= reach[ax][1] + 1e-6)).argmax():, i]
                 self.assertLessEqual(inside.max(), reach[ax][1] + 1e-6)
                 self.assertLess(a[ax][0], reach[ax][0])
                 self.assertGreater(a[ax][1], reach[ax][1])

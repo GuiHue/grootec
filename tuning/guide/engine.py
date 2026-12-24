@@ -17,9 +17,13 @@ ENGINE = 1                       # raise when a rule changes: `replay` of an old
 PROGRAM_VERSION = 2              # version of nc/guide_*.ngc the rules were written for
 DRIVES = ("x", "y1", "y2")
 GROUPS = {"x": ("x",), "y": ("y1", "y2")}
-NAME = {"x": "X", "y": "Y1 and Y2", "y1": "Y1", "y2": "Y2"}
-PROGRAMS = {"x": 1, "y": 2, "xy": 3, "validate": 4, "x_large": 5, "y_large": 6}
-SINGLE = {"x": ("x",), "y": ("y1", "y2"), "x_large": ("x",), "y_large": ("y1", "y2")}      # one axis alone
+SOLO = ("z",)                    # axes with a session of their own (tune.py new --axis)
+MEMBERS = {**GROUPS, **{a: (a,) for a in SOLO}}
+NAME = {"x": "X", "y": "Y1 and Y2", "y1": "Y1", "y2": "Y2", "z": "Z"}
+PROGRAMS = {"x": 1, "y": 2, "xy": 3, "validate": 4, "x_large": 5, "y_large": 6, "z": 7, "z_large": 8}
+SINGLE = {"x": ("x",), "y": ("y1", "y2"), "x_large": ("x",), "y_large": ("y1", "y2"), "z": ("z",), "z_large": ("z",)}      # one axis alone
+SOLO_LARGE = {"z": (-180, -20)}   # strokes of the _large program, machine coordinates
+SOLO_LAG = 0.5                   # ms, how close the lag must come to the wanted one
 GOAL_FEEDS = (1500, 6000, 8000)
 KINDS = ("READ", "PROPOSE", "SET", "RECORD", "ANALYSIS", "GATE", "STOP", "WAIT", "DONE")
 
@@ -85,7 +89,7 @@ LEAD = {
     "gain": 1.25,                # P2.004 * (1 + P1.037) per step
     "params": 3,                 # changed per step, X and Y counted apart
     "inertia": 0.2,              # at the end (1 + P1.037) within this of the measured one
-    "rounds": {"x": 15, "y": 15, "xy": 20},
+    "rounds": {"x": 15, "y": 15, "xy": 20, "z": 15},
     "trouble": 4,                # recordings with trouble per part, then it ends with the best clean values
 }
 LEAD_AXIS = ("P1.037", "P2.004", "P2.006", "P2.025", "P2.049", "P2.000", "P2.089")
@@ -94,6 +98,11 @@ MODES = ("2dof", "feedforward")
 FF_ONLY = ("P2.003",)                                # sessions with 2DOF were made without it and must stay as they are
 FF_AXIS = ("P2.002", "P2.003", "P2.026")             # what Claude may also change on a single axis without 2DOF
 PREDICT = ("lag_x", "lag_y", "overshoot_x", "overshoot_y", "vib_x", "vib_y", "error")      # ms, um, %, % of the goal
+
+
+def predictable(groups):
+    """What can be predicted for a session with these axes."""
+    return [k for k in PREDICT if k[-2:] in ("_x", "_y") or k == "error"] if "x" in groups else [f"{k}_{g}" for k in ("lag", "overshoot", "vib") for g in groups]
 
 
 def names(mode):
@@ -240,8 +249,13 @@ def apply(state, ev, n):
             raise StateError("The session doesn't begin with 'init'.")
         if ev.get("mode", "2dof") not in MODES:
             raise StateError(f"There is no mode '{ev['mode']}'.")
-        return {"engine": ev["engine"], "mode": ev.get("mode", "2dof"), "limits": copy.deepcopy(ev["limits"]), "goals": copy.deepcopy(ev["limits"]["goals"]),
-                "params": {d: {} for d in DRIVES}, "log": [{"k": "lead", "n": n, "on": True}] if ev.get("lead") == "claude" else [], "n": n}
+        if ev.get("axis") and ev["axis"] not in SOLO:
+            raise StateError(f"There is no session for the axis '{ev['axis']}' alone.")
+        want = ev.get("lag")
+        if want is not None and (isinstance(want, bool) or not isinstance(want, (int, float)) or not 1 <= want <= 100):
+            raise StateError("The wanted lag must be between 1 and 100 ms.")
+        return {"lag": want, "engine": ev["engine"], "mode": ev.get("mode", "2dof"), "limits": copy.deepcopy(ev["limits"]), "goals": copy.deepcopy(ev["limits"]["goals"]),
+                "params": {d: {} for d in (MEMBERS[ev["axis"]] if ev.get("axis") else DRIVES)}, "log": [{"k": "lead", "n": n, "on": True}] if ev.get("lead") == "claude" else [], "n": n}
     s = {**state, "log": list(state["log"]), "n": n}
     log = s["log"]
     if t == "params":
@@ -249,14 +263,14 @@ def apply(state, ev, n):
         raw = ev["drives"] if "drives" in ev else {ev["drive"]: ev["values"]}
         given = {}
         for d, vals in raw.items():
-            if d not in GROUPS and d not in DRIVES:
-                raise StateError(f"There is no drive '{d}' here (x, y, y1, y2).")
+            if any(q not in state["params"] for q in MEMBERS.get(d, (d,))):
+                raise StateError(f"There is no drive '{d}' here ({', '.join(state['params'])}).")
             vals = {k: check_read(k, v) for k, v in vals.items()}
             if other := [k for k in vals if k not in names(s["mode"])]:
                 raise StateError(f"{', '.join(other)} only belongs to feed-forward sessions.")
             if not vals:
                 raise StateError("No values given.")
-            given.update({q: dict(vals) for q in GROUPS.get(d, (d,))})
+            given.update({q: dict(vals) for q in MEMBERS.get(d, (d,))})
         s["params"] = {d: dict(v) for d, v in state["params"].items()}
         changed = any(s["params"][d].get(k) != v for d in given for k, v in given[d].items())
         for d in given:
@@ -276,6 +290,8 @@ def apply(state, ev, n):
                     "metrics": {"program": ev["program"], "axes": {}, "contour": None, "gantry": None, "notes": []},
                     "abort": ev["reason"]})
     elif t == "analysis":
+        if "x" not in state["params"]:
+            raise StateError("This session works without a System Analysis: it shakes the motor, and Z carries the spindle.")
         if ev["drive"] != "x":
             raise StateError("This procedure uses a System Analysis for X only. On Y1/Y2 one motor alone would work against the "
                              "other, and the manual says nothing about gantries.")
@@ -307,16 +323,17 @@ def apply(state, ev, n):
             raise StateError("Give exactly one: values, --back, --two-dof or --done.")
         e = {"k": "propose", "n": n, "what": what[0], "reason": ev["reason"], "predict": dict(ev.get("predict") or {}), "rule": ev.get("rule")}
         if what[0] == "set":
-            if not ev["set"] or any(g not in GROUPS or not c for g, c in ev["set"].items()):
-                raise StateError("Values are given for x and y. y always means Y1 and Y2 together.")
+            if not ev["set"] or any(g not in MEMBERS or MEMBERS[g][0] not in state["params"] or not c for g, c in ev["set"].items()):
+                raise StateError("Values are given for x and y. y always means Y1 and Y2 together." if "x" in state["params"]
+                                 else f"This session only tunes {', '.join(NAME[d] for d in state['params'])}.")
             e["set"] = {g: {p: check_value(p, v) for p, v in c.items()} for g, c in ev["set"].items()}
         else:
             e[what[0]] = ev[what[0]]
         if what[0] in ("set", "two_dof") and not e["predict"]:
             raise StateError("A proposal needs a prediction, for example --predict lag_x=14 vib_x=1.")
         for k, v in e["predict"].items():
-            if k not in PREDICT or isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
-                raise StateError(f"Prediction '{k}' is not possible. Possible: {', '.join(PREDICT)}, each with a number.")
+            if k not in predictable(state["params"]) or isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+                raise StateError(f"Prediction '{k}' is not possible. Possible: {', '.join(predictable(state['params']))}, each with a number.")
         log.append(e)
     elif t == "run":
         pass                             # what was approved and how the run ended: for the report, never for a decision
@@ -429,7 +446,7 @@ def check_proposal(lead, ev):
     if ev.get("back") is not None:
         return [] if ev["back"] in lead["proven"] else [f"Going back is only possible to a clean recording of this part: {', '.join(map(str, lead['proven'])) or 'none'}."]
     if ev.get("two_dof") is not None:
-        if "P2.003" in lead["base"]["x" if "x" in lead["base"] else "y"]:
+        if "P2.003" in next(iter(lead["base"].values())):
             return ["This session tunes without 2DOF. 2DOF has a session of its own, write_params.py set switches between them."]
         if lead["part"] != "xy":
             return ["2DOF can only be switched in the common part XY."]
@@ -470,7 +487,7 @@ def trouble(m, noise, lim, over=None):
     """Reasons why this recording is not acceptable, [] = clean. over = overshoot allowed per axis where the machine
     was already above the limit before anything was changed."""
     out = ["whistling or humming heard"] if noise else []
-    for a in DRIVES:
+    for a in (*DRIVES, *SOLO):
         ax = (m.get("axes") or {}).get(a)
         if not ax:
             continue
@@ -515,7 +532,7 @@ def score(m, goals):
 
 
 def lag(m, group):
-    v = [m["axes"][d]["lag_ms"] for d in GROUPS[group]]
+    v = [m["axes"][d]["lag_ms"] for d in MEMBERS[group]]
     return sum(v) / len(v)
 
 
@@ -554,13 +571,17 @@ def make_step(stage, kind, title, reason, set=None, record=None, checks=(), gate
 class Run:
     def __init__(self, state):
         self.L = state["limits"]
+        self.drives = tuple(state["params"])
+        self.groups = {g: on for g, on in MEMBERS.items() if on[0] in self.drives}
+        self.solo = self.drives[0] if self.drives[0] in SOLO else None        # a session for this axis alone
+        self.target = state["lag"]
         self.ff = state["mode"] == "feedforward"
         self.names = names(state["mode"])
         self.goals = self.L["goals"]             # later goals come from the log, at the place where they were set
         self.log, self.i = state["log"], 0
-        self.cur = {d: {} for d in DRIVES}
-        self.given = {d: set() for d in DRIVES}
-        self.caps = {"x": {}, "y": {}}           # values that caused trouble; survive a restart
+        self.cur = {d: {} for d in self.drives}
+        self.given = {d: set() for d in self.drives}
+        self.caps = {g: {} for g in self.groups}           # values that caused trouble; survive a restart
         self.timeline = []
         self.jl_noted = self.squared = self.lead = False
         self.verdicts = []                       # what Claude predicted and what came out
@@ -613,10 +634,10 @@ class Run:
                          "'guide/tune.py read', or confirm the deviation with 'guide/tune.py read --note \"reason\"'. The measurement then begins again with the "
                          "new values.", checks=["Leave the machine off until the values are right."])
 
-    def read(self, stage, title, reason, names, drives=DRIVES):
+    def read(self, stage, title, reason, names, drives=None):
         """Ask until every one of these parameters has been read back since the last change."""
         while True:
-            missing = {d: [p for p in names if p not in self.given[d]] for d in drives}
+            missing = {d: [p for p in names if p not in self.given[d]] for d in drives or self.drives}
             missing = {d: m for d, m in missing.items() if m}
             if not missing:
                 return
@@ -636,13 +657,13 @@ class Run:
             return False
         old = snap(self.cur)
         self.pool = []
-        self.given = {d: set() for d in DRIVES}
+        self.given = {d: set() for d in self.drives}
         full = {d: {p: [old[d][p], v] for p, v in c.items()} for d, c in changes.items()}
         while True:
             left = {d: {p: v for p, v in c.items() if self.cur[d][p] == v[0]} for d, c in full.items()}
             left = {d: c for d, c in left.items() if c}
             rows = [(d, p, self.cur[d][p], v[1]) for d, c in full.items() for p, v in c.items() if self.cur[d][p] not in v]
-            rows += [(d, p, v, old[d][p]) for d in DRIVES for p, v in self.cur[d].items()
+            rows += [(d, p, v, old[d][p]) for d in self.drives for p, v in self.cur[d].items()
                      if v != old[d][p] and p not in full.get(d, {}) and p not in loose]
             if not left and not rows:
                 break
@@ -653,7 +674,7 @@ class Run:
                 self.absorb(e)
                 if e["note"] and self.cur != before and any(
                         self.cur[d][p] not in ((old[d][p],) + ((full[d][p][1],) if p in full.get(d, {}) else ()))
-                        for d in DRIVES for p in self.cur[d] if p not in loose or p in full.get(d, {})):
+                        for d in self.drives for p in self.cur[d] if p not in loose or p in full.get(d, {})):
                     self.timeline.append({"type": "restart", "stage": stage, "text": e["note"]})
                     raise Restart
             elif e["k"] == "goal":
@@ -666,7 +687,7 @@ class Run:
         safe = nothing is half done here, so a new goal may restart the contour part. step may be a function: made when it is needed."""
         base, stage = snap(self.cur), "LEAD" if callable(step) else step["stage"]
         while True:
-            rows = [(d, p, v, base[d][p]) for d in DRIVES for p, v in self.cur[d].items() if v != base[d][p]]
+            rows = [(d, p, v, base[d][p]) for d in self.drives for p, v in self.cur[d].items() if v != base[d][p]]
             if safe and self.in_contour and self.goal_flag and not rows:
                 raise GoalChanged
             e = self.pull(self.wait_values(stage, rows) if rows else step)
@@ -683,7 +704,7 @@ class Run:
     # ---- requests
 
     def no_zeros(self, stage):
-        while rows := [f"{NAME[d]} {p}" for d in DRIVES for p in NEVER_ZERO if self.cur[d][p] == 0]:
+        while rows := [f"{NAME[d]} {p}" for d in self.drives for p in NEVER_ZERO if self.cur[d][p] == 0]:
             e = self.pull(make_step(stage, "STOP", "Stop: a gain is 0", ", ".join(rows) + ". The axis doesn't hold its position like this.",
                                     checks=["Leave the machine OFF.", "Switch the control cabinet off and on: the drives then load their saved values. "
                                             "Then: guide/tune.py read"]))
@@ -723,9 +744,9 @@ class Run:
         """An untuned machine may overshoot: that is what the tuning is for. In the baseline it is only noted, then no
         change may make it worse, and from stage CHECK on the limit counts."""
         if stage == "BASELINE":
-            return {d: math.inf for d in DRIVES}
+            return {d: math.inf for d in self.drives}
         seen = [r["m"]["axes"] for r in self.recs if r["program"] == program and not r["trouble"]]
-        return {d: min(a[d]["overshoot_um"] for a in seen) + self.L["repeat_contour_um"] for d in DRIVES
+        return {d: min(a[d]["overshoot_um"] for a in seen) + self.L["repeat_contour_um"] for d in self.drives
                 if seen and (seen[0].get(d) or {}).get("overshoot_um") is not None}
 
     def clean(self, program, strict=False):
@@ -821,7 +842,7 @@ class Run:
         else:
             t, why2 = "Take the change back", ("The last values without trouble apply again; the rejected value isn't "
                                                 "proposed again.")
-            back = {d: {p: old[d][p] for p in self.names if self.cur[d][p] != old[d][p]} for d in DRIVES}
+            back = {d: {p: old[d][p] for p in self.names if self.cur[d][p] != old[d][p]} for d in self.drives}
         self.set(stage, t, why + " " + why2, back, then=program)
         r = self.record(stage, program, "Check after taking back", "Checks whether the trouble is gone.")
         if r["trouble"]:
@@ -831,21 +852,21 @@ class Run:
     # ---- helpers on values
 
     def v(self, group, p):
-        return self.cur[GROUPS[group][0]][p]
+        return self.cur[self.groups[group][0]][p]
 
     def both(self, group, vals):
-        return {d: dict(vals) for d in GROUPS[group]}
+        return {d: dict(vals) for d in self.groups[group]}
 
     def everywhere(self, vals):
-        return {d: dict(vals) for d in DRIVES}
+        return {d: dict(vals) for d in self.drives}
 
     def auto(self):
         """Parameters the drives calculate themselves in the present mode."""
-        modes = {self.cur[d]["P2.032"] for d in DRIVES}
+        modes = {self.cur[d]["P2.032"] for d in self.drives}
         return () if modes == {0} else AUTO + (("P2.089",) if modes - {0, 3} or self.ff else ())      # mode 3 without 2DOF works like mode 2
 
     def two_dof(self):
-        return bool(self.cur["x"]["P2.094"] & TWO_DOF)
+        return bool(self.cur[self.drives[0]]["P2.094"] & TWO_DOF)
 
     def legal(self, group, vals):
         """Lower P2.000 and P2.089 along with P2.004 so that [5.6] and [5.7.5.3] stay fulfilled."""
@@ -877,13 +898,13 @@ class Run:
     # ---- stages
 
     def run(self):
-        self.read("SETUP", "Read the parameters of all three drives",
+        self.read("SETUP", f"Read the parameters of {NAME[self.solo]}" if self.solo else "Read the parameters of all three drives",
                   "Without the present values nothing can be compared or taken back. Please enter them exactly as they are in "
                   "the drive.", self.names)
         while True:
             try:
                 self.setup()
-                for g in GROUPS:                 # X alone, then Y1 + Y2, then both together
+                for g in self.groups:                 # X alone, then Y1 + Y2, then both together
                     if g == "y":
                         self.square_gantry()
                     self.baseline(g)
@@ -898,6 +919,8 @@ class Run:
                         self.speed(g)
                     if g == "x":
                         self.margins()
+                if self.solo:
+                    self.finish_solo(self.solo)
                 if self.ff:
                     self.level()
                 self.baseline("xy")
@@ -914,7 +937,7 @@ class Run:
 
     def setup(self):
         s = "SETUP"
-        odd = [d for d in DRIVES if self.cur[d]["P2.032"] not in (0, 2, 3)]
+        odd = [d for d in self.drives if self.cur[d]["P2.032"] not in (0, 2, 3)]
         if odd:
             self.set(s, "Gain adjustment mode to 0 (manual)", "In this mode the drive changes inertia or gains by itself "
                      "while we measure. Two recordings would then not be comparable.",
@@ -924,7 +947,7 @@ class Run:
         if not self.auto():
             self.no_auto_notch(s)
         for _ in range(4):
-            diff = [p for p in self.names if self.cur["y1"][p] != self.cur["y2"][p]]
+            diff = [p for p in self.names if self.cur["y1"][p] != self.cur["y2"][p]] if not self.solo else []
             if not diff:
                 break
             a, b = self.cur["y1"], self.cur["y2"]
@@ -962,17 +985,17 @@ class Run:
         auto = self.auto()
         self.set(s, "P3.018 digit B to 0", "Only then 0x60F4 shows the whole following error against the command (manual 7-86). "
                  "Digit B is the third of the eight hex digits from the left.",
-                 {d: {"P3.018": self.cur[d]["P3.018"] & ~(15 << 20)} for d in DRIVES}, loose=auto)
+                 {d: {"P3.018": self.cur[d]["P3.018"] & ~(15 << 20)} for d in self.drives}, loose=auto)
         if self.ff:
             self.no_2dof(s)
         elif self.set(s, "P2.094 bit 12 = 1 (2DOF on)", "Contouring needs the same setting on all axes [5.8.3]; "
                     "the procedure begins with 2DOF.", {d: {"P2.094": self.cur[d]["P2.094"] | TWO_DOF}
                      | ({"P2.089": max(1, min(self.cur[d]["P2.089"], self.cur[d]["P2.000"]))}      # had no effect until now
-                        if self.cur[d]["P2.032"] in (0, 3) and not self.cur[d]["P2.094"] & TWO_DOF else {}) for d in DRIVES},
+                        if self.cur[d]["P2.032"] in (0, 3) and not self.cur[d]["P2.094"] & TWO_DOF else {}) for d in self.drives},
                     loose=auto) and auto:
             self.read(s, "Read the gains again", "With 2DOF the drive may have calculated other values.", AUTO)
         for p in ("P1.008", "P1.036", "P1.068", "P2.002", "P2.091", "P2.092") + (FF_ONLY if self.ff else ()):
-            v = [self.cur[d][p] for d in DRIVES]
+            v = [self.cur[d][p] for d in self.drives]
             if p in ("P1.008", "P1.036", "P1.068") and min(v) > 0:
                 self.note(f"{p} is not 0 on any axis. This command filter costs accuracy; the procedure leaves it as it is.", s)
             self.set(s, f"{p} equal on all axes", "For contours, filters and feed-forward must be equal on all axes, otherwise "
@@ -983,16 +1006,16 @@ class Run:
 
     def no_2dof(self, s):
         """Feed-forward sessions: 2DOF off on all drives before the baseline, P2.002 starts at 0 and is raised in steps."""
-        loose = AUTO + ("P2.089",) if any(self.cur[d]["P2.032"] for d in DRIVES) else ()
+        loose = AUTO + ("P2.089",) if any(self.cur[d]["P2.032"] for d in self.drives) else ()
         if self.set(s, "P2.094 bit 12 = 0 (2DOF off)", "This session tunes with feed-forward instead of 2DOF. Both together are not possible: with 2DOF, P2.002 has no "
                     "effect. Feed-forward begins at 0 and only rises once the loops are right. Without 2DOF, P2.026 is active again.",
                     {d: {"P2.094": self.cur[d]["P2.094"] & ~TWO_DOF, "P2.026": self.cur[d]["P2.006"], "P2.007": 0, "P2.002": 0}
-                     if self.cur[d]["P2.094"] & TWO_DOF else {} for d in DRIVES}, loose=loose) and loose:
+                     if self.cur[d]["P2.094"] & TWO_DOF else {} for d in self.drives}, loose=loose) and loose:
             self.read(s, "Read the gains again", "Without 2DOF the drive may have calculated other values.", loose)
 
     def level(self):
         """Feed-forward sessions, before the first run of X and Y together: without 2DOF these must be the same everywhere [5.8.3]."""
-        v = {p: [self.cur[d][p] for d in DRIVES] for p in ("P2.000", "P2.002", "P2.003")}
+        v = {p: [self.cur[d][p] for d in self.drives] for p in ("P2.000", "P2.002", "P2.003")}
         self.set("POSITION", "Position gain and feed-forward equal on all axes", "Without 2DOF, P2.000, P2.002 and P2.003 must be equal on all axes for contours, "
                  "otherwise the contour is distorted [5.8.3]. The slower axis decides.",
                  self.everywhere({"P2.000": min(v["P2.000"]), "P2.002": min(v["P2.002"]), "P2.003": max(v["P2.003"])}))
@@ -1002,13 +1025,13 @@ class Run:
         notch = tuple(p for pair in NOTCHES for p in pair)
         if self.set(s, "P2.047 last digit to 0", "Otherwise each drive looks for resonances and changes its notch filters by itself "
                     "while we measure. Filters it has already found are kept (manual 7-58).",
-                    {d: {"P2.047": self.cur[d]["P2.047"] & ~15} for d in DRIVES}, loose=notch):
+                    {d: {"P2.047": self.cur[d]["P2.047"] & ~15} for d in self.drives}, loose=notch):
             self.read(s, "Read the notch filters again", "When this is switched off, the drive stores the filters it has found.", notch)
 
     def same(self, stage, a, b):
         """STOP if two runs with the same values disagree."""
         out, L = [], self.L
-        for d in DRIVES:
+        for d in self.drives:
             if a["m"]["axes"].get(d) and b["m"]["axes"].get(d):
                 x, y = a["m"]["axes"][d]["lag_ms"], b["m"]["axes"][d]["lag_ms"]
                 if abs(x - y) > L["repeat_lag_ms"]:
@@ -1045,7 +1068,7 @@ class Run:
         self.same("BASELINE", a, b)
 
     def manual(self, g):
-        s, on = "MANUAL", GROUPS[g]
+        s, on = "MANUAL", self.groups[g]
         modes = {d: self.cur[d]["P2.032"] for d in on}
         if not any(modes.values()):
             return
@@ -1087,7 +1110,7 @@ class Run:
     def inertia(self, g):
         s, L, failed = "INERTIA", self.L, 0
         for _ in range(16):
-            ax = [self.last(g)["m"]["axes"][d] for d in GROUPS[g]]
+            ax = [self.last(g)["m"]["axes"][d] for d in self.groups[g]]
             if not all(a.get("inertia_ok") for a in ax):
                 self.note(f"{NAME[g]}: inertia can't be measured reliably, P1.037 stays at {show('P1.037', self.v(g, 'P1.037'))}.", s)
                 return
@@ -1170,28 +1193,28 @@ class Run:
 
     def position(self):
         s, L = "POSITION", self.L
-        target = min(PARAMS["P2.000"][1], max(1, down(min(self.v(g, "P2.004") for g in GROUPS) / L["kvp_kpp_ratio"])))
-        lim = min(self.caps[g].get("P2.000", math.inf) for g in GROUPS)
+        target = min(PARAMS["P2.000"][1], max(1, down(min(self.v(g, "P2.004") for g in self.groups) / L["kvp_kpp_ratio"])))
+        lim = min(self.caps[g].get("P2.000", math.inf) for g in self.groups)
         if lim < math.inf:
             target = min(target, max(1, down(lim / L["position_step"])))
         # P2.089 has its own limit after trouble; the same for all axes, MATCH does the rest
-        crg_top = max(1, min(target, *(self.caps[g].get("P2.089", math.inf) - 1 for g in GROUPS)))
+        crg_top = max(1, min(target, *(self.caps[g].get("P2.089", math.inf) - 1 for g in self.groups)))
         want = {"P2.000": target, "P2.089": crg_top}
         if not self.two_dof():                   # P2.089 has no effect then
             del want["P2.089"]
         step = L["position_step"]
         for _ in range(60):
             new = {}
-            for g in GROUPS:
+            for g in self.groups:
                 kpp, crg = self.v(g, "P2.000"), self.v(g, "P2.089")
                 k = min(target, max(kpp + 1, down(kpp * step)))
                 new[g] = {"P2.000": k, "P2.089": min(k, crg_top, max(crg + 1, down(crg * step))) if "P2.089" in want else crg}
-            if all(self.v(g, p) == w for g in GROUPS for p, w in want.items()):
+            if all(self.v(g, p) == w for g in self.groups for p, w in want.items()):
                 return
-            old = {g: {p: self.v(g, p) for p in new[g]} for g in GROUPS}
+            old = {g: {p: self.v(g, p) for p in new[g]} for g in self.groups}
 
             def mark(new=new, old=old):
-                for g in GROUPS:
+                for g in self.groups:
                     raised = [p for p in ("P2.000", "P2.089") if new[g][p] > old[g][p]]
                     if raised:                             # P2.089 is only blamed where the position loop stayed
                         self.cap(g, raised[0], new[g][raised[0]])
@@ -1199,10 +1222,66 @@ class Run:
                 s, "Position loop: " + ", ".join(f"{NAME[g]} P2.000 = {c['P2.000']}, P2.089 = {c['P2.089']}" for g, c in new.items()),
                 f"The position gain may be at most a quarter of the speed gain [5.6]: target {target}, equal on all axes in the end "
                 f"[5.8.3]; at most a factor of {de(step)} up per round.",
-                {d: new[g] for g in GROUPS for d in GROUPS[g]}, "xy", on_trouble=mark)
+                {d: new[g] for g in self.groups for d in self.groups[g]}, "xy", on_trouble=mark)
             if r is None:
                 self.note("Position loop: the next step caused trouble, so the last clean value stays.", s)
                 return
+
+    # ---- one axis alone (Z)
+
+    def position_solo(self, g):
+        """Position gain to a quarter of the speed gain [5.6], command response to the wanted lag or, without one, like the position gain."""
+        s, L, tol = "POSITION", self.L, 0.2
+        for _ in range(40):
+            t = lag(self.ensure(s, g, 1, f"Record program {g}", "There is no recording with the present values yet.")[-1]["m"], g)
+            kpp, crg, cap = self.v(g, "P2.000"), self.v(g, "P2.089"), self.caps[g]
+            top = max(1, min(down(self.v(g, "P2.004") / L["kvp_kpp_ratio"]), LEAD["high"]["P2.000"], cap.get("P2.000", math.inf) - 1))
+            k = min(max(kpp, top), max(kpp + 1, down(kpp * L["position_step"])))
+            want = crg
+            if self.two_dof():
+                goal = k if not self.target else crg if abs(t - self.target) <= tol or t <= 0 else max(1, half_up(crg * t / self.target))
+                want = min(goal, max(crg + 1, down(crg * L["p2089_step"])), max(1, down(k * L["p2089_kpp_max"])), L["p2089_max"], cap.get("P2.089", math.inf) - 1)
+            if (k, want) == (kpp, crg):
+                break
+            r = self.try_change(
+                s, f"{NAME[g]}: P2.000 = {k}, P2.089 = {want}",
+                f"The position gain may be at most a quarter of the speed gain [5.6]. Lag now {de(t)} ms"
+                + (f", wanted {de(self.target)} ms so that Z fits X and Y." if self.target else "."), self.both(g, {"P2.000": k, "P2.089": want}), g,
+                on_trouble=lambda: self.cap(g, "P2.000" if k > kpp else "P2.089", k if k > kpp else want))
+            if r is None:
+                self.note("Position loop: the next step caused trouble, so the last clean value stays.", s)
+                break
+
+    def finish_solo(self, g):
+        """End of a session for one axis: check with long strokes, then done."""
+        if not self.lead:
+            self.position_solo(g)
+        s = "VALIDATE"
+        lo, hi = SOLO_LARGE[g]
+        self.ensure(s, g, 1, f"Record program {g}", "There is no recording with the present values yet.")
+        large = self.gate(s, "large", ["run", "skip"], "Decision: check with long strokes", f"The short strokes are clean. So far {NAME[g]} only moved in the upper part.",
+                          [f"run: check the same values between {NAME[g]}{hi} and {NAME[g]}{lo} (machine coordinates), with its own approval. Nothing may be in the way of the spindle down to {NAME[g]}{lo - 10}.",
+                           "skip: stop here. Whether it is just as good further down stays open."])
+        if large == "run":
+            self.ensure(s, f"{g}_large", 1, f"{NAME[g]} with long strokes", "The same values as with short strokes. Shows whether the axis also stays calm on long travel.")
+        t, checks = lag(self.clean(g)[-1]["m"], g), []
+        text = f"Lag of {NAME[g]}: {de(t)} ms"
+        off = self.target and abs(t - self.target) > SOLO_LAG
+        if self.target:
+            text += f", wanted {de(self.target)} ms" + (f". The difference shifts the path in 3D surfaces, at 6 m/min by {de(100 * abs(t - self.target), 0)} µm on a 45° slope between passes "
+                                                         "in opposite directions" if off else "")
+        else:
+            checks.append("No wanted lag was given. For 3D surfaces Z must lag like X and Y: compare with their last recording, then adapt P2.089.")
+        if self.ff_untried():
+            checks.append("Feed-forward P2.002 was never tried above 0 in this session.")
+        step = make_step(s, "DONE", "Finished" + (", lag not reached" if off else ""), text + ".", checks=checks + [
+            f"Save the values permanently: ./write_params.py save {g} --write", f"In the drive software, save the parameters of {NAME[g]} to a file.",
+            "Switch the machine off and on once and check that the axis holds its position."] + self.solo_summary())
+        while True:
+            self.idle(step, safe=True)
+
+    def solo_summary(self):
+        return [f"Claude proposed {len(self.verdicts)} changes, {sum(v['clean'] for v in self.verdicts)} of them ran cleanly."] if self.verdicts else []
 
     # ---- contour part, may run again after a new goal
 
@@ -1221,7 +1300,7 @@ class Run:
             r = self.xy()
             if self.matched == self.cur:
                 return r
-            t = {g: lag(r["m"], g) for g in GROUPS}
+            t = {g: lag(r["m"], g) for g in self.groups}
             d = abs(t["x"] - t["y"])
             if full == 3:
                 self.note(f"The lag difference of {de(d, 2)} ms remains after three rounds (allowed {de(tol, 2)} ms).", s)
@@ -1265,28 +1344,28 @@ class Run:
             sc, item = self.score(self.match())
             if sc <= 1 or not may_raise:
                 return
-            f = min([L["p2089_step"]] + [self.crg_cap(g) / self.v(g, "P2.089") for g in GROUPS])
+            f = min([L["p2089_step"]] + [self.crg_cap(g) / self.v(g, "P2.089") for g in self.groups])
             if f < 1 + gain:
                 return
             old = snap(self.cur)
-            new = {g: max(1, down(self.v(g, "P2.089") * f)) for g in GROUPS}
-            if all(new[g] <= self.v(g, "P2.089") for g in GROUPS):
+            new = {g: max(1, down(self.v(g, "P2.089") * f)) for g in self.groups}
+            if all(new[g] <= self.v(g, "P2.089") for g in self.groups):
                 return
 
             def mark(new=new):
-                for g in GROUPS:
+                for g in self.groups:
                     self.cap(g, "P2.089", new[g])
             r = self.try_change(
                 s, f"Raise P2.089: X {new['x']}, Y1 and Y2 {new['y']}",
                 f"Goal not reached yet: {self.worst(item)}. Less lag on all axes makes circles more accurate.",
-                {d: {"P2.089": new[g]} for g in GROUPS for d in GROUPS[g]}, "xy", on_trouble=mark)
+                {d: {"P2.089": new[g]} for g in self.groups for d in self.groups[g]}, "xy", on_trouble=mark)
             if r is None:
                 return
             after, _i = self.score(self.match())
             if after > sc * (1 + gain):
                 mark()
                 self.set(s, "Set P2.089 back", f"The contour got worse: before {de(100 * sc, 0)} %, now "
-                         f"{de(100 * after, 0)} % of the goal.", {d: {"P2.089": old[d]["P2.089"]} for d in DRIVES})
+                         f"{de(100 * after, 0)} % of the goal.", {d: {"P2.089": old[d]["P2.089"]} for d in self.drives})
                 return
 
     def moves(self):
@@ -1303,14 +1382,14 @@ class Run:
     def friction(self):
         """[5.8.3.3]. Returns True if anything was changed for good."""
         s, L, before = "FRICTION", self.L, snap(self.cur)
-        for g in GROUPS:
+        for g in self.groups:
             for _ in range(60):
                 q = quad(self.xy(s)["m"], g, self.goals)
                 if q <= L["quadrant_um"]:
                     if q < -L["quadrant_um"]:
                         self.note(f"{NAME[g]}: the path is pulled inwards at the reversal ({de(q)} µm).", s)
                     break
-                fr = [self.last(g)["m"]["axes"][d]["friction_pct"] for d in GROUPS[g]]
+                fr = [self.last(g)["m"]["axes"][d]["friction_pct"] for d in self.groups[g]]
                 fr = sum(fr) / len(fr)
                 cur = self.v(g, "P1.062")
                 top = min(L["friction_max_pct"], down(fr), self.caps[g].get("P1.062", math.inf) - 1)
@@ -1334,11 +1413,11 @@ class Run:
             return
         r = self.moves()
         if r:
-            for g in GROUPS:
-                if self.v(g, "P1.062") != before[GROUPS[g][0]]["P1.062"]:
+            for g in self.groups:
+                if self.v(g, "P1.062") != before[self.groups[g][0]]["P1.062"]:
                     self.cap(g, "P1.062", self.v(g, "P1.062"))
             self.set(s, "Take the friction compensation back", "; ".join(r["trouble"]) + f" (recording {r['n']}).",
-                     {d: {"P1.062": before[d]["P1.062"]} for d in DRIVES})
+                     {d: {"P1.062": before[d]["P1.062"]} for d in self.drives})
             self.verify(s)
 
     def verify(self, stage):
@@ -1360,7 +1439,7 @@ class Run:
             # overshoot alone is a matter of the command response; everything else also of the position loop
             both = r["abort"] or any("overshoot" not in t for t in r["trouble"])
             ch = {}
-            for g in GROUPS:
+            for g in self.groups:
                 self.cap(g, "P2.089", self.v(g, "P2.089"))
                 vals = {"P2.089": max(1, down(self.v(g, "P2.089") / f))}
                 if both:
@@ -1378,16 +1457,16 @@ class Run:
         tried = []
         now = -1 if self.two_dof() else self.cur["x"]["P2.002"]
         for pfg in [p for p in L["ff_steps_pct"] if p > now and p < self.caps["x"].get("P2.002", math.inf)]:
-            kpp = min(self.cur[d]["P2.000"] for d in DRIVES)      # without 2DOF it must be the same everywhere [5.8.3]
+            kpp = min(self.cur[d]["P2.000"] for d in self.drives)      # without 2DOF it must be the same everywhere [5.8.3]
 
             def mark(pfg=pfg):
-                for g in GROUPS:
+                for g in self.groups:
                     self.cap(g, "P2.002", pfg)
             r = self.try_change(
                 s, f"2DOF off, feed-forward P2.002 = {pfg} %",
                 f"Without 2DOF the lag is about (1 - P2.002) / P2.000 = {de(10 * (100 - pfg) / kpp)} ms on all axes.",
                 {d: {"P2.094": self.cur[d]["P2.094"] & ~TWO_DOF, "P2.026": self.cur[d]["P2.006"], "P2.007": 0, "P2.002": pfg,
-                     "P2.000": kpp} for d in DRIVES},
+                     "P2.000": kpp} for d in self.drives},
                 "xy", on_trouble=mark)
             if r is None:
                 break
@@ -1400,16 +1479,16 @@ class Run:
             if sc >= best0:
                 break
             self.set(s, f"Best feed-forward P2.002 = {vals['x']['P2.002']} %", f"Largest contour error with it: {de(100 * sc, 0)} % of the goal.",
-                     {d: {p: vals[d][p] for p in names} for d in DRIVES})
+                     {d: {p: vals[d][p] for p in names} for d in self.drives})
             r = self.moves()
             if not r:
                 return True
-            for g in GROUPS:
+            for g in self.groups:
                 self.cap(g, "P2.002", vals["x"]["P2.002"])
             self.note(f"P2.002 = {vals['x']['P2.002']} % rejected: " + "; ".join(r["trouble"]), s)
             tried = [t for t in tried if t[1]["x"]["P2.002"] < vals["x"]["P2.002"]]
         moved = self.set(s, "Back to the values before the attempt", "Feed-forward was no better than the setting before.",
-                         {d: {p: start[d][p] for p in names} for d in DRIVES})
+                         {d: {p: start[d][p] for p in names} for d in self.drives})
         if moved and self.recs[-1]["trouble"]:
             self.verify(s)
         return False
@@ -1418,7 +1497,7 @@ class Run:
 
     def lead_range(self, g, part):
         """{param: [low, high]} for the next step of this group."""
-        L, b, c, out = LEAD, self.cur[GROUPS[g][0]], self.caps[g], {}
+        L, b, c, out = LEAD, self.cur[self.groups[g][0]], self.caps[g], {}
         names = LEAD_AXIS + (("P1.062",) if part == "xy" else ())
         if part == "xy":
             names += ("P2.091", "P2.092") if self.two_dof() else ("P2.002", "P2.026")
@@ -1442,7 +1521,7 @@ class Run:
             elif p in ("P2.000", "P2.002"):
                 top = min(top, c.get(p, math.inf) - 1)
             elif p == "P1.062":
-                fr = [self.last(g)["m"]["axes"][d]["friction_pct"] for d in GROUPS[g]]
+                fr = [self.last(g)["m"]["axes"][d]["friction_pct"] for d in self.groups[g]]
                 top = min(self.L["friction_max_pct"], max(0, down(sum(fr) / len(fr))), c.get(p, math.inf) - 1)
             elif p == "P1.037":
                 m = self.measured_inertia(g)
@@ -1453,13 +1532,13 @@ class Run:
         return out
 
     def measured_inertia(self, g):
-        ax = [self.last(g)["m"]["axes"][d] for d in GROUPS[g]]
+        ax = [self.last(g)["m"]["axes"][d] for d in self.groups[g]]
         return sum(a["inertia_ratio"] for a in ax) / len(ax) if all(a.get("inertia_ok") for a in ax) else None
 
     def rule_proposal(self, part):
         """What the fixed rules would do now: they run on a copy up to their first request."""
         c = copy.copy(self)
-        c.cur, c.given, c.caps, c.timeline = snap(self.cur), {d: set() for d in DRIVES}, copy.deepcopy(self.caps), []
+        c.cur, c.given, c.caps, c.timeline = snap(self.cur), {d: set() for d in self.drives}, copy.deepcopy(self.caps), []
         c.recs, c.pool, c.log, c.i, c.lead, c.goal_flag = list(self.recs), [], [], 0, False, False
         try:
             if part == "xy":
@@ -1468,6 +1547,8 @@ class Run:
             else:
                 c.inertia(part)
                 c.speed(part)
+                if c.solo:
+                    c.position_solo(part)
         except Pending as p:
             if p.step["kind"] == "SET":
                 return {k: p.step[k] for k in ("title", "reason", "set")}
@@ -1476,21 +1557,23 @@ class Run:
         return {"title": "change nothing more", "reason": "By the fixed rules this part is finished.", "set": {}}
 
     def lead_step(self, part, proven, failed, rounds, bad):
-        groups = tuple(GROUPS) if part == "xy" else (part,)
+        groups = tuple(self.groups) if part == "xy" else (part,)
         now, open_ = self.clean(part)[-1], []
         for g in groups:
             m, v = self.measured_inertia(g), self.v(g, "P1.037")
             if part != "xy" and m is not None and abs(v - m) > LEAD["inertia"] * (1 + m):
                 open_.append(f"P1.037 = {show('P1.037', v)} is still too far from the measured inertia {de(m)}.")
-        if part == "xy" and self.ff_untried():
-            open_.append("This session is meant to try feed-forward, but there is no XY recording with P2.002 above 0 yet.")
+        if part in ("xy", self.solo) and self.ff_untried():
+            open_.append(f"This session is meant to try feed-forward, but there is no {part.upper()} recording with P2.002 above 0 yet.")
         names = tuple(dict.fromkeys(LEAD_AXIS + ("P1.062", "P2.026") + SAME + (FF_ONLY if self.ff else ())))
         lead = {"part": part, "round": rounds + 1, "rounds": LEAD["rounds"][part], "trouble_left": LEAD["trouble"] - bad, "recording": now["n"],
                 "two_dof": self.two_dof(), "base": {g: {p: self.v(g, p) for p in names} for g in groups},
                 "range": {g: self.lead_range(g, part) for g in groups},
                 "gain_max": {g: min(self.gain_cap(g), self.gm_cap(g), 1e9) for g in groups},
-                "proven": [r["n"] for r in proven], "failed": [{g: {p: f[GROUPS[g][0]][p] for p in names} for g in groups} for f in failed],
+                "proven": [r["n"] for r in proven], "failed": [{g: {p: f[self.groups[g][0]][p] for p in names} for g in groups} for f in failed],
                 "rule": self.rule_proposal(part), "open": open_}
+        if self.target:
+            lead["lag"] = self.target
         text = f"Round {rounds + 1} of at most {LEAD['rounds'][part]}. "
         if part == "xy":
             best = min(proven, key=lambda r: score(r["m"], self.goals)[0])
@@ -1499,6 +1582,8 @@ class Run:
             text += f"Largest error now {self.worst(item)}, that is {de(100 * sc, 0)} % of the goal; the best clean state is recording {best['n']}."
         else:
             text += "On a single axis, lag, overshoot, vibration and inertia count. Claude decides which values fit."
+            if self.target:
+                text += f" Wanted lag {de(self.target)} ms, now {de(lag(now['m'], part))} ms."
         return {**make_step("LEAD", "PROPOSE", f"Claude's proposal, {'X and Y together' if part == 'xy' else NAME[part]}", text,
                             checks=open_), "lead": lead}
 
@@ -1507,7 +1592,7 @@ class Run:
         if key == "error":
             return 100 * score(m, self.goals)[0] if m.get("contour") else None
         name, g = key.split("_")
-        v = [(m["axes"].get(d) or {}).get({"lag": "lag_ms", "overshoot": "overshoot_um", "vib": "vib_pct"}[name]) for d in GROUPS[g]]
+        v = [(m["axes"].get(d) or {}).get({"lag": "lag_ms", "overshoot": "overshoot_um", "vib": "vib_pct"}[name]) for d in self.groups[g]]
         return None if None in v else sum(v) / len(v) if name == "lag" else max(v)
 
     def go_to(self, stage, title, reason, values):
@@ -1517,7 +1602,7 @@ class Run:
                 return
             hop = {d: {p: v if p not in LEAD["up"] or v <= self.cur[d][p] else min(v, max(self.cur[d][p] + (0.1 if PARAMS[p][2] == "dec" else 1),
                                                                                           down(self.cur[d][p] * 1.25, 0.1 if PARAMS[p][2] == "dec" else 1)))
-                       for p, v in values[d].items()} for d in DRIVES}
+                       for p, v in values[d].items()} for d in self.drives}
             self.set(stage, title, reason, {d: {p: half_up(v * 10) / 10 if PARAMS[p][2] == "dec" else v for p, v in c.items()} for d, c in hop.items()})
 
     def lead_loop(self, part):
@@ -1538,7 +1623,7 @@ class Run:
             old = snap(self.cur)
             if e["what"] == "two_dof":
                 ch = {d: {"P2.094": self.cur[d]["P2.094"] | TWO_DOF} if e["two_dof"] else
-                      {"P2.094": self.cur[d]["P2.094"] & ~TWO_DOF, "P2.026": self.cur[d]["P2.006"], "P2.007": 0, "P2.002": 0} for d in DRIVES}
+                      {"P2.094": self.cur[d]["P2.094"] & ~TWO_DOF, "P2.026": self.cur[d]["P2.006"], "P2.007": 0, "P2.002": 0} for d in self.drives}
                 title = "2DOF " + ("on" if e["two_dof"] else "off, feed-forward begins at 0")
             else:
                 ch = {d: c for g, c in e["set"].items() for d in self.both(g, c)}
@@ -1557,8 +1642,8 @@ class Run:
                 continue
             bad += 1
             failed.append(snap(self.cur))
-            for g in GROUPS:
-                a, b = old[GROUPS[g][0]], self.cur[GROUPS[g][0]]
+            for g in self.groups:
+                a, b = old[self.groups[g][0]], self.cur[self.groups[g][0]]
                 raised = [p for p in b if p in LEAD["up"] | LEAD["add"] and b[p] > a[p]]
                 if b["P2.004"] * (1 + b["P1.037"]) > a["P2.004"] * (1 + a["P1.037"]):
                     self.cap(g, "gain", b["P2.004"] * (1 + b["P1.037"]))
@@ -1638,7 +1723,7 @@ class Run:
 
     def ff_untried(self):
         """A feed-forward session must at least have tried feed-forward before it ends."""
-        return self.ff and not any(r["program"] == "xy" and r["values"]["x"]["P2.002"] > 0 for r in self.recs)
+        return self.ff and not any(r["program"] == (self.solo or "xy") and r["values"][self.drives[0]]["P2.002"] > 0 for r in self.recs)
 
     def gate_goal(self, stage, sc, item):
         self.gate(stage, "goal", ["accept"], "Decision: goal not reached",
