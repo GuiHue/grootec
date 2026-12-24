@@ -23,7 +23,7 @@ _Status_: This is a work in progress, expect substantial changes over time. In o
 * Layout: `grootec.ini`, `lib/*.hal` (HAL, loaded in the order of [HAL] in the INI), `components/` (custom RT comp),
   `subroutines/` (Probe Basic macros + own remaps), `m_codes/` (user M-codes), `python/` (remap glue),
   `user_tabs/` (Probe Basic tabs, see docs/PROBE-BASIC.md), `sim/` (test without the machine), `archive/` (disabled Mesa-era carousel/MQL/console parts, not loaded),
-  `post/` (Fusion post block for the MQL, see docs/MQL.md).
+  `post/` (MQL patch for the Fusion post, see docs/MQL.md).
 * Debian 12 Bookworm with Preempt-rt kernel
 * EtherCAT: IgH master + linuxcnc-ethercat from https://linuxcnc-ethercat.github.io/apt/
 * GUI: QtPyVCP based Probe Basic from the repository.qtpyvcp.com apt repository

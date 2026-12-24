@@ -4,7 +4,9 @@
 # Before Dec 2026 the outputs were wired in archive/lib/post_console.hal only, so the pendant keys did nothing.
 
 net     program-start               or.program-run.out          halui.program.run
-net     program-pause               or.program-pause.out        halui.program.pause
+net     program-pause-key           or.program-pause.out
+# or.program-pause-mql adds the pump fault (lib/mql.hal)
+net     program-pause               or.program-pause-mql.out    halui.program.pause
 net     program-resume              or.program-resume.out       halui.program.resume
 net     program-stop                or.program-stop.out         halui.program.stop
 net     program-auto                or.auto.out                 halui.mode.auto

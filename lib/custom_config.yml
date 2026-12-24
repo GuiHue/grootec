@@ -86,10 +86,10 @@ settings:
   # MQL page (user_tabs/mql)
 
   mql.volume-manual:
-    description: MQL volume when no program volume is active
-    default_value: 50
+    description: MQL volume in ml/h when no program volume is active
+    default_value: 230
     min_value: 0
-    max_value: {{ ini.MQL.volume_max | default(175) }}
+    max_value: {{ ini.MQL.volume_max | default(800) }}
     persistent: true
 
   mql.prime-time:

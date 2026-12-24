@@ -3,6 +3,8 @@
 State: prepared and tested in the simulation (`sim/test_mql.py`). Nothing has run on the machine yet. The pump
 is locked (`[MQL]PUMP_RELEASED = 0`) until the motor data are entered.
 
+All volumes are in **ml/h**, true only after calibration.
+
 ## G-code
 
 | Code | Effect |
@@ -30,16 +32,35 @@ the program. FILL HOSE now also opens the fluid valve.
 3. Program volume from `M88 P` or `M67 E3`, times the override (0 to 200 %).
 4. Otherwise the manual volume, without override.
 
+Pump speed = ml/h / 3600 / `ML_PER_REV`. The first version had numbers without a unit, 0 to 175, at 0.01 rev/s
+each. At the assumed 0.127 ml/rev one old unit is 4.57 ml/h: flood 75 is 340, mist 25 is 115, the limit 175 is 800.
+
 The result is limited to `VOLUME_MAX`. At each start of the fluid the pump runs for the priming time of the page
 at `VOLUME_PRIME` at least, 0 s switches that off. AIR ONLY keeps the pump and fluid off while the program runs unchanged.
 All of this is in `components/mql.comp`; the page only sets requests, and M88 works without a GUI.
 
+## When the pump fails
+
+If a program wants fluid and the pump does not run (drive error, not ready, or still locked) for 0.5 s, the
+program is **paused**, with a message. Axes stop, spindle and air keep running. Fix it and resume, or resume at
+once to go on without fluid; it does not pause again for the same failure. To run a program dry on purpose, also
+with the locked pump, switch on AIR ONLY first. FILL HOSE never pauses.
+
+The pause goes through `halui.program.pause`, joined with the pendant's pause key in `or.program-pause-mql`.
+
 ## Fusion post processor
 
-`post/mql.cps` is a block, not a complete post. Paste it at the end of a copy of the LinuxCNC post.
-Flood and Mist give `M88 P..`, Air gives `M88 P0`, Disabled gives `M89`. The volume is a property of the
-operation, 0 means the default volume of the post. Fusion shows operation properties only when the setup has a
-machine definition that uses the post. Checked with `node post/test_mql.js`, not in Fusion.
+`post/linuxcnc-groot-mql.patch` changes Guido's own post (`linuxcnc.cps`, "LinuxCNC Groot XYYZA", revision
+44104). The post is Autodesk's and not in this repository. `patch --binary -p1 < linuxcnc-groot-mql.patch` applies it.
+
+- "MQL Flood Level" and "MQL Mist Level" are in ml/h now, 340 and 115 (the old 75 and 25).
+- New operation property "MQL volume" in ml/h, for flood and mist. 0 = the level of the post. Fusion shows
+  operation properties only when the setup has a machine definition that uses the post.
+- A new volume without a change of the coolant mode gives a new `M88 P`, without `M89` in between.
+- Unchanged: air `M7`, suction `M171`/`M172`. "Flood and mist" and "through tool" give `M8`, the manual volume.
+
+Programs posted before contain the old numbers and must be posted again: `M88 P75` now means 75 ml/h.
+Checked with `node post/test_mql.js linuxcnc.cps`, not in Fusion.
 
 ## Pump drive
 
@@ -50,13 +71,23 @@ after a restart.
 
 | Object | Meaning | Default of the terminal | Set here |
 |---|---|---|---|
-| 8010:01 | maximal current | 1500 mA | **missing**, type plate |
+| 8010:01 | maximal current | 1500 mA | **missing**, motor label |
 | 8010:02 | reduced current at standstill | 500 mA | **missing**, about half of the above |
 | 8010:03 | supply voltage | 24000 mV | 24000 mV |
 | 8010:04 | coil resistance, 0.01 Ohm | 100 | **missing**, data sheet or measured |
-| 8010:06 | full steps per revolution | 200 | 200, assumed (1.8 deg) |
+| 8010:06 | full steps per revolution | 200 | 200 (1.8 deg, KCM manual) |
 | 8012:01 | operation mode | automatic | 1, direct velocity |
 | 8012:05 | speed range | 1 | 1, 2000 full steps/s = 10 rev/s |
+
+Pump: Kamoer KCM, two-phase stepper, 24 V, coils black + green and red + blue. The manual (A/4) gives no phase
+current and no coil resistance. Its 36 W is not a phase current. The resistance can be measured across one
+coil with the motor unplugged. Delivery at 300 rpm with water, from the manual:
+
+| Tube | Inner x outer | ml/min | `ML_PER_REV` |
+|---|---|---|---|
+| 14# | 1.6 x 4.8 mm | 38 | 0.127 (set, not confirmed) |
+| 19# | 2.4 x 5.6 mm | 90 | 0.30 |
+| 16# | 3.2 x 6.4 mm | 160 | 0.53 |
 
 Source: Beckhoff [CoE parameters](https://infosys.beckhoff.com/content/1033/el70x1/2279537931.html) and
 [process data](https://infosys.beckhoff.com/content/1033/el70x1/2327893387.html).
@@ -76,12 +107,11 @@ when no other work on the axes is running.
    remove the comment marks. Restart, then compare with `ethercat upload -p 7 -t uint16 0x8010 1`.
 5. Set `PUMP_RELEASED = 1`. Hose end in a cup, hold FILL HOSE. Wrong direction: `DIRECTION = -1`.
 6. Motor hot after 10 minutes or losing steps: check current and resistance first, then `ACCEL`.
-7. Calibrate: run `M88 P100` for some minutes into a cup on a scale. With the wanted unit per hour,
-   `REV_PER_VOLUME` new = old x wanted / measured.
+7. Calibrate: set the tube's `ML_PER_REV`. Run `M88 P300` for 10 minutes into a cup on a scale, that should be
+   50 ml. `ML_PER_REV` new = old x measured / 50. For oil divide the grams by its density.
 
 ## Open questions
 
-- Motor: phase current, coil resistance, step angle.
-- Does DO1.0 (`DO-CNC-flood`) switch a fluid valve? If there is none, the output does nothing.
-- Unit of the volume. The old numbers (0 to 175, 0.01 rev/s each) have none; after calibration ml/h is possible.
-- Should a pump fault stop the program? Now there is a message and the air stays on.
+- Motor: phase current and coil resistance.
+- Which tube is in the pump?
+- Is a fluid valve connected to DO1 O1 (`DO-CNC-flood`, comment "MQL-FLOOD")? If not, the output does nothing.

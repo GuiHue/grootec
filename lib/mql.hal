@@ -8,7 +8,7 @@
 setp    mql.pump-released           [MQL]PUMP_RELEASED
 setp    mql.volume-max              [MQL]VOLUME_MAX
 setp    mql.volume-prime            [MQL]VOLUME_PRIME
-setp    mql.rev-per-volume          [MQL]REV_PER_VOLUME
+setp    mql.ml-per-rev              [MQL]ML_PER_REV
 setp    mql.accel                   [MQL]ACCEL
 setp    mql.direction               [MQL]DIRECTION
 
@@ -22,6 +22,13 @@ net     mql-mist-request            iocontrol.0.coolant-mist    => mql.mist
 net     mql-volume-program          motion.analog-out-03        => mql.volume-program
 # lib/io.hal already links digital-out-05 to this (otherwise unused) signal
 net     motion-digitial-out-05      => mql.program-select
+
+# ---------- pump fails while a program wants fluid: pause it ----------
+# Joined here with the pause key of pendant and panel (or.program-pause, lib/console.hal)
+# emc-auto: halui.program.is-running, named in another file
+net     emc-auto                    => mql.program-running
+net     mql-program-pause           mql.program-pause           => or.program-pause-mql.in1
+net     program-pause-key           => or.program-pause-mql.in0
 
 # ---------- valves (outputs are linked in lib/io.hal) ----------
 net     DO-CNC-mist                 <= mql.air-valve

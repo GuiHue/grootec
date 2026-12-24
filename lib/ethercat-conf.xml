@@ -17,7 +17,9 @@
            terminal's position counter, so after a LinuxCNC restart the pump could run to the old position.
            A pump needs a speed. PDOs: "Velocity control" of the Beckhoff documentation.
 
-           MOTOR DATA ARE MISSING. The terminal's defaults are 1500 mA running / 500 mA reduced, which can
+           Pump: Kamoer KCM, two-phase stepper, 1.8 deg, 24 V. Coils: black + green, red + blue.
+           Its manual has no phase current and no coil resistance (36 W is not a phase current).
+           THESE TWO ARE MISSING. The terminal's defaults are 1500 mA running / 500 mA reduced, which can
            destroy a small motor. Enter the values of the type plate below, remove the comment marks, and only
            then set [MQL]PUMP_RELEASED = 1. sdoDataRaw is little endian, e.g. 1000 mA = 0x03E8 = "E8 03".
       <sdoConfig idx="8010" subIdx="1"><sdoDataRaw data="?? ??"/></sdoConfig>   maximal current, mA per phase
@@ -25,7 +27,7 @@
       <sdoConfig idx="8010" subIdx="4"><sdoDataRaw data="?? ??"/></sdoConfig>   coil resistance, 0.01 Ohm
       -->
       <sdoConfig idx="8010" subIdx="3"><sdoDataRaw data="C0 5D"/></sdoConfig>   <!-- nominal voltage 24000 mV -->
-      <sdoConfig idx="8010" subIdx="6"><sdoDataRaw data="C8 00"/></sdoConfig>   <!-- 200 full steps per rev (1.8 deg) -->
+      <sdoConfig idx="8010" subIdx="6"><sdoDataRaw data="C8 00"/></sdoConfig>   <!-- 200 full steps per rev, KCM manual: 1.8 deg -->
       <sdoConfig idx="8012" subIdx="1"><sdoDataRaw data="01"/></sdoConfig>      <!-- direct velocity; the old driver left "position" -->
       <sdoConfig idx="8012" subIdx="5"><sdoDataRaw data="01"/></sdoConfig>      <!-- speed range 2000 full steps/s = 10 rev/s -->
       <syncManager idx="2" dir="out">

@@ -36,13 +36,14 @@ pin in bit force_manual         "ignore the program volume";
 pin in bit air_only             "never feed fluid, air as requested";
 pin in bit purge                "fill the hose: fluid at volume-max while held";
 pin in float prime_time         "seconds at volume-prime (or more) when fluid starts";
+pin in bit program_running      "interpreter runs a program or MDI line";
 pin in bit fault_reset          "rising edge resets the pump drive";
 
 // ---- set-up ----
 pin in bit pump_released        "set only when motor data are entered in lib/ethercat-conf.xml";
-pin in float volume_max = 175;
-pin in float volume_prime = 150;
-pin in float rev_per_volume = 0.01  "pump rev/s per unit of volume";
+pin in float volume_max = 800   "ml/h, all volumes are in ml/h";
+pin in float volume_prime = 680;
+pin in float ml_per_rev = 0.127 "what the pump delivers per revolution, depends on the tube";
 pin in float accel = 10         "pump acceleration in rev/s^2";
 pin in float direction = 1      "negative turns the pump the other way";
 
@@ -63,6 +64,7 @@ pin out bit program_active      "the volume comes from the program";
 pin out bit priming;
 pin out bit pump_running;
 pin out bit fault               "fluid was requested but the pump does not run";
+pin out bit program_pause       "pulse: the program asked for fluid and there is none";
 
 variable int old_select;
 variable int old_flood;
@@ -74,6 +76,8 @@ variable double off_timer;
 variable double prime_timer;
 variable double wait_timer;
 variable double reset_timer;
+variable double dry_timer;
+variable double pause_timer;
 variable double speed;
 
 function _;
@@ -92,11 +96,14 @@ function _;
 #define priming_set(v)        (priming = (v))
 #define pump_running_set(v)   (pump_running = (v))
 #define fault_set(v)          (fault = (v))
+#define program_pause_set(v)  (program_pause = (v))
 #endif
 
 #define PROGRAM_HOLD  0.5   /* s, flood off this long forgets the program volume */
 #define READY_TIMEOUT 2.0   /* s, drive enabled but not ready */
 #define RESET_PULSE   0.1   /* s */
+#define DRY_TIME      0.5   /* s, a drive reset by M88 may clear the error first */
+#define PAUSE_PULSE   0.5   /* s, halui looks at its pins only every few 10 ms */
 
 /* also turns NaN into 0 */
 static double clamp0(double v, double max) {
@@ -154,7 +161,7 @@ FUNCTION(_) {
   }
 
   /* ---- pump speed with ramp ---- */
-  if (run && drive_ready) target = vol * rev_per_volume;
+  if (run && drive_ready && ml_per_rev > 0.0) target = vol / 3600.0 / ml_per_rev;
   step = accel * dt;
   if (speed < target) speed = (speed + step < target) ? speed + step : target;
   else speed = (speed - step > target) ? speed - step : target;
@@ -166,6 +173,17 @@ FUNCTION(_) {
   is_fault = drive_error || (fluid && (!pump_released || wait_timer > READY_TIMEOUT));
   if (is_fault && !old_fault && pump_released)
     rtapi_print_msg(RTAPI_MSG_ERR, "MQL: pump drive %s, no fluid\n", drive_error ? "error" : "not ready (24 V on the power contacts?)");
+
+  /* ---- never cut dry unnoticed: pause the program once per failure ---- */
+  if (is_fault && flood && fluid) {
+    if (dry_timer < DRY_TIME && program_running) {
+      dry_timer += dt;
+      if (dry_timer >= DRY_TIME) pause_timer = PAUSE_PULSE;
+    }
+  } else {
+    dry_timer = 0.0;
+  }
+  if (pause_timer > 0.0) pause_timer -= dt;
 
   /* ---- drive reset: on request, and when fluid is started while the error is still there ---- */
   if ((fault_reset && !old_reset) || (fluid && !old_fluid && drive_error)) reset_timer = RESET_PULSE;
@@ -182,6 +200,7 @@ FUNCTION(_) {
   priming_set(prime_now);
   pump_running_set(speed > 0.0);
   fault_set(is_fault);
+  program_pause_set(pause_timer > 0.0);
 
   old_fluid = fluid;
   old_fault = is_fault;

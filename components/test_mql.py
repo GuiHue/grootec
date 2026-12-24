@@ -17,6 +17,9 @@ addf mql t
 setp mql.volume-manual 40
 setp mql.prime-time 0
 setp mql.pump-released 1
+setp mql.volume-max 175
+setp mql.volume-prime 150
+setp mql.ml-per-rev 0.02777777778
 start
 """
 failed = 0
@@ -99,8 +102,19 @@ def tests():
     put(prime_time=0, machine_on=0)
     check("E-stop: all off at once", velocity=0, air_valve=0, fluid_valve=0, drive_enable=0)
 
-    put(machine_on=1, drive_error=1)
+    put(0.7, machine_on=1, drive_error=1)
     check("drive error: no pump, fault, air stays on", velocity=0, drive_enable=0, fault=1, air_valve=1)
+    check("no program: nothing to pause", program_pause=0)
+    put(0.3, program_running=1)
+    check("no pause yet", program_pause=0)
+    put(0.4)
+    check("program without fluid is paused", program_pause=1)
+    put(0.9)
+    check("only once, so it can be resumed dry", program_pause=0)
+    put(air_only=1)
+    put(0.7, air_only=0, purge=1, flood=0)
+    check("filling the hose never pauses", program_pause=0)
+    put(purge=0, flood=1, program_running=0)
     put(0.03, fault_reset=1)
     check("fault reset pulse", drive_reset=1)
     put(0.2, fault_reset=0, drive_error=0)

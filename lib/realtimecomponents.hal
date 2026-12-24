@@ -18,7 +18,7 @@ loadrt  timedelay                           names=timedelay.conecleaning,timedel
 loadrt  mux8                                names=mux8.atcstatusled
 loadrt  not                                 names=not.atcledslow,not.spindleinhibit,not.estop,not.pdntestop,not.pbtime,not.spindleon,not.spindlehold,not.spindlerunning,not.drawbarrequest
 loadrt  and2                                names=and.atcledslow,and.atcdb,and.tlsactivation,and.3Dprobeactivation,and.spindleatspeed
-loadrt  or2                                 names=or.program-run,or.program-pause,or.probe,or.auto,or.program-stop,or.program-resume,or.spindle-auto-drawbar,or.spindle-auto-cone-clean,or.spindlebusy
+loadrt  or2                                 names=or.program-run,or.program-pause,or.program-pause-mql,or.probe,or.auto,or.program-stop,or.program-resume,or.spindle-auto-drawbar,or.spindle-auto-cone-clean,or.spindlebusy
 loadrt  conv_bit_float                      names=conv_bit_float.spindleinhibit,conv_bit_float.atcstatusled-slow,conv_bit_float.spindleinhibitnot
 loadrt  conv_float_u32                      names=conv_flu32.atcstatusledout
 loadrt  conv_s32_float                      names=conv-s32-float.atc-pocket
@@ -45,6 +45,7 @@ addf    motion-controller servo-thread
 addf    or.program-run                      servo-thread
 addf    or.program-stop                     servo-thread
 addf    or.program-pause                    servo-thread
+addf    or.program-pause-mql                servo-thread
 addf    or.probe                            servo-thread
 addf    or.auto                             servo-thread
 addf    or.program-resume                   servo-thread

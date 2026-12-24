@@ -363,7 +363,7 @@
     <string notr="true">color: white; font: 15pt "Bebas Kai";</string>
    </property>
    <property name="text">
-    <string>VOLUME NOW</string>
+    <string>VOLUME NOW, ML/H</string>
    </property>
    <property name="alignment">
     <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
@@ -401,7 +401,7 @@
     <string notr="true">color: white; font: 15pt "Bebas Kai";</string>
    </property>
    <property name="text">
-    <string>PROGRAMMED (M88 P)</string>
+    <string>PROGRAMMED (M88 P), ML/H</string>
    </property>
    <property name="alignment">
     <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
@@ -593,7 +593,7 @@ QSlider::handle:horizontal { width: 56px; margin: -22px 0; background: white; bo
     <string notr="true">color: white; font: 16pt "Bebas Kai";</string>
    </property>
    <property name="text">
-    <string>MANUAL VOLUME (M8 WITHOUT M88)</string>
+    <string>MANUAL VOLUME IN ML/H (M8 WITHOUT M88)</string>
    </property>
    <property name="alignment">
     <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
@@ -633,7 +633,7 @@ QSlider::sub-page:horizontal { background: rgb(90, 91, 239); border-radius: 8px;
 QSlider::handle:horizontal { width: 56px; margin: -22px 0; background: white; border: 2px solid black; border-radius: 8px; }</string>
    </property>
    <property name="maximum">
-    <number>175</number>
+    <number>800</number>
    </property>
    <property name="pageStep">
     <number>5</number>

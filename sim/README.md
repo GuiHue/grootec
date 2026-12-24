@@ -12,7 +12,7 @@ Needs LinuxCNC 2.9, QtPyVCP and Probe Basic. The script works on a copy in `/tmp
 
     sim/run.sh                     # start
     sim/test_config.py             # second terminal: stop chain, spindle lock, program keys (about 1 min)
-    sim/test_mql.py                # second terminal: M7/M8/M88/M89, pump lock, pump error (about 30 s)
+    sim/test_mql.py                # second terminal: M7/M8/M88/M89, pump lock, pump error, pause (about 45 s)
     halcmd setp sim.DI2.din-1 0    # play yourself: no tool in the spindle
 
 | Pin | Meaning |
