@@ -77,7 +77,7 @@ class Preload(unittest.TestCase):
     def test_every_program_parks_after_the_recording(self):
         for program in runner.REACH:
             text = runner.program_file(program).read_text()
-            if "z" in runner.axes(program):
+            if runner.solo(program):
                 self.assertEqual(text[text.index("M68 E1 Q0"):].split("\n"), ["M68 E1 Q0", "M2", ""], program)
                 continue
             tail = [ln for ln in text[text.index("M68 E1 Q0"):].splitlines() if ln and not ln.startswith("(")]

@@ -26,15 +26,18 @@ MOTOR = "1.27:0.277e-4"
 WHY = ("--see", "finding", "--cause", "cause", "--why", "why", "--after", "after")
 
 
-class Z(unittest.TestCase):
+class Solo(unittest.TestCase):
+    """What the tests of one axis alone need, without tests of its own."""
+    axis, mode = "z", "2dof"
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.dir, self.n, self.plant = Path(tmp.name), 0, {}
+        self.dir, self.n, self.plant, self.gates = Path(tmp.name), 0, {}, []
         self.enterContext(mock.patch.dict(os.environ, {"TUNE_SESSIONS": str(self.dir / "sessions"), "TOOLCRIB_CONFIG": str(self.dir / "none")}))
         import tune
         self.tune = importlib.reload(tune)
-        self.p = sim.default_params("z")["z"]
+        self.p = sim.default_params(self.axis)[self.axis]
 
     def cli(self, *a, code=0):
         out = io.StringIO()
@@ -49,37 +52,38 @@ class Z(unittest.TestCase):
     def record(self, program, **plant):
         self.n += 1
         f = self.dir / f"rec{self.n}.csv"
-        return sim.simulate(program, {"z": self.p}, {"z": {**self.plant, **plant}}, self.n, f)
+        return sim.simulate(program, {self.axis: self.p}, {self.axis: {**self.plant, **plant}}, self.n, f)
 
     def follow(self, stop=("PROPOSE", "STOP", "WAIT", "DONE")):
         for _ in range(120):
             s = self.next()
             if s["kind"] in stop:
                 return s
-            self.assertLessEqual(set(s["set"]), {"z"})
+            self.assertLessEqual(set(s["set"]), {self.axis})
             if s["kind"] == "READ":
-                self.cli("params", "z", *[f"{k}={engine.show(k, v)}" for k, v in self.p.items() if k in engine.names(self.mode)])
+                self.cli("params", self.axis, *[f"{k}={engine.show(k, v)}" for k, v in self.p.items() if k in engine.names(self.mode, self.axis)])
             elif s["kind"] == "SET":
                 self.cli("plan")
-                self.p.update({k: v[1] for k, v in s["set"]["z"].items()})
-                self.cli("params", "z", *[f"{k}={engine.show(k, v[1])}" for k, v in s["set"]["z"].items()])
+                self.p.update({k: v[1] for k, v in s["set"][self.axis].items()})
+                self.cli("params", self.axis, *[f"{k}={engine.show(k, v[1])}" for k, v in s["set"][self.axis].items()])
             elif s["kind"] == "GATE":
-                self.assertEqual(s["gate"]["name"], "large")
-                self.cli("approve", "large", "run")
+                self.gates.append(s["gate"]["name"])
+                self.cli("approve", s["gate"]["name"], s["gate"]["choices"][0])
             else:
                 self.assertEqual(s["kind"], "RECORD")
                 self.cli("plan")
                 self.cli("add", self.record(s["record"]), "--noise", "no")
         self.fail("no end")
 
-    mode = "2dof"
 
+class Z(Solo):
     def test_fixed_rules(self):
         self.cli("new", "z1", "--axis", "z", "--rules", "--lag", 11, "--motor", MOTOR)
         self.p["P1.037"] = 12.0                                  # wrong on purpose
         s = self.follow()
         self.assertEqual((s["kind"], s["title"]), ("DONE", "Finished"), s["reason"])
         self.assertAlmostEqual(self.p["P1.037"], 24.0, delta=4.5)
+        self.assertEqual(self.gates, ["bearing", "large"])                  # each asked once
         self.assertIn("save z", " ".join(s["checks"]))
         text = self.cli("status")
         self.assertIn("Up / down", text)
@@ -114,6 +118,16 @@ class Z(unittest.TestCase):
         self.cli("propose", "--done", "--reason", "enough")
         self.assertEqual(self.follow()["kind"], "DONE")
         self.assertIn("no difference", self.cli("replay"))
+
+    def test_bearing_comes_before_the_first_run(self):
+        self.cli("new", "z1", "--axis", "z")
+        s = self.follow(("GATE", "RECORD"))
+        self.assertEqual((s["kind"], s["gate"]["name"]), ("GATE", "bearing"))
+        text = self.cli("next")
+        self.assertIn("support the spindle", text)
+        self.assertIn("approve bearing done", text)
+        self.cli("approve", "bearing", "done")
+        self.assertEqual(self.next()["kind"], "RECORD")
 
     def test_feedforward(self):
         self.mode = "feedforward"

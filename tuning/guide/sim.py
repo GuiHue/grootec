@@ -32,16 +32,16 @@ import numpy as np
 AXES = ("x", "y1", "y2")
 COLS = ["sample", "prog", "ver", "seg"] + [f"{a}_{c}" for a in AXES
                                            for c in ("pos_cmd", "pos_fb", "ferr_drive", "vel_rpm", "torque_pct")]
-SOLO = ("z",)                            # recorded alone
-PROGRAMS = {"x": 1, "y": 2, "xy": 3, "validate": 4, "x_large": 5, "y_large": 6, "z": 7, "z_large": 8, "play": 20}
+SOLO = ("z", "a")                            # recorded alone
+PROGRAMS = {"x": 1, "y": 2, "xy": 3, "validate": 4, "x_large": 5, "y_large": 6, "z": 7, "z_large": 8, "a": 9, "a_large": 10, "play": 20}
 VERSION = 2
 MS = 1e-3
 SUB = 4                                  # inner steps per ms
 DT = MS / SUB
-UPR = {"x": 440 / 56, "y1": 10.0, "y2": 10.0, "z": 200 / 52}     # mm per motor rev
+UPR = {"x": 440 / 56, "y1": 10.0, "y2": 10.0, "z": 200 / 52, "a": 9.0}     # mm per motor rev, A: deg
 ACC = (1000.0, 750.0)                    # mm/s^2, X and Y
-ACC_Z = 1250.0
-OFFSET = {"x": 0.5, "y1": 1.285, "y2": 0.1, "z": 1.5}       # mm, motor - machine coordinates
+ACC_SOLO = {"z": 1250.0, "a": 5000.0}
+OFFSET = {"x": 0.5, "y1": 1.285, "y2": 0.1, "z": 1.5, "a": 1.0}       # mm, motor - machine coordinates
 TRATED, JM = 1.27, 0.277e-4              # Nm, kg m^2
 CMD_DELAY, FB_DELAY = 3, 1               # samples; one of them is the row itself, so LinuxCNC sees 3 ms more lag than the drive
 DST_SHARE = 0.4                          # effect of P2.026 as bandwidth of a disturbance observer, assumed
@@ -61,7 +61,9 @@ def default_params(solo=None):
          "P2.023": 546, "P2.024": 40, "P2.031": 25}
     y = {**rest, "P1.037": 3.2, "P2.000": 40, "P2.004": 163, "P2.006": 26, "P2.089": 30, "P2.025": 4.8, "P2.049": 4.8}
     z = {**y, "P1.037": 24.7, "P2.000": 59, "P2.004": 157, "P2.006": 25, "P2.089": 59}      # P2.004 and P2.006 assumed
-    return {"z": z} if solo else {"x": x, "y1": y, "y2": dict(y)}
+    a = {**rest, "P1.037": 1.0, "P2.000": 35, "P2.004": 200, "P2.006": 40, "P2.025": 0.2, "P2.002": 0, "P2.032": 0,            # assumed
+         "P2.031": 1, "P2.049": 0.0, "P2.089": 1, "P2.090": 500, "P2.091": 0, "P2.092": 0, "P2.094": 0}                   # not in an ASDA-A2, see engine.ABSENT
+    return {solo: {"z": z, "a": a}[solo]} if solo else {"x": x, "y1": y, "y2": dict(y)}
 
 
 def default_plant():
@@ -78,6 +80,7 @@ def default_plant():
         "y1": y, "y2": dict(y),
         # everything about Z is assumed, the motor is taken to be the same as on X; gravity_pct = torque that only holds the spindle
         "z": {**y, "ratio": 24.0, "coulomb_pct": 8.0, "res_hz": 210.0, "gravity_pct": 25.0},
+        "a": {**y, "ratio": 2.0, "coulomb_pct": 8.0, "res_hz": 180.0, "viscous_pct": 0.01},      # assumed too; gearbox and chuck
         # racking stiffness between the sides as a frequency; torque of the sides against each other as a
         # polynomial over the travel, u = -1..1 (constant, linear, quadratic), % rated torque
         "gantry": {"rack_hz": 8.0, "rack_zeta": 0.1, "fight_pct": [2.0, 3.0, -4.0]},
@@ -220,8 +223,9 @@ def _play(p):
         p.line(336.0, 627.0, 3000)
 
 
-def _single_z(p, a, b):
-    """guide_z*.ngc; Z is the first coordinate of the path."""
+def _solo(p, a, b, mid, scan, vmax):
+    """guide_z*.ngc, guide_a*.ngc; the axis is the first coordinate of the path."""
+    way = 1 if b > a else -1
     def there_and_back(b, feed, n, dwell):
         def go():
             for _ in range(n):
@@ -230,12 +234,12 @@ def _single_z(p, a, b):
                     if dwell:
                         p.dwell(dwell)
         return go
-    p.line(-55.0, 0.0, 1000)
-    p.test(10, (a, 0.0), there_and_back(b, 1200, 1, 0.5), approach=1200, end=0)
-    for seg, feed in zip((21, 22, 23, 24), (1500, 3000, 4500, 6000)):
-        p.test(seg, (a, 0.0), there_and_back(b, feed, 2, 0.5), end=0)
-    p.test(30, (a, 0.0), there_and_back(a - 30, 6000, 10, 0.3), end=0.2)
-    p.test(40, (a, 0.0), there_and_back(a - 2, 200, 5, 0))
+    p.line(mid, 0.0, 1000)
+    p.test(10, (a, 0.0), there_and_back(b, scan, 1, 0.5), approach=scan, end=0)
+    for k in (1, 2, 3, 4):
+        p.test(20 + k, (a, 0.0), there_and_back(b, vmax * k // 4, 2, 0.5), end=0)
+    p.test(30, (a, 0.0), there_and_back(a + 30 * way, vmax, 10, 0.3), end=0.2)
+    p.test(40, (a, 0.0), there_and_back(a + 2 * way, 200, 5, 0))
 
 
 LINES = {110: (45, 6000), 111: (-45, 6000), 120: (30, 6000), 121: (60, 6000), 112: (45, 1500)}
@@ -255,12 +259,14 @@ def _contour(p, seg, cx, cy, add=0):
 
 def trajectory(program):
     """(xy[n, 2], marks[n, 3] = prog, ver, seg)"""
-    p = Path(acc=(ACC_Z, ACC_Z)) if program[0] in SOLO else Path()
+    p = Path(acc=(ACC_SOLO[program[0]],) * 2) if program[0] in SOLO else Path()
     p.dwell(1.0)
     p.prog, p.ver = PROGRAMS[program], 1 if program == "play" else VERSION
     ends = {"x": (236.0, 436.0), "y": (527.0, 727.0), "x_large": (100.0, 570.0), "y_large": (200.0, 1050.0)}
     if program[0] == "z":
-        _single_z(p, -20.0, {"z": -90.0, "z_large": -180.0}[program])
+        _solo(p, -20.0, {"z": -90.0, "z_large": -180.0}[program], -55.0, 1200, 6000)
+    elif program[0] == "a":
+        _solo(p, 0.0, {"a": 90.0, "a_large": 720.0}[program], 45.0, 1800, 12000)
     elif program in ends:
         _single(p, program[0] == "y", *ends[program])
     elif program == "play":
@@ -451,7 +457,7 @@ def _run_group(axes, cmd, params, plant, seed):
         p = {k: _num(v) for k, v in params[a].items()}
         w_mm = UPR[a] / (2 * math.pi)
         refs = references(fine / w_mm, p)
-        dist = _disturbance(m, rng, cmd, cmd / UPR[a], {"x": 0, "y1": shape, "y2": -shape, "z": plant["z"]["gravity_pct"]}[a])
+        dist = _disturbance(m, rng, cmd, cmd / UPR[a], {"x": 0, "y1": shape, "y2": -shape, "z": plant["z"]["gravity_pct"], "a": 0}[a])
         gens[a] = _axis(p, m, float(cmd[0]) / w_mm, refs, dist.tolist(), w_mm)
         next(gens[a])
         # digit B of P3.018 = 1: assumed to compare with the filtered command and so to hide the lag

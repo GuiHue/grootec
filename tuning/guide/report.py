@@ -243,7 +243,7 @@ def figures(t, goals):
             f = lambda key, n=1: "–" if a.get(key) is None else de(a[key], n)       # noqa: E731, B023
             rows.append(f'<tr><td>{h(NAME[d])}</td><td class="v">{h(f("lag_ms", 2))}</td><td class="v">{h(f("overshoot_um"))}</td>'
                         f'<td class="v">{h(f("vib_pct"))}</td><td class="v">{h(f("peak_torque_pct", 0))}</td></tr>')
-    o = ['<div class="wide"><table><tr><th>Axis</th><th class="v">Lag ms</th><th class="v">Overshoot µm</th><th class="v">Vibration %</th>'
+    o = ['<div class="wide"><table><tr><th>Axis</th><th class="v">Lag ms</th><th class="v">Overshoot ' + engine.UM.get(t["program"][0], "µm") + '</th><th class="v">Vibration %</th>'
          '<th class="v">Torque %</th></tr>' + "".join(rows) + "</table></div>"]
     for g, um in errors(m, goals):
         o.append(f"<p>Contour error up to F{h(g['feed'])}: <b>{h(de(um))} µm</b>, goal {h(de(g['um'], 0))} µm "

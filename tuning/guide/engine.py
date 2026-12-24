@@ -17,12 +17,12 @@ ENGINE = 1                       # raise when a rule changes: `replay` of an old
 PROGRAM_VERSION = 2              # version of nc/guide_*.ngc the rules were written for
 DRIVES = ("x", "y1", "y2")
 GROUPS = {"x": ("x",), "y": ("y1", "y2")}
-SOLO = ("z",)                    # axes with a session of their own (tune.py new --axis)
+SOLO = ("z", "a")               # axes with a session of their own (tune.py new --axis)
 MEMBERS = {**GROUPS, **{a: (a,) for a in SOLO}}
-NAME = {"x": "X", "y": "Y1 and Y2", "y1": "Y1", "y2": "Y2", "z": "Z"}
-PROGRAMS = {"x": 1, "y": 2, "xy": 3, "validate": 4, "x_large": 5, "y_large": 6, "z": 7, "z_large": 8}
-SINGLE = {"x": ("x",), "y": ("y1", "y2"), "x_large": ("x",), "y_large": ("y1", "y2"), "z": ("z",), "z_large": ("z",)}      # one axis alone
-SOLO_LARGE = {"z": (-180, -20)}   # strokes of the _large program, machine coordinates
+NAME = {"x": "X", "y": "Y1 and Y2", "y1": "Y1", "y2": "Y2", "z": "Z", "a": "A"}
+PROGRAMS = {"x": 1, "y": 2, "xy": 3, "validate": 4, "x_large": 5, "y_large": 6, "z": 7, "z_large": 8, "a": 9, "a_large": 10}
+SINGLE = {"x": ("x",), "y": ("y1", "y2"), "x_large": ("x",), "y_large": ("y1", "y2"), "z": ("z",), "z_large": ("z",), "a": ("a",), "a_large": ("a",)}      # one axis alone
+SOLO_LARGE = {"z": (-180, -20), "a": (0, 720)}   # strokes of the _large program, machine coordinates
 SOLO_LAG = 0.5                   # ms, how close the lag must come to the wanted one
 GOAL_FEEDS = (1500, 6000, 8000)
 KINDS = ("READ", "PROPOSE", "SET", "RECORD", "ANALYSIS", "GATE", "STOP", "WAIT", "DONE")
@@ -65,6 +65,11 @@ PARAMS = {
     "P2.102": (0, 40, "int", "Notch 5 depth (-dB)"),
     "P3.018": (0, 0x01112211, "hex8", "EtherCAT special functions"),
 }
+# A is an ASDA-A2: these don't exist there, or mean something else (P2.049 is a code from 0x00 to 0x1F, P2.031 has no effect in manual mode). They count as
+# switched off, are never asked for and never changed. Without P2.094 there is no 2DOF. [ASDA-A2 manual, chapter 8]
+ABSENT = {"a": {"P2.031": 1, "P2.049": 0.0, "P2.089": 1, "P2.090": 500, "P2.091": 0, "P2.092": 0, "P2.094": 0, "P2.098": 1000, "P2.099": 0,
+                "P2.101": 1000, "P2.102": 0, "P3.018": 0}}
+UM = {"a": "0.001°"}              # what the metrics call um on a rotary axis: at a radius of 57 mm it is 1 um
 NOTCHES = (("P2.023", "P2.024"), ("P2.043", "P2.044"), ("P2.045", "P2.046"), ("P2.098", "P2.099"), ("P2.101", "P2.102"))
 # What the drive calculates itself while P2.032 is not 0 [table 7.2.15]. P2.089 only in mode 2.
 AUTO = ("P2.000", "P2.004", "P2.006", "P2.025", "P2.049") + tuple(p for pair in NOTCHES for p in pair)
@@ -89,7 +94,7 @@ LEAD = {
     "gain": 1.25,                # P2.004 * (1 + P1.037) per step
     "params": 3,                 # changed per step, X and Y counted apart
     "inertia": 0.2,              # at the end (1 + P1.037) within this of the measured one
-    "rounds": {"x": 15, "y": 15, "xy": 20, "z": 15},
+    "rounds": {"x": 15, "y": 15, "xy": 20, "z": 15, "a": 15},
     "trouble": 4,                # recordings with trouble per part, then it ends with the best clean values
 }
 LEAD_AXIS = ("P1.037", "P2.004", "P2.006", "P2.025", "P2.049", "P2.000", "P2.089")
@@ -105,9 +110,9 @@ def predictable(groups):
     return [k for k in PREDICT if k[-2:] in ("_x", "_y") or k == "error"] if "x" in groups else [f"{k}_{g}" for k in ("lag", "overshoot", "vib") for g in groups]
 
 
-def names(mode):
+def names(mode, drive="x"):
     """The parameters a session with this mode keeps track of."""
-    return [p for p in PARAMS if mode == "feedforward" or p not in FF_ONLY]
+    return [p for p in PARAMS if (mode == "feedforward" or p not in FF_ONLY) and p not in ABSENT.get(drive, ())]
 
 
 class StateError(ValueError):
@@ -251,6 +256,8 @@ def apply(state, ev, n):
             raise StateError(f"There is no mode '{ev['mode']}'.")
         if ev.get("axis") and ev["axis"] not in SOLO:
             raise StateError(f"There is no session for the axis '{ev['axis']}' alone.")
+        if ev.get("axis") in ABSENT and ev.get("mode") != "feedforward":
+            raise StateError(f"The drive of {NAME[ev['axis']]} has no 2DOF. The session needs the mode feedforward.")
         want = ev.get("lag")
         if want is not None and (isinstance(want, bool) or not isinstance(want, (int, float)) or not 1 <= want <= 100):
             raise StateError("The wanted lag must be between 1 and 100 ms.")
@@ -268,6 +275,8 @@ def apply(state, ev, n):
             vals = {k: check_read(k, v) for k, v in vals.items()}
             if other := [k for k in vals if k not in names(s["mode"])]:
                 raise StateError(f"{', '.join(other)} only belongs to feed-forward sessions.")
+            if other := [k for k in vals if k in ABSENT.get(d, ())]:
+                raise StateError(f"{', '.join(other)} of {NAME[d]} is not used here, that drive is an ASDA-A2.")
             if not vals:
                 raise StateError("No values given.")
             given.update({q: dict(vals) for q in MEMBERS.get(d, (d,))})
@@ -291,7 +300,7 @@ def apply(state, ev, n):
                     "abort": ev["reason"]})
     elif t == "analysis":
         if "x" not in state["params"]:
-            raise StateError("This session works without a System Analysis: it shakes the motor, and Z carries the spindle.")
+            raise StateError("This session works without a System Analysis, that is for X only.")
         if ev["drive"] != "x":
             raise StateError("This procedure uses a System Analysis for X only. On Y1/Y2 one motor alone would work against the "
                              "other, and the manual says nothing about gantries.")
@@ -498,7 +507,7 @@ def trouble(m, noise, lim, over=None):
         v = ax.get("overshoot_um")
         top = max(lim["overshoot_um"], (over or {}).get(a, 0))
         if v is not None and v > top:
-            out.append(f"{NAME[a]}: overshoot {de(v)} µm (limit {de(top, 0)} µm)")
+            out.append(f"{NAME[a]}: overshoot {de(v)} {UM.get(a, 'µm')} (limit {de(top, 0)} {UM.get(a, 'µm')})")
         v = ax.get("peak_torque_pct")
         if v is not None and v > lim["peak_torque_pct"]:
             out.append(f"{NAME[a]}: peak torque {de(v, 0)} % (limit {de(lim['peak_torque_pct'], 0)} %)")
@@ -576,14 +585,14 @@ class Run:
         self.solo = self.drives[0] if self.drives[0] in SOLO else None        # a session for this axis alone
         self.target = state["lag"]
         self.ff = state["mode"] == "feedforward"
-        self.names = names(state["mode"])
+        self.names = names(state["mode"], self.drives[0])
         self.goals = self.L["goals"]             # later goals come from the log, at the place where they were set
         self.log, self.i = state["log"], 0
-        self.cur = {d: {} for d in self.drives}
+        self.cur = {d: dict(ABSENT.get(d, {})) for d in self.drives}
         self.given = {d: set() for d in self.drives}
         self.caps = {g: {} for g in self.groups}           # values that caused trouble; survive a restart
         self.timeline = []
-        self.jl_noted = self.squared = self.lead = False
+        self.jl_noted = self.squared = self.bearing = self.lead = False
         self.verdicts = []                       # what Claude predicted and what came out
         self.ana = None                          # newest System Analysis of X with the loop values it was made with
         self.reset()
@@ -601,6 +610,8 @@ class Run:
             raise Pending(step() if callable(step) else step)
         self.i += 1
         e = self.log[self.i - 1]
+        if e["k"] == "approve" and e["gate"] == "bearing":
+            self.bearing = True
         if e["k"] == "approve" and e["gate"] == "squared":      # stays true when an older recording is voided later
             self.squared = True
         if e["k"] == "lead":
@@ -637,7 +648,7 @@ class Run:
     def read(self, stage, title, reason, names, drives=None):
         """Ask until every one of these parameters has been read back since the last change."""
         while True:
-            missing = {d: [p for p in names if p not in self.given[d]] for d in drives or self.drives}
+            missing = {d: [p for p in names if p not in self.given[d] and p not in ABSENT.get(d, ())] for d in drives or self.drives}
             missing = {d: m for d, m in missing.items() if m}
             if not missing:
                 return
@@ -907,6 +918,8 @@ class Run:
                 for g in self.groups:                 # X alone, then Y1 + Y2, then both together
                     if g == "y":
                         self.square_gantry()
+                    if g == "z":
+                        self.check_bearing()
                     self.baseline(g)
                     if g == "x":
                         self.analysis("BASELINE", "Initial state of the speed loop: margins and resonances. They show how far P2.004 "
@@ -937,7 +950,7 @@ class Run:
 
     def setup(self):
         s = "SETUP"
-        odd = [d for d in self.drives if self.cur[d]["P2.032"] not in (0, 2, 3)]
+        odd = [d for d in self.drives if self.cur[d]["P2.032"] not in ((0,) if d in ABSENT else (0, 2, 3))]
         if odd:
             self.set(s, "Gain adjustment mode to 0 (manual)", "In this mode the drive changes inertia or gains by itself "
                      "while we measure. Two recordings would then not be comparable.",
@@ -1060,6 +1073,18 @@ class Run:
                        "Change HOME_OFFSET in grootec.ini (JOINT_1 and JOINT_2), then python3 tuning/gen.py: this carries the values over to tune-xy.ini. Enter the same values in grootec-axes.ini.",
                        "done: the gantry is square and checked."])
             self.squared = True
+
+    def check_bearing(self):
+        """Before the first Z run. Asked once. X and Y2 had loose fixed bearings, and what was tuned with one has to be tuned again."""
+        if not self.bearing:
+            self.gate("BEARING", "bearing", ["done"], "Check the fixed bearing of Z before Z moves",
+                      "X and Y2 had loose fixed bearings. With a loose one Z has play, and values tuned like that don't fit any more once it is tight. "
+                      "The weight of the spindle hangs on this bearing, and the brake sits on the motor: it holds the screw from turning, not a loose bearing.",
+                      ["First support the spindle from below (a block of wood on the table), so that it rests there. Then switch the machine and the control cabinet off.",
+                       "Check the fixed bearing of the Z screw and its lock nut, tighten if needed. Then the screws of the nut bracket.",
+                       "Take the support away before the machine moves again.",
+                       "done: the fixed bearing of Z is tight and the support is gone."])
+            self.bearing = True
 
     def baseline(self, p):
         a, b = self.ensure("BASELINE", p, 2, f"Initial state, program {p}",
@@ -1244,9 +1269,9 @@ class Run:
             if (k, want) == (kpp, crg):
                 break
             r = self.try_change(
-                s, f"{NAME[g]}: P2.000 = {k}, P2.089 = {want}",
+                s, f"{NAME[g]}: P2.000 = {k}" + (f", P2.089 = {want}" if self.two_dof() else ""),
                 f"The position gain may be at most a quarter of the speed gain [5.6]. Lag now {de(t)} ms"
-                + (f", wanted {de(self.target)} ms so that Z fits X and Y." if self.target else "."), self.both(g, {"P2.000": k, "P2.089": want}), g,
+                + (f", wanted {de(self.target)} ms so that {NAME[g]} fits X and Y." if self.target else "."), self.both(g, {"P2.000": k, "P2.089": want}), g,
                 on_trouble=lambda: self.cap(g, "P2.000" if k > kpp else "P2.089", k if k > kpp else want))
             if r is None:
                 self.note("Position loop: the next step caused trouble, so the last clean value stays.", s)
@@ -1259,8 +1284,9 @@ class Run:
         s = "VALIDATE"
         lo, hi = SOLO_LARGE[g]
         self.ensure(s, g, 1, f"Record program {g}", "There is no recording with the present values yet.")
-        large = self.gate(s, "large", ["run", "skip"], "Decision: check with long strokes", f"The short strokes are clean. So far {NAME[g]} only moved in the upper part.",
-                          [f"run: check the same values between {NAME[g]}{hi} and {NAME[g]}{lo} (machine coordinates), with its own approval. Nothing may be in the way of the spindle down to {NAME[g]}{lo - 10}.",
+        large = self.gate(s, "large", ["run", "skip"], "Decision: check with long strokes", "The short strokes are clean. So far " + ("A only turned by 90°." if g == "a" else f"{NAME[g]} only moved in the upper part."),
+                          ["run: check the same values with two full turns, A0 to A720, with its own approval. Everything must be able to turn freely.",
+                           "skip: stop here. Whether it is just as good over whole turns stays open."] if g == "a" else [f"run: check the same values between {NAME[g]}{hi} and {NAME[g]}{lo} (machine coordinates), with its own approval. Nothing may be in the way of the spindle down to {NAME[g]}{lo - 10}.",
                            "skip: stop here. Whether it is just as good further down stays open."])
         if large == "run":
             self.ensure(s, f"{g}_large", 1, f"{NAME[g]} with long strokes", "The same values as with short strokes. Shows whether the axis also stays calm on long travel.")
@@ -1268,15 +1294,17 @@ class Run:
         text = f"Lag of {NAME[g]}: {de(t)} ms"
         off = self.target and abs(t - self.target) > SOLO_LAG
         if self.target:
-            text += f", wanted {de(self.target)} ms" + (f". The difference shifts the path in 3D surfaces, at 6 m/min by {de(100 * abs(t - self.target), 0)} µm on a 45° slope between passes "
+            text += f", wanted {de(self.target)} ms" + ("." if off and g == "a" else f". The difference shifts the path in 3D surfaces, at 6 m/min by {de(100 * abs(t - self.target), 0)} µm on a 45° slope between passes "
                                                          "in opposite directions" if off else "")
         else:
-            checks.append("No wanted lag was given. For 3D surfaces Z must lag like X and Y: compare with their last recording, then adapt P2.089.")
+            checks.append("No wanted lag was given. That only matters when A turns while X, Y or Z cut: then it must lag like them." if g == "a" else
+                          "No wanted lag was given. For 3D surfaces Z must lag like X and Y: compare with their last recording, then adapt P2.089.")
         if self.ff_untried():
             checks.append("Feed-forward P2.002 was never tried above 0 in this session.")
         step = make_step(s, "DONE", "Finished" + (", lag not reached" if off else ""), text + ".", checks=checks + [
             f"Save the values permanently: ./write_params.py save {g} --write", f"In the drive software, save the parameters of {NAME[g]} to a file.",
-            "Switch the machine off and on once and check that the axis holds its position."] + self.solo_summary())
+            "Switch the machine off and on once and check that the axis holds its position."]
+            + ["The encoder sits on the motor: the play of the gearbox doesn't show here. Check it with a dial gauge on the chuck."] * (g == "a") + self.solo_summary())
         while True:
             self.idle(step, safe=True)
 
@@ -1505,6 +1533,7 @@ class Run:
             names = tuple(dict.fromkeys(names + FF_AXIS))
         if not self.two_dof():
             names = tuple(p for p in names if p != "P2.089")
+        names = tuple(p for p in names if p not in ABSENT.get(self.groups[g][0], ()))
         for p in names:
             v, unit = b[p], 0.1 if PARAMS[p][2] == "dec" else 1
             if p in L["add"]:

@@ -1,6 +1,6 @@
 ---
 name: servo-tuning
-description: Guide the user step by step through tuning X, then the Y1/Y2 gantry, then the XY plane, or Z on its own, of the groot mill (contour, circles, diagonals, following error, P-parameters). Use for "tune the axes", "Achsen tunen", "weiter mit dem Tuning", "nächster Schritt", a rec-*.csv recording or an ASDA-Soft System Analysis screenshot.
+description: Guide the user step by step through tuning X, then the Y1/Y2 gantry, then the XY plane, or Z or A on its own, of the groot mill (contour, circles, diagonals, following error, P-parameters). Use for "tune the axes", "Achsen tunen", "weiter mit dem Tuning", "nächster Schritt", a rec-*.csv recording or an ASDA-Soft System Analysis screenshot.
 ---
 # Guided tuning, groot mill
 
@@ -30,6 +30,7 @@ Work in `tuning/` (`cd tuning`), Claude Code started in the repo root. `guide/tu
 | PROPOSE | you choose the next values, see "Your proposals" |
 | ANALYSIS | pass on the instructions, wait for the screenshot, see below |
 | GATE `squared` | before the first Y run: the user squares the gantry by hand. Approve only after they say it is square and checked against the reference square |
+| GATE `bearing` | before the first Z run: the user checks the fixed bearing of Z. Remind them to support the spindle first, its weight hangs on that bearing. Approve only after they say it is tight and the support is gone |
 | GATE | explain the choices with their consequences, then `guide/tune.py approve <gate> <choice>` with the user's choice |
 | STOP | show the reason; no way around it by changing gains |
 | WAIT | say exactly which drive and parameter differs; `guide/tune.py read` after it is corrected |
@@ -97,10 +98,10 @@ user which axis and why. After F2 or E-stop by the user because of noise or shak
 
 ## Z on its own
 
-- A session for Z alone, best after XY is done: `guide/tune.py new z-1 --axis z --lag <lag of X from guide/tune.py status of the XY session> --motor <Nm>:<kgm2>`.
+- A session for Z alone, best after XY is done: `guide/tune.py new z-1 --axis z --lag <lag of X from guide/tune.py status of the XY session> --motor 1.27:0.30e-4`.
   The lag of X is the target, because 3D surfaces need the same lag on X, Y and Z. Another target needs a new session.
-- `--motor` = rated torque and rotor inertia **with brake** from the data sheet of the motor on the nameplate. Ask for the nameplate, never guess. Without it the inertia ratio
-  isn't measured and P1.037 stays as it is.
+- `--motor` = rated torque and rotor inertia: ECMA-C10604SS, 1.27 Nm, 0.30e-4 kg m2 with its brake (ASDA-A2 manual 11.2). Another motor on the axis: ask for its nameplate, never guess.
+  Without `--motor` the inertia ratio isn't measured and P1.037 stays as it is.
 - LinuxCNC is started with `tuning/run-z.sh`, not `run-xy.sh`; `run-xy.sh` refuses while a Z step waits. X and Y stand still where they are.
 - Before each run: no tool in the spindle, nothing below it. The spindle hangs on this axis; the brake engages when the machine goes off, so a trip of the guard ends with a short jerk.
 - LinuxCNC's own message after a trip says "X" also for Z, because the guard's first input is used. Believe `tune.py`.
@@ -109,6 +110,18 @@ user which axis and why. After F2 or E-stop by the user because of noise or shak
 - One turn of the screw is 5 mm (20 Hz at 100 mm/s). A wave with this length at every speed is mechanical, not a case for gains.
 - Without 2DOF: P2.000, P2.002 and P2.003 like X and Y.
 - DONE: `./write_params.py save z --write`, with the user's yes. A set takes Z in when it is saved after that and Z is in the same mode as X and Y.
+
+## A on its own
+
+- `guide/tune.py new a-1 --axis a --motor 2.39:1.13e-4` (ECMA-C10807ES, no brake), started with `tuning/run-a.sh`. `--lag` only if A is to turn while X, Y or Z cut.
+- The drive is an ASDA-A2: no 2DOF, so the session always works with feed-forward (P2.002, P2.003). P2.089, P2.094 and P2.049 are not used; P2.049 is a code there, no time.
+- **First `read` on the real drive**: reading and writing the A2 over EtherCAT was never tried. Show the user P1.037, P2.000, P2.002, P2.004, P2.006 and P2.025 and have them compared with
+  ASDA-Soft before the first `plan`. If one differs, stop. The first write should be a small one; after it the user looks at that value in ASDA-Soft too.
+- Units are degrees. What the metrics call `um` is 0.001 degrees, about 1 um at a radius of 57 mm.
+- Before each run: no workpiece, jaws closed, everything free to turn, tool well clear. Tune with the chuck that is normally used.
+- The encoder sits on the motor, behind a 1:40 gearbox. Its play (up to 9 arc minutes by the catalogue, 0.13 mm at 50 mm radius) is larger than anything gains can improve. Say so and stop early.
+- LinuxCNC's own message after a trip says "X" also for A.
+- DONE: `./write_params.py save a --write`, with the user's yes. A is not part of a set.
 
 ## System Analysis screenshot (X only)
 
@@ -127,4 +140,4 @@ user which axis and why. After F2 or E-stop by the user because of noise or shak
 
 - All values come from the motor encoders. Belt stretch, backlash and screw error don't show. A measured part comes at the end.
 - `sim.py` is a test bench for the software. Never quote its numbers as a forecast for the mill.
-- A, or an older `capture-*.csv`: skill `servo-analysis`.
+- An older `capture-*.csv`: skill `servo-analysis`.

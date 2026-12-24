@@ -1,22 +1,23 @@
 #!/bin/sh
-# Record X, Y1 and Y2 while one of the guided tuning programs runs (LinuxCNC started with ./run-xy.sh), or Z alone (./run-z.sh).
-#   ./record.sh x|y|xy|validate|x_large|y_large|z|z_large|play [label]   -> rec-<program>-<label>-<time>.csv   (1 row per servo cycle = 1 ms)
+# Record X, Y1 and Y2 while one of the guided tuning programs runs (LinuxCNC started with ./run-xy.sh), or Z or A alone (./run-z.sh, ./run-a.sh).
+#   ./record.sh x|y|xy|validate|x_large|y_large|z|z_large|a|a_large|play [label]   -> rec-<program>-<label>-<time>.csv   (1 row per servo cycle = 1 ms)
 # (play = nc/check_play.ngc, started by check/play.py)
 # Start it FIRST, then run nc/guide_<program>.ngc in LinuxCNC at 100 % feed override. It stops by itself when the
 # program ends. Ctrl-C ends it early and still cleans up. It only adds the HAL component "sampler", nothing else.
 set -eu
-usage="usage: $0 x|y|xy|validate|x_large|y_large|z|z_large|play [label]"
+usage="usage: $0 x|y|xy|validate|x_large|y_large|z|z_large|a|a_large|play [label]"
 prog="${1:-}"; label="${2:-run}"
 wait_s=900      # the program must start within this time ...
 run_s=900       # ... and be finished within this time (at 100 % the longest takes 5 minutes)
 
 die() { echo "$*" >&2; exit 1; }
 case "$prog" in
-    x) num=1 ;; y) num=2 ;; xy) num=3 ;; validate) num=4 ;; x_large) num=5 ;; y_large) num=6 ;; z) num=7 ;; z_large) num=8 ;; play) num=20 ;;
+    x) num=1 ;; y) num=2 ;; xy) num=3 ;; validate) num=4 ;; x_large) num=5 ;; y_large) num=6 ;; z) num=7 ;; z_large) num=8 ;; a) num=9 ;; a_large) num=10 ;; play) num=20 ;;
     *) die "unknown program '$prog' - $usage" ;;
 esac
 case "$prog" in
     z*) run=z; joints=z; cfg=ffffffff ;;
+    a*) run=a; joints=a; cfg=ffffffff ;;
     *) run=xy; joints="x y1 y2"; cfg=ffffffffffffffffff ;;
 esac
 case "$label" in *[!A-Za-z0-9._-]*|'') die "label: only letters, digits, dot, _ and - ($usage)" ;; esac
@@ -44,6 +45,8 @@ done
 if [ "$run" = z ]; then      # Z moves downwards from 0
     low=$(getp ini.z.min_limit || echo 0)
     above1 "${low#-}" || die "Z is pinned in the running config. Start LinuxCNC with ./run-z.sh (tune-z.ini)"
+elif [ "$run" = a ]; then
+    above1 "$(getp ini.a.max_limit || echo 0)" || die "A is pinned in the running config. Start LinuxCNC with ./run-a.sh (tune-a.ini)"
 else
     for a in x y; do
         above1 "$(getp ini.$a.max_limit || echo 0)" ||

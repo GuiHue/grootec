@@ -35,11 +35,11 @@ METHOD = 1            # raise when a definition below or in analyze_axis.py chan
 AXES = ("x", "y1", "y2")
 SIGNALS = ("pos_cmd", "pos_fb", "ferr_drive", "vel_rpm", "torque_pct")
 COLS = ["sample", "prog", "ver", "seg"] + [f"{a}_{s}" for a in AXES for s in SIGNALS]
-COLS_SOLO = {a: ["sample", "prog", "ver", "seg"] + [f"{a}_{s}" for s in SIGNALS] for a in ("z",)}       # recordings of one axis alone
-UPR = {"x": 440 / 56, "y1": 10.0, "y2": 10.0, "z": 200 / 52}      # mm per motor rev
-VERSIONS = {1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 2, 8: 2}    # program number: version these definitions belong to
-NAMES = {1: "x", 2: "y", 3: "xy", 4: "validate", 5: "x_large", 6: "y_large", 7: "z", 8: "z_large"}
-MOVING = {1: ("x",), 2: ("y1", "y2"), 3: AXES, 4: AXES, 5: ("x",), 6: ("y1", "y2"), 7: ("z",), 8: ("z",)}
+COLS_SOLO = {a: ["sample", "prog", "ver", "seg"] + [f"{a}_{s}" for s in SIGNALS] for a in ("z", "a")}       # recordings of one axis alone
+UPR = {"x": 440 / 56, "y1": 10.0, "y2": 10.0, "z": 200 / 52, "a": 9.0}      # mm per motor rev, A: deg. So for A every "mm" below is a degree and every "um" 0.001 deg
+VERSIONS = {1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 2, 8: 2, 9: 2, 10: 2}    # program number: version these definitions belong to
+NAMES = {1: "x", 2: "y", 3: "xy", 4: "validate", 5: "x_large", 6: "y_large", 7: "z", 8: "z_large", 9: "a", 10: "a_large"}
+MOVING = {1: ("x",), 2: ("y1", "y2"), 3: AXES, 4: AXES, 5: ("x",), 6: ("y1", "y2"), 7: ("z",), 8: ("z",), 9: ("a",), 10: ("a",)}
 
 SPEED_TOL = 0.02      # relative, feed override
 SPAN_TOL = 0.5        # mm
@@ -55,6 +55,8 @@ STROKES = {_p: {10: (_mm, 3000), 21: (_mm, 2250), 22: (_mm, 4500), 23: (_mm, 675
            for _p, _mm in ((1, 200), (2, 200), (5, 470), (6, 850))}      # {program: {segment: (mm, feed)}}
 STROKES.update({_p: {10: (_mm, 1200), 21: (_mm, 1500), 22: (_mm, 3000), 23: (_mm, 4500), 24: (_mm, 6000), 30: (30, 6000), 40: (2, 200)}
                 for _p, _mm in ((7, 70), (8, 160))})
+STROKES.update({_p: {10: (_deg, 1800), 21: (_deg, 3000), 22: (_deg, 6000), 23: (_deg, 9000), 24: (_deg, 12000), 30: (30, 12000), 40: (2, 200)}
+                for _p, _deg in ((9, 90), (10, 720))})
 TRIPS = {10: 1, 21: 2, 22: 2, 23: 2, 24: 2, 30: 10, 40: 5}       # there and back
 LINES = {110: (45, 6000), 111: (-45, 6000), 112: (45, 1500), 120: (30, 6000), 121: (60, 6000)}      # deg, feed
 CIRCLES = {201: (10, 1500), 203: (25, 1500), 205: (25, 6000), 207: (50, 6000), 209: (50, 8000)}     # R, feed
@@ -282,7 +284,7 @@ def axis_metrics(d, ax, full, windows, on, notes, motor=None):
 
 
 def up_down(d, ax, segs, const, scale):
-    """Z carries the spindle, so the two directions are judged apart. Positive torque = the motor pushes in the direction of travel.
+    """Z carries the spindle, so the two directions are judged apart (on A: plus and minus, a chuck out of balance shows there). Positive torque = the motor pushes in the direction of travel.
     Torque and lag from the strokes at the highest feed: up = friction + weight, down = friction - weight. Overshoot from every stop."""
     v = smooth(np.gradient(d[f"{ax}_pos_cmd"], DT), 5)
     err = d[f"{ax}_pos_fb"] - d[f"{ax}_pos_cmd"]
@@ -484,7 +486,7 @@ def evaluate(path, motor=None):
             notes.append(f"the feedback of X is {dif:.1f} ms older than that of Y: the contour shows an error "
                          "of the bus that the machine does not have")
     return rounded(dict(
-        method=METHOD, program=NAMES[prog], range="large" if prog in (4, 5, 6, 8) else "small", version=VERSIONS[prog], file=Path(path).name,
+        method=METHOD, program=NAMES[prog], range="large" if prog in (4, 5, 6, 8, 10) else "small", version=VERSIONS[prog], file=Path(path).name,
         sha256=hashlib.sha256(raw).hexdigest(), duration_s=duration, notes=notes, axes=axes,
         gantry=gantry_metrics(d, on, segs.get(10)) if "y1" in MOVING[prog] else None,
         contour=None if full else contour_metrics(d, segs, const)))

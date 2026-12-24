@@ -28,11 +28,12 @@ WAIT_HOME = 900      # s for: start LinuxCNC, machine on, home all
 REACH = {"x": ({"x": (236, 436), "y": (50, 50)}, 9000), "y": ({"x": (336, 336), "y": (527, 727)}, 9000),
          "xy": ({"x": (286, 386), "y": (577, 677)}, 8000), "validate": ({"x": (100, 570), "y": (200, 1050)}, 6000),
          "x_large": ({"x": (100, 570), "y": (50, 50)}, 9000), "y_large": ({"x": (336, 336), "y": (200, 1050)}, 9000),
-         "z": ({"z": (-90, -20)}, 6000), "z_large": ({"z": (-180, -20)}, 6000)}
-MARGINS = {"z": 10}          # instead of MARGIN
+         "z": ({"z": (-90, -20)}, 6000), "z_large": ({"z": (-180, -20)}, 6000),
+         "a": ({"a": (0, 90)}, 12000), "a_large": ({"a": (0, 720)}, 12000)}          # deg, deg/min
+MARGINS = {"z": 10, "a": 5}          # instead of MARGIN
 TRIPS = {1: "torque too high", 2: "following error too large", 3: "axis oscillates", 4: "left the permitted area",
          5: "start script stopped answering"}
-JOINTS = {"x": (0,), "y": (1, 2), "z": (0,)}       # inputs of the guard. In guard-z.hal Z is on input 0, so LinuxCNC's own message says X
+JOINTS = {"x": (0,), "y": (1, 2), "z": (0,), "a": (0,)}       # inputs of the guard. In guard-z.hal and guard-a.hal Z or A is on input 0, so LinuxCNC's own message says X
 AXIS = {0: "X", 1: "Y1", 2: "Y2", 3: "Z"}
 
 
@@ -57,9 +58,14 @@ def axes(program):
     return tuple(REACH[program][0])
 
 
+def solo(program):
+    """z or a when the program moves only that axis, else None"""
+    return None if "x" in axes(program) else axes(program)[0]
+
+
 def config(program):
     """Which tune-*.ini and run-*.sh this program needs."""
-    return "xy" if "x" in axes(program) else axes(program)[0]
+    return solo(program) or "xy"
 
 
 def travel(program="xy"):
@@ -80,7 +86,7 @@ def area(program):
         if reach[a][0] < least or reach[a][1] > most:
             raise Problem(f"Program {program} moves {a.upper()} {reach[a][0]} to {reach[a][1]}, allowed is {least:.0f} to {most:.0f}.")
         out[a] = [round(max(least, reach[a][0] - OUT), 2), round(min(most, reach[a][1] + OUT), 2)]
-    return out if "z" in out else {**out, "z": [-0.5, 0.5]}
+    return out if solo(program) else {**out, "z": [-0.5, 0.5]}
 
 
 def check_program(program):
@@ -88,7 +94,7 @@ def check_program(program):
     running the tests on the mill after a change to the G-code."""
     head, end, tail = program_file(program).read_text(encoding="utf-8").partition("\nM68 E1 Q0\n")
     code = [ln for ln in (re.sub(r"\(.*?\)", "", ln).strip() for ln in tail.splitlines()) if ln]
-    if "z" in axes(program):                                             # ends where it is, close to the top
+    if solo(program):                                                    # ends where it is
         if not end or code != ["M2"]:
             raise Problem(f"guide_{program}.ngc: the last lines (end of the recording) were changed.")
     elif not end or code != ["M66 P0 L3 Q20", "o900 if [#5399 EQ 1]", "F6000", f"G53 G1 X{PARK} Y{PARK}", "o900 endif", "M2"]:
@@ -116,9 +122,9 @@ def check_program(program):
                 for a, c in zip("xy", (value(m[1]), value(m[2]))):
                     seen[a] += [c - 50, c + 50]                         # the longest line and the largest circle
             elif ln.startswith("G53 G1 "):
-                for a, v in re.findall(r"([XYZ])(\[.*?\]|[^XYZ]+)", ln[7:]):
+                for a, v in re.findall(r"([XYZA])(\[.*?\]|[^XYZA]+)", ln[7:]):
                     seen[a.lower()].append(value(v.strip()))            # KeyError: an axis this program must not move
-            elif re.search(r"\bG(0?[0-3]|28|30|38\.\d|53|8[1-9]|92)\b|[XYZ]", ln):
+            elif re.search(r"\bG(0?[0-3]|28|30|38\.\d|53|8[1-9]|92)\b|[XYZA]", ln):
                 raise KeyError(ln)
             elif (m := re.fullmatch(r"F(.+)", ln)) and "#<k>" not in ln and value(m[1]) > fmax:
                 raise Problem(f"guide_{program}.ngc: feed {ln} is higher than {fmax}.")
@@ -133,6 +139,10 @@ def check_program(program):
 def run_block(program):
     check_program(program)
     f = program_file(program)
+    if solo(program) == "a":
+        return {"program": f"nc/{f.name}", "program_sha256": sha(f), "axes": "A. X, Y and Z stay where they are, their motors hold", "max_feed": f"{REACH[program][1]} deg/min",
+                "area_abs_mm": area(program), "before": "No workpiece in the chuck, jaws closed, everything free to turn, tool well clear. E-stop in hand",
+                "after": f"A stops at A{REACH[program][0]['a'][0]}"}
     if "z" in axes(program):
         low = area(program)["z"][0]
         return {"program": f"nc/{f.name}", "program_sha256": sha(f), "axes": "Z. X and Y stay where they are, their motors hold", "max_feed": f"{REACH[program][1]} mm/min",
@@ -183,8 +193,8 @@ class Mill:
             return None
         code = int(self.getp("tune-guard.code") or 0)
         axis = AXIS.get(int(self.getp("tune-guard.joint") or -1), "")
-        if axis == "X" and self.moves_z():
-            axis = "Z"
+        if axis == "X":
+            axis = {"xy": "X"}.get(self.config(), self.config().upper())
         return code, f"{TRIPS.get(code, 'unknown')} {axis} (value {float(self.getp('tune-guard.value') or 0):.1f})"
 
     def stop_early(self):
@@ -199,15 +209,15 @@ class Mill:
         c.error_msg("Started too early and stopped. Wait for the message 'Recording ready'.")
         return True
 
-    def moves_z(self):
-        """Is this the configuration for Z alone? In the others Z is held at the top by its limits."""
-        return float(self.getp("ini.z.min_limit") or 0) < -1
+    def config(self):
+        """The running tune-*.ini: axes that aren't tuned are held by their limits."""
+        return "z" if float(self.getp("ini.z.min_limit") or 0) < -1 else "a" if float(self.getp("ini.a.max_limit") or 0) > 1 else "xy"
 
     def missing(self, program="xy"):
         """What the user still has to do before the run, None = ready."""
-        s, l, solo = self.s, self.l, "z" in axes(program)
+        s, l, alone = self.s, self.l, solo(program)
         s.poll()
-        if self.moves_z() != solo:
+        if self.config() != config(program):
             raise Problem(f"LinuxCNC runs another tuning configuration. Close it and start it with ./run-{config(program)}.sh.")
         if self.getp("tune-guard.ok") is None:
             raise Problem(f"LinuxCNC isn't running the tuning configuration with the guard. Close LinuxCNC and start it with ./run-{config(program)}.sh.")
@@ -217,10 +227,10 @@ class Mill:
         if s.estop or not s.enabled:
             return "Reset the E-stop (F1) and switch the machine ON (F2)"
         if not all(s.homed[:s.joints]):
-            return "Home all axes (Home All). Z goes up" + ("" if solo else " first")
+            return "Home all axes (Home All). " + {"z": "Z goes up", "a": "A turns to its switch"}.get(alone, "Z goes up first")
         if s.interp_state != l.INTERP_IDLE or not s.inpos:
             return "End the running motion or program"
-        if not solo and abs(s.joint_actual_position[3]) > 0.4:
+        if not alone and abs(s.joint_actual_position[3]) > 0.4:
             raise Problem(f"Z is not at the top but at {s.joint_actual_position[3]:.1f} mm. No run.")
         if s.rotation_xy:
             return "Set the rotation of the work coordinate system to 0"
