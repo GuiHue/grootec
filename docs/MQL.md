@@ -102,7 +102,7 @@ has 1.68 A at 2.8 V, so 1.67 Ohm. Another data sheet Guido found (Dec 24) says 1
 Peak or RMS: Beckhoff does not say it for 8010:01. The [description of the EL7031](https://infosys.beckhoff.com/content/1033/el70x1/2257866507.html)
 calls its 1.5 A, the upper end of this setting, a "peak current per phase" with a sine shape, so most likely peak.
 800 mA are then 566 mA RMS. Were it RMS after all, the peak would be 1131 mA. Both stay below 1.2 A.
- Delivery at 300 rpm with water, from the manual:
+Delivery at 300 rpm with water, from the manual:
 
 | Tube | Inner x outer | ml/min | `ML_PER_REV` |
 |---|---|---|---|
