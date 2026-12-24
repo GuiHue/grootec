@@ -36,7 +36,14 @@ net     toolchange-toggle                           toggle.toolchange.out       
 # Bypass for actuation from OCODE MACROS --> final signal goes through or2
 
 net     DO-SPINDLE-drawbar-actuator-delay               timedelay.toolchange.out      or.spindle-auto-drawbar.in0
-net     DO-SPINDLE-drawbar-actuator-auto                or.spindle-auto-drawbar.in1
+# M130/M131 only ask. The request is accepted at the moment it is made, and only while the spindle stands
+# still. A refused request is dropped: the drawbar never opens later by itself when the spindle has stopped.
+# M130 reads DO-SPINDLE-drawbar-actuator back and stops the program if the request was refused.
+net     spindle-is-running                              not.spindlerunning.in
+net     spindle-stands-still                            not.spindlerunning.out          flipflop.autodrawbar.data
+net     DO-SPINDLE-drawbar-actuator-auto                flipflop.autodrawbar.clk        not.drawbarrequest.in
+net     drawbar-request-off                             not.drawbarrequest.out          flipflop.autodrawbar.reset
+net     drawbar-auto-accepted                           flipflop.autodrawbar.out        or.spindle-auto-drawbar.in1
 net     DO-SPINDLE-drawbar-actuator                     or.spindle-auto-drawbar.out   
 
 net     DO-SPINDLE-cone-clean-delay                           timedelay.conecleaning.out        or.spindle-auto-cone-clean.in0

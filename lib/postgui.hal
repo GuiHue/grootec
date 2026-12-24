@@ -32,80 +32,76 @@ net probe-in  <=  qtpyvcp.probe-led.on
 # Spindle RPM readout (same pin the Probe Basic sim config feeds). Actual speed from the MS300.
 net spindle-fb-rpm-abs      =>  qtpyvcp.spindle-encoder-rpm.in
 
+# Spindle load bar: motor current in % of the rated current
+net vfd-current                 scale.spindleload.in
+setp scale.spindleload.gain     [SPINDLE]LOAD_GAIN
+net vfd-current-scaled          scale.spindleload.out   qtpyvcp.spindle-load-indicator.in-f
 
 
-# # Spindle Interface Bottom Right
-# net spindle-rpm                 qtpyvcp.spindle-encoder-rpm.in
-# net spindle-at-speed            qtpyvcp.spindle_at_speed.on 
-# # Spindle Load Indicator
-# net  vfd-current            scale.spindleload.in
-# # Scale Gain
-# # 100 % = 5.5
-# # Meter goes to 125%
-# setp scale.spindleload.gain     18.18
-# net  vfd-current-scaled     scale.spindleload.out   qtpyvcp.spindle-load-indicator.in-f
-# setp qtpyvcp.spindle-load-indicator.max-val     125
-# setp qtpyvcp.spindle-load-indicator.min-val     0
+################################################################
+# ---------- STATUS PAGE (user_tabs/status_custom) ----------
+# Display only. qtpyvcp.groot.* belongs to the page, qtpyvcp.groot-side.* to the INFO side page.
 
+# Stop chain
+net DI-ESTOP-ext                =>  qtpyvcp.groot.estop-ext-ok
+net pendant-estop               =>  qtpyvcp.groot.estop-pendant-ok
+net vfd-error                   =>  qtpyvcp.groot.vfd-fault
+net spindle-temp-high           =>  qtpyvcp.groot.spindle-hot
+setp qtpyvcp.groot.spindle-temp-armed   [SAFETY]SPINDLE_TEMP_TRIP
+net DI-CNC-pressure-alarm       =>  qtpyvcp.groot.air-ok            qtpyvcp.groot-side.air-ok
+setp qtpyvcp.groot.air-armed            [SAFETY]AIR_TRIP
+net DI-CNC-tls-ot               =>  qtpyvcp.groot.tls-travel-ok
+net ec-link-up                  =>  qtpyvcp.groot.ec-link
+net ec-all-op                   =>  qtpyvcp.groot.ec-all-op
+net ec-slaves-responding        =>  qtpyvcp.groot.ec-slaves
+net trip-code                   =>  qtpyvcp.groot.trip-code         qtpyvcp.groot-side.trip-code
+net emc-enable-groot-error      =>  qtpyvcp.groot-side.chain-ok
 
-# # Tool Information
-# net toolnumber                  qtpyvcp.pb_current_tool.in
-# net current_pocket              qtpyvcp.pb_current_pocket.in
-# net toolprepnumber              qtpyvcp.pb_prepared_tool.in
-# net pocketprepnumer             qtpyvcp.pb_prepared_pocket.in
+# Spindle
+net spindle-fb-rpm-abs          =>  qtpyvcp.groot.spindle-rpm
+net vfd-current                 =>  qtpyvcp.groot.spindle-current   qtpyvcp.groot-side.spindle-current
+net SPINDLE-temp                =>  qtpyvcp.groot.spindle-temp      qtpyvcp.groot-side.spindle-temp
+net vfd-temp                    =>  qtpyvcp.groot.vfd-temp          qtpyvcp.groot-side.vfd-temp
+net spindle-inhibit             =>  qtpyvcp.groot.spindle-inhibit   qtpyvcp.groot-side.spindle-inhibit
+net spindle-lock-latched        =>  qtpyvcp.groot.spindle-latched   qtpyvcp.groot-side.spindle-latched
+net DI-SPINDLE-tool-sensor      =>  qtpyvcp.groot.tool-present      qtpyvcp.groot-side.tool-present
+net DI-SPINDLE-drawbar-sensor   =>  qtpyvcp.groot.drawbar-open      qtpyvcp.groot-side.drawbar-open
+net spindle-is-running          =>  qtpyvcp.groot.spindle-running
+net spindle-at-speed            =>  qtpyvcp.groot.spindle-at-speed
+net DO-SPINDLE-cone-clean       =>  qtpyvcp.groot.cone-clean
+net vfd-error-code              =>  qtpyvcp.groot.vfd-error-code
+net spindle-warn-code           =>  qtpyvcp.groot.vfd-warn-code
 
-# #net probe-signal-motion         qtpyvcp.probe-in.out
-# net probe-signal-motion         qtpyvcp.probe-led.on
+# Sensors
+net DI-CNC-probe                =>  qtpyvcp.groot.probe
+net probe-active-signal         =>  qtpyvcp.groot.probe-armed
+net DI-CNC-tls                  =>  qtpyvcp.groot.tls
+net tls-active-signal           =>  qtpyvcp.groot.tls-armed
+net DO-CNC-vac-remote           =>  qtpyvcp.groot.vacuum
 
-
-# ###### Status page
-
-# # Connect Various Status Signals
-# net DI-CNC-pressure-alarm       qtpyvcp.air_pressure.on
-# net DO-CNC-vac-remote           qtpyvcp.vac_on.on
-# net DI-CNC-tls-ot-not         qtpyvcp.tls_ot.on
-
-# # Spindle Signals for  Status Page
-# # Temperatures
-# net vfd-temp                    qtpyvcp.vfd_temp.in-f
-# net vfd-current             qtpyvcp.spindle_current.in-f
-# net SPINDLE-temp                qtpyvcp.spindle_temp.in-f
-# # Spindle Sensors
-# net DI-ATC-tool-sensor          qtpyvcp.tool_in_spindle.on
-# net DI-ATC-drawbar-sensor       qtpyvcp.tool_clamp_open.on
-
-
-# # Probe Signals (live, activated)
-# net DI-CNC-probe                qtpyvcp.probe_live.on
-# net DI-CNC-tls                  qtpyvcp.tls_live.on
-# net tls-active-signal           qtpyvcp.tls_active.on
-# net probe-active-signal         qtpyvcp.probe_active.on
-# net probe-signal-motion         qtpyvcp.probe_out.on
-
-
-# # Joint/ Axis signals
-# net     DI-ESTOP-ext-not        qtpyvcp.1in4.flash
-
-# net     DI-DRIVE-x-alarm-not    qtpyvcp.1in5.on
-# net     DI-DRIVE-y1-alarm-not   qtpyvcp.1in6.on
-# net     DI-DRIVE-y2-alarm-not   qtpyvcp.1in7.on
-# net     DI-DRIVE-z-alarm-not    qtpyvcp.1in8.on
-# net     DI-DRIVE-a-alarm-not    qtpyvcp.1in9.on
-# net     DI-CNC-tls-ot-not     qtpyvcp.1in10.on
-# net     vfd-ERROR               qtpyvcp.1in11.on
-# net     estop-vfd-watchdog      qtpyvcp.1in12.on
-# net     pdtn.estop-toggle-invert    qtpyvcp.1in13.on
-# net     m-spindle-temp-warning  qtpyvcp.1in14.on
-# net     spindle-inhibit         qtpyvcp.1in15.on
-
-# net     DI-ATC-pocket           qtpyvcp.1in21.on
-# net     DI-ATC-index            qtpyvcp.1in22.on
-# net     DI-ATC-toolpresence     qtpyvcp.1in23.on
-
-
-#net     DI-ATC-tool-sensor      qtpyvcp.1in24.on
-#net     DI-ATC-drawbar-sensor   qtpyvcp.1in25.on
-#net     DO-ATC-drawbar-actuator qtpyvcp.1in26.on
-#net     DO-ATC-cone-clean       qtpyvcp.1in27.on
-#net     DO-CNC-tls-blowoff      qtpyvcp.1in28.on
-
+# Axis drives
+net x-oper-enabled                lcec.0.x-axis.srv-oper-enabled   =>  qtpyvcp.groot.x-enabled
+net x-alarm                       =>  qtpyvcp.groot.x-fault
+net x-warning                     lcec.0.x-axis.srv-warning        =>  qtpyvcp.groot.x-warning
+net x-alarm-code                  lcec.0.x-axis.srv-alarm-code     =>  qtpyvcp.groot.x-alarm-code
+net x-torque                      lcec.0.x-axis.srv-torque-rel     =>  qtpyvcp.groot.x-torque
+net y1-oper-enabled               lcec.0.y1-axis.srv-oper-enabled   =>  qtpyvcp.groot.y1-enabled
+net y1-alarm                      =>  qtpyvcp.groot.y1-fault
+net y1-warning                    lcec.0.y1-axis.srv-warning        =>  qtpyvcp.groot.y1-warning
+net y1-alarm-code                 lcec.0.y1-axis.srv-alarm-code     =>  qtpyvcp.groot.y1-alarm-code
+net y1-torque                     lcec.0.y1-axis.srv-torque-rel     =>  qtpyvcp.groot.y1-torque
+net y2-oper-enabled               lcec.0.y2-axis.srv-oper-enabled   =>  qtpyvcp.groot.y2-enabled
+net y2-alarm                      =>  qtpyvcp.groot.y2-fault
+net y2-warning                    lcec.0.y2-axis.srv-warning        =>  qtpyvcp.groot.y2-warning
+net y2-alarm-code                 lcec.0.y2-axis.srv-alarm-code     =>  qtpyvcp.groot.y2-alarm-code
+net y2-torque                     lcec.0.y2-axis.srv-torque-rel     =>  qtpyvcp.groot.y2-torque
+net z-oper-enabled                lcec.0.z-axis.srv-oper-enabled   =>  qtpyvcp.groot.z-enabled
+net z-alarm                       =>  qtpyvcp.groot.z-fault
+net z-warning                     lcec.0.z-axis.srv-warning        =>  qtpyvcp.groot.z-warning
+net z-alarm-code                  lcec.0.z-axis.srv-alarm-code     =>  qtpyvcp.groot.z-alarm-code
+net z-torque                      lcec.0.z-axis.srv-torque-rel     =>  qtpyvcp.groot.z-torque
+net a-oper-enabled                lcec.0.a-axis.srv-oper-enabled   =>  qtpyvcp.groot.a-enabled
+net a-alarm                       =>  qtpyvcp.groot.a-fault
+net a-warning                     lcec.0.a-axis.srv-warning        =>  qtpyvcp.groot.a-warning
+net a-alarm-code                  lcec.0.a-axis.srv-alarm-code     =>  qtpyvcp.groot.a-alarm-code
+net a-torque                      lcec.0.a-axis.srv-torque-rel     =>  qtpyvcp.groot.a-torque

@@ -1,5 +1,4 @@
 from probe_basic.probe_basic import ProbeBasic
-from qtpy import QtCore  # noqa: F401  (kept for translations in future tweaks)
 
 
 class CustomProbeBasic(ProbeBasic):
@@ -26,7 +25,8 @@ class CustomProbeBasic(ProbeBasic):
         if tabs is not None:
             tabs.setCurrentIndex(0)
 
-            # Hide the stock status tab (replaced by user_tabs/status_custom)
+            # Hide the stock status tab (replaced by user_tabs/status_custom). Its fields stay alive:
+            # the probing macros read some of their parameters from them.
             status_tab = getattr(self, "status_tab", None)
             if status_tab is not None:
                 idx = tabs.indexOf(status_tab)

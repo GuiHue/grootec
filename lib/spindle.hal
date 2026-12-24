@@ -16,6 +16,31 @@ net     DO-SPINDLE-drawbar-actuator             lut5.spindleinhibit.in-1
 net     DI-SPINDLE-tool-sensor                  lut5.spindleinhibit.in-2     
 net     spindle-inhibit                         lut5.spindleinhibit.out           spindle.0.inhibit
 
+# spindle.0.inhibit alone is NOT a lock: LinuxCNC 2.9.10 ignores it while the spindle override is
+# switched off (M49 or M51 P0, see "enables & spindle_inhibit" in src/emc/motion/control.c), and it only
+# sets the speed to 0, so the spindle would start again by itself once a tool is clamped.
+# The lock therefore acts on the VFD directly:
+#   - enable and speed only reach the VFD while spindle.0.on is high and the spindle was not locked
+#   - a lock during a spindle command is stored until the command is taken back (M5, stop, E-stop),
+#     so clamping a tool never starts the spindle. A new M3/M4 is needed.
+net     spindle-enable                          not.spindleon.in
+net     spindle-off                             not.spindleon.out                 flipflop.spindlelock.reset
+net     spindle-inhibit                         flipflop.spindlelock.set
+net     spindle-lock-latched                    flipflop.spindlelock.out
+# release = on AND NOT inhibit AND NOT latched: in0=1, in1=0, in2=0 -> bit 1 -> 0x02
+setp    lut5.spindlerelease.function            0x02
+net     spindle-enable                          lut5.spindlerelease.in-0
+net     spindle-inhibit                         lut5.spindlerelease.in-1
+net     spindle-lock-latched                    lut5.spindlerelease.in-2
+net     spindle-release                         lut5.spindlerelease.out
+# hold = on AND (inhibit OR latched): bits 3, 5, 7 -> 0xA8. Stops the feed, so a tool is never pushed
+# through the work with a stopped spindle. Both pins, because 2.9.10 also ignores feed-inhibit under M49.
+setp    lut5.spindlehold.function               0xA8
+net     spindle-enable                          lut5.spindlehold.in-0
+net     spindle-inhibit                         lut5.spindlehold.in-1
+net     spindle-lock-latched                    lut5.spindlehold.in-2
+net     spindle-hold                            lut5.spindlehold.out              motion.feed-inhibit motion.feed-hold
+
 
 #******************************
 # SETUP SPINDLE CONTROL for Delta MS300 via EtherCAT
@@ -28,10 +53,19 @@ setp     lcec.0.spindle.vel-scale       [SPINDLE]VELSCALE
 setp     lcec.0.spindle.vel-ramp-down   [SPINDLE]RAMP_DOWN
 setp     lcec.0.spindle.vel-ramp-up     [SPINDLE]RAMP_UP
 
-net      spindle-enable                        spindle.0.on                        lcec.0.spindle.enable         
+net      spindle-enable                        spindle.0.on
+net      spindle-release                       lcec.0.spindle.enable
 net      spindle-rpm                           spindle.0.speed-out                 limit1.spindle.in 
-net      spindle-rpm-limited                   limit1.spindle.out                  lcec.0.spindle.vel-rpm-cmd
-net      spindle-at-speed                      lcec.0.spindle.stat-at-speed        spindle.0.at-speed
+setp     mux2.spindlerpm.in0                   0
+net      spindle-rpm-limited                   limit1.spindle.out                  mux2.spindlerpm.in1
+net      spindle-release                       mux2.spindlerpm.sel
+net      spindle-rpm-vfd                       mux2.spindlerpm.out                 lcec.0.spindle.vel-rpm-cmd
+# A spindle that is commanded but locked is never at speed, so the program waits instead of going on.
+# With the spindle off the VFD bit passes unchanged: LinuxCNC also waits for it on a move after M5.
+net      spindle-vfd-at-speed                  lcec.0.spindle.stat-at-speed        and.spindleatspeed.in0
+net      spindle-hold                          not.spindlehold.in
+net      spindle-hold-not                      not.spindlehold.out                 and.spindleatspeed.in1
+net      spindle-at-speed                      and.spindleatspeed.out              spindle.0.at-speed
 # spindle-is-running gates the manual drawbar button (atc.hal) and the spindle status light.
 # It used to be the VFD "operation enabled" bit only. That bit drops as soon as spindle.0.on goes low,
 # while the spindle still coasts down (RAMP_DOWN = 8 s), so the drawbar could be opened on a turning spindle.
@@ -84,5 +118,6 @@ net      AI-SYS-fieldvoltage                   scale.refvoltage.in
 setp     scale.refvoltage.gain                 [NTC]VDIV_REFSCALE 
 net      RefFieldvoltage                       scale.refvoltage.out                 thermistor.0.v-total
 net      SPINDLE-temp                          thermistor.0.temperature-c          comp.temp.in1
-# comp.temp.out is computed but NOT yet routed to the error chain (see lib/estop.hal, spindle-temp-err).
+# An open or shorted sensor wire makes thermistor report 9726 C, so it counts as too hot (fails safe).
+# comp.temp.out goes to the error chain in lib/estop.hal; [SAFETY]SPINDLE_TEMP_TRIP arms it.
 
