@@ -13,6 +13,9 @@ They are kept so the features can be revived without digging through git history
 | m_codes/M178..M180 | m_codes/ | Drive `mql-*` signals that no longer exist. |
 | legacy-ini-sections.ini | grootec.ini | [ATC] stepgen/carousel keys and the whole [MQL] section. |
 
+The program start/pause/resume/stop part of post_console.hal is live again in lib/console.hal (pendant only).
+The panel keys, knobs and lights are not, see docs/PROBE-BASIC.md.
+
 ## Reviving post_console.hal or mql.hal
 
 TWOPASS is off, so every component may be loaded only once, in lib/realtimecomponents.hal.
