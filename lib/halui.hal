@@ -16,7 +16,12 @@ net     axis-select-z               halui.axis.z.select
 net     jog-z-pos                   halui.axis.z.plus
 net     jog-z-neg                   halui.axis.z.minus
 net     jog-z-analog                halui.axis.z.analog
-net     z-is-homed                  halui.joint.2.is-homed
+# Fixed: Z is joint 3 (joint 2 is Y2). The pendant showed Z as homed whenever Y2 was.
+net     z-is-homed                  halui.joint.3.is-homed
+# Added: a-is-homed was read by the pendant (pendant_whb.hal) but had no driver.
+net     a-is-homed                  halui.joint.4.is-homed
+# Added: the pendant drives axis-select-a, but it was never connected to halui.
+net     axis-select-a               halui.axis.a.select
 net     jog-selected-pos            halui.axis.selected.plus
 net     jog-selected-neg            halui.axis.selected.minus
 net     machine-is-on               halui.machine.is-on

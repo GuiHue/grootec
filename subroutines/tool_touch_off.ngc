@@ -17,7 +17,24 @@ o<tool_touch_off> sub
 #<tool_touch_x_coordsmacro> = #<_ini[TOOLSENSOR]X>
 #<tool_touch_y_coordsmacro> = #<_ini[TOOLSENSOR]Y>
 #<tool_touch_z_coordsmacro> = #<_ini[TOOLSENSOR]Z>
+; Checks moved here (before G49 / G59.3 / M50 P0) so an early return leaves the machine state untouched.
+; First check if spindle is empty --> end program
+O10 if [#<current_tool> EQ 0] ; checks if tool in the spindle is same as requested
+ (debug, Tool Touch off: Spindle is empty, Control)
+ o<tool_touch_off> return [1]
+O10 elseif [#<current_tool> EQ #<_ini[TOOLSENSOR]PROBE_NO>] ; check if tool equals probe
+ (debug, Tool Touch off: Probe detected, Tool Lenght Measurement disabled)
+ o<tool_touch_off> return [1]
+O10 endif
+
+M66 P #<_ini[ATC]SENSOR_TOOL> L0
+O11 if [#5399 EQ 0]
+   (debug, Tool Touch off: Spindle is empty, Sensor)
+ o<tool_touch_off> return [1]
+o11 endif
+
 G92.1    (Cancel G92 offset)
+M50 P0   (feed override off while probing - re-enabled at the end and in on_abort.ngc)
 
 #5209 = #5220
 
@@ -40,20 +57,6 @@ o<100> if [#<tool_diameter_offset_mode> EQ 1]
   O112 endif
 o<100> endif
 
-; First check if spindle is empty --> end program
-O10 if [#<current_tool> EQ 0] ; checks if tool in the spindle is same as requested
- (debug, Tool Touch off: Spindle is empty, Control)
- o<toolchange> endsub [1]
-O10 elseif [#<current_tool> EQ #<_ini[TOOLSENSOR]PROBE_NO>] ; check if tool equals probe
- (debug, Tool Touch off: Probe detected, Tool Lenght Measurement disabled)
- o<toolchange> endsub [1]
-O10 endif
-
-M66 P #<_ini[ATC]SENSOR_TOOL> L0
-O11 if [#5399 EQ 0]
-   (debug, Tool Touch off: Spindle is empty, Sensor)
- o<toolchange> endsub [1]
-o11 endif
 
 
 G90    (set absolute coordinates)
@@ -67,11 +70,11 @@ G53 G0 Z#<tool_touch_z_coordsmacro>
 M65 P #<_ini[ATC]CLEAN_TLS>
 
 O300 if [#<fast_probe_fr> LE 0]
-O300 return [-1] ; indicate searchvel <= 0 
+o<tool_touch_off> return [-1] ; indicate searchvel <= 0
 O300 endif
 
 O400 if [#<slow_probe_fr> LE 0]
-O400 return [-2] ; indicate probevel <= 0 
+o<tool_touch_off> return [-2] ; indicate probevel <= 0
 O400 endif
 
 G91
@@ -103,7 +106,8 @@ o<120> endif
 o<130> if [#5070 EQ 1]    (verify probe event was succesful)
   #<z_slow_probe> = #5063    (save slow probe result to parameters)
 o<130> else
-  (MSG,Tool Length Offset Probe Failed)
+  ; Was (MSG,...): the macro then carried on and wrote a tool length from a stale #5063.
+  (abort, Tool Length Offset Probe Failed)
 o<130> endif
 
 (Tool Diameter Probe Mode Section, User must define this section as needed)
@@ -142,6 +146,8 @@ o<160> else if [#5209 EQ 8]
 o<160> endif
 
 T #<current_tool> G43  H #<current_tool>    (enable tool length offset)
+#5209 = 0   (coordinate system restored - stop on_abort.ngc from switching it again later)
+M50 P1      (re-enable feed override)
 
 o<tool_touch_off> endsub [1]
 

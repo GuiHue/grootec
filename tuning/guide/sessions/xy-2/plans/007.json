@@ -1,0 +1,8 @@
+{
+ "reason": "X: Verstärkungsmodus auf 0 (manuell). Im jetzigen Modus berechnet der Antrieb die Verstärkungen selbst. Für gezielte Einzeländerungen müssen sie fest eingetragen sein. 2DOF bleibt ein [5.7.5.3]. P2.047 auf 0, damit der Antrieb seine Notch-Filter nicht selbst verstellt.",
+ "changes": [
+  "x:P2.032=0x0003:0x0000"
+ ],
+ "session": "xy-2",
+ "decision": "a917f951b26dbb4d05fc04032ab649ac5b47e79e0f45c085e47e830d7648e68f"
+}

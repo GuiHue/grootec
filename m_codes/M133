@@ -1,4 +1,4 @@
 #!/bin/bash
-# M132 DEActivate cone clean
-halcmd sets DO-ATC-cone-clean-auto False
+# M133 DEActivate cone clean
+halcmd sets DO-SPINDLE-cone-clean-auto False
 exit 0

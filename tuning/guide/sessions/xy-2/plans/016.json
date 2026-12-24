@@ -1,0 +1,30 @@
+{
+ "reason": "X: P2.000 = 73, P2.089 = 90. Claude: Befund: Mit P2.004 = 295 ist der Fehler durch die Spindel von 1,4 bis 1,6 auf 1,3 µm gesunken, der Restfehler etwas kleiner. Der Nachlauf ist mit 15,28 ms gleich, das Überschwingen mit 0,5 µm sehr klein. Ursache im Regelkreis: Der Nachlauf kommt vor allem aus der Befehlsantwort P2.089. Der Drehzahlregler ist jetzt mit 47 Hz schnell genug, dass Lageregler und Befehlsantwort höher dürfen. Warum hier drehen: P2.000 auf 73 ist die Grenze zum jetzigen Drehzahlregler (ein Viertel von 295) und macht die Position steifer. P2.089 auf 90 verkürzt den Nachlauf. Den Drehzahlregler lasse ich: bis 314 wäre wenig zu holen und die Reserve würde kleiner. Danach zu sehen oder zu hören: Der Nachlauf sollte auf etwa 13 ms fallen. Das Anhalten kann eine Spur härter klingen. Überschwingen über einige µm, Brummen oder Pfeifen würden zeigen, dass es zu viel ist. Vorhersage: lag_x = 13,1, overshoot_x = 1,5, vib_x = 3,4. Die festen Regeln würden: X P2.004 295 -> 314; X P2.006 47 -> 50; X P2.025 3.0 -> 2.5; X P2.049 3.0 -> 2.5.",
+ "changes": [
+  "x:P2.000=64:73",
+  "x:P2.089=75:90"
+ ],
+ "session": "xy-2",
+ "decision": "732227c3b2c423b8706777a7281d7c87b215c955db242733ed335d0bf617379a",
+ "run": {
+  "program": "nc/guide_x.ngc",
+  "program_sha256": "a179f06a859a8b9ee253df3eba4f29f66ede863d2ab5a5fef19eb417f4ebe27f",
+  "axes": "X. Vorher fahren X und Y mit 50 mm/s in die Mitte",
+  "max_feed": "9000 mm/min",
+  "area_abs_mm": {
+   "x": [
+    226,
+    446
+   ],
+   "y": [
+    40,
+    60
+   ],
+   "z": [
+    -0.5,
+    0.5
+   ]
+  },
+  "before": "Tisch leer, kein Werkzeug in der Spindel, Z oben. Not-Aus in der Hand"
+ }
+}

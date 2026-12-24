@@ -1,44 +1,43 @@
-O<on_abort> sub
-G90
-G40
-(print, On Abort: GLOB VAR #5209)
-(print, On Abort: NUM VAR #5209)
+; ON_ABORT_COMMAND handler (called on every abort, e-stop and program stop)
+; Fixed: the "sub" line was commented out, so the file had an endsub without a sub.
+; Merged with the current Probe Basic on_abort (M50 P1 re-enables feed override that the
+; probe macros turn off with M50 P0).
+o<on_abort> sub
 
-M5
-G43
-M9
-;M89
-; Diable carousel
-;M115
-;M131 close drawbar auto trigger
-;M131
-;M172
+M5          (spindle stop)
+M9          (coolant off)
+M50 P1      (re-enable feed override, probe macros disable it)
+G90         (absolute)
+G40         (cutter comp off)
+G43         (re-apply tool length offset of the tool in the spindle)
 
+; Switch off outputs that macros may have left on when they were aborted mid-way.
+; The 3D probe pin is left alone on purpose: with the probe in the spindle it stays armed
+; for crash detection.
+M65 P#<_ini[ATC]TLS_PIN>     (tool length sensor input disarmed)
+M65 P#<_ini[ATC]CLEAN_TLS>   (tool length sensor air blast off)
 
+; tool_touch_off.ngc switches to G59.3 and stores the previous coordinate system in #5209.
+; Restore it - DO NOT EVER USE G59.3 for work. #5209 is 0 unless a touch-off was interrupted
+; (tool_touch_off.ngc clears it when it finishes), so a normal abort keeps the active system.
+o160 if [#5209 EQ 1]
+    G54
+o160 else if [#5209 EQ 2]
+    G55
+o160 else if [#5209 EQ 3]
+    G56
+o160 else if [#5209 EQ 4]
+    G57
+o160 else if [#5209 EQ 5]
+    G58
+o160 else if [#5209 EQ 6]
+    G59
+o160 else if [#5209 EQ 7]
+    G59.1
+o160 else if [#5209 EQ 8]
+    G59.2
+o160 endif
+#5209 = 0
 
-; Call original coordinate system again - DO NOT EVER USE G59.3
-o10 if [EXISTS[#5209]]
-    (PRINT, On Abort_workspace_z found: #5209)
-o<160> if [#5209 EQ 1]
-  G54
-o<160> else if [#5209 EQ 2]
-  G55
-o<160> else if [#5209 EQ 3]
-  G56
-o<160> else if [#5209 EQ 4]
-  G57
-o<160> else if [#5209 EQ 5]
-  G58
-o<160> else if [#5209 EQ 6]
-  G59
-o<160> else if [#5209 EQ 7]
-  G59.1
-o<160> else if [#5209 EQ 8]
-  G59.2
-o<160> endif
-o10 else
-    (debug, _workspace_z does not exist)
-o10 endif
-
-O<on_abort> endsub
+o<on_abort> endsub
 M2
