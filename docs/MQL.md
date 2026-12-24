@@ -86,7 +86,7 @@ after a restart.
 
 | Object | Meaning | Default of the terminal | Set here |
 |---|---|---|---|
-| 8010:01 | maximal current | 1500 mA | 800 mA, conservative |
+| 8010:01 | maximal current | 1500 mA | 800 mA, the motor takes 1200 mA at most |
 | 8010:02 | reduced current at standstill | 500 mA | 400 mA |
 | 8010:03 | supply voltage | 24000 mV | 24000 mV |
 | 8010:04 | coil resistance, 0.01 Ohm | 100 | 160, assumed |
@@ -97,7 +97,12 @@ after a restart.
 Pump: Kamoer KCM, two-phase stepper, 24 V, coils black + green and red + blue. The manual (A/4) gives no phase
 current and no coil resistance. Guido decided on conservative values for a NEMA 17 of about 50 mm. A usual one, the
 [17HS19-1684S1](https://www.omc-stepperonline.com/nema-17-bipolar-1-8deg-45ncm-64oz-in-1-68a-2-8v-42x42x48mm-4-wires-17hs19-1684s1),
-has 1.68 A at 2.8 V, so 1.67 Ohm. Delivery at 300 rpm with water, from the manual:
+has 1.68 A at 2.8 V, so 1.67 Ohm. Another data sheet Guido found (Dec 24) says 1.2 A max for this motor.
+
+Peak or RMS: Beckhoff does not say it for 8010:01. The [description of the EL7031](https://infosys.beckhoff.com/content/1033/el70x1/2257866507.html)
+calls its 1.5 A, the upper end of this setting, a "peak current per phase" with a sine shape, so most likely peak.
+800 mA are then 566 mA RMS. Were it RMS after all, the peak would be 1131 mA. Both stay below 1.2 A.
+ Delivery at 300 rpm with water, from the manual:
 
 | Tube | Inner x outer | ml/min | `ML_PER_REV` |
 |---|---|---|---|
@@ -122,7 +127,8 @@ when no other work on the axes is running.
 4. Compare the current with `ethercat upload -p 7 -t uint16 0x8010 1`, it must say 800.
 5. Set `PUMP_RELEASED = 1` again. Hose end in a cup, hold FILL HOSE. Wrong direction: `DIRECTION = -1`.
 6. Touch the motor after 10 minutes: warm is fine. If it loses steps (hums, stutters) and stays cool, raise
-   8010:01 in steps of 100 mA, 1200 mA at most without the data of the motor. 8010:02 is about half of it.
+   8010:01 in steps of 100 mA, up to 1000 mA. 8010:02 is about half of it. Never above 1200 mA, the limit of the
+   motor.
 7. Calibrate, see above.
 
 ## Open questions

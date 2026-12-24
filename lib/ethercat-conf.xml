@@ -19,7 +19,8 @@
 
            Pump: Kamoer KCM, two-phase stepper, 1.8 deg, 24 V. Coils: black + green, red + blue.
            Its manual has no phase current and no coil resistance. Guido's decision: conservative values for a
-           NEMA 17 of about 50 mm length. Such motors are usually rated 1.5 to 2 A and about 1.6 Ohm. The
+           NEMA 17 of about 50 mm length, coils usually about 1.6 Ohm. Another data sheet says 1.2 A MAX. Do not go
+           above 1000 mA, and never above 1200 mA. The value is most likely a peak value (docs/MQL.md). The
            terminal's default would be 1500 mA. sdoDataRaw is little endian, e.g. 1000 mA = 0x03E8 = "E8 03". -->
       <sdoConfig idx="8010" subIdx="1"><sdoDataRaw data="20 03"/></sdoConfig>   <!-- maximal current 800 mA -->
       <sdoConfig idx="8010" subIdx="2"><sdoDataRaw data="90 01"/></sdoConfig>   <!-- reduced current 400 mA -->
