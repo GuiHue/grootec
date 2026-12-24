@@ -32,7 +32,7 @@ import numpy as np
 AXES = ("x", "y1", "y2")
 COLS = ["sample", "prog", "ver", "seg"] + [f"{a}_{c}" for a in AXES
                                            for c in ("pos_cmd", "pos_fb", "ferr_drive", "vel_rpm", "torque_pct")]
-PROGRAMS = {"x": 1, "y": 2, "xy": 3, "validate": 4, "x_large": 5, "y_large": 6}
+PROGRAMS = {"x": 1, "y": 2, "xy": 3, "validate": 4, "x_large": 5, "y_large": 6, "play": 20}
 VERSION = 2
 MS = 1e-3
 SUB = 4                                  # inner steps per ms
@@ -64,12 +64,14 @@ def default_params():
 def default_plant():
     y = {"ratio": 5.5, "coulomb_pct": 3.2, "stribeck_pct": 0.3, "stribeck_mm_s": 1.0, "viscous_pct": 0.02,
          "presliding_mm": 0.006, "res_hz": 150.0, "res_zeta": 0.007, "res_mass": 0.36, "res_soft_pct": 40.0,
-         "ripple_pct": 0.8, "torque_noise_pct": 0.25, "rumble_pct": 0.1, "run_spread": 0.02, "torque_limit_pct": 300.0}
+         "ripple_pct": 0.8, "torque_noise_pct": 0.25, "rumble_pct": 0.1, "run_spread": 0.02, "torque_limit_pct": 300.0,
+         "play_mm": 0.0, "motor_coulomb_pct": 0.0}
     x = {**y, "ratio": 36.9, "coulomb_pct": 11.8, "stribeck_pct": 1.5, "viscous_pct": 0.02, "res_hz": 187.0, "res_mass": 0.47, "rumble_pct": 0.4}
     return {
         "x": x,             # ratio = load / rotor inertia; viscous_pct per mm/s; res_mass = mass behind / in front of the spring;
                             # res_soft_pct = torque amplitude from which the damping of the resonance grows (else ringing
                             # would always end in the torque limit)
+                            # play_mm = free travel between motor and load; motor_coulomb_pct = friction in front of it, which stays
         "y1": y, "y2": dict(y),
         # racking stiffness between the sides as a frequency; torque of the sides against each other as a
         # polynomial over the travel, u = -1..1 (constant, linear, quadratic), % rated torque
@@ -193,6 +195,25 @@ def _single(p, y_axis, a, b):
     p.test(40, at(a), there_and_back(a, a + 2, 200, 5, 0))
 
 
+def _play(p):
+    """nc/check_play.ngc"""
+    def swing(at, a, b, feed, n, dwell):
+        def go():
+            for _ in range(n):
+                for q in (b, a):
+                    p.line(*at(q), feed)
+                    if dwell:
+                        p.dwell(dwell)
+        return go
+    p.line(336.0, 627.0, 3000)
+    for add, mid, at in ((100, 336.0, lambda q: (q, 627.0)), (200, 627.0, lambda q: (336.0, q))):
+        swing(at, mid - 100, mid + 100, 4500, 4, 0)()
+        for k, c in enumerate((mid - 80, mid, mid + 80), 1):
+            p.test(add + k, at(c - 2), swing(at, c - 2, c + 2, 120, 7, 0), approach=3000)
+        p.test(add + 10, at(mid - 15), swing(at, mid - 15, mid + 15, 4500, 10, 0.3), approach=3000)
+        p.line(336.0, 627.0, 3000)
+
+
 LINES = {110: (45, 6000), 111: (-45, 6000), 120: (30, 6000), 121: (60, 6000), 112: (45, 1500)}
 CIRCLES = {201: (10, 1500), 203: (25, 1500), 205: (25, 6000), 207: (50, 6000), 209: (50, 8000)}
 
@@ -212,10 +233,12 @@ def trajectory(program):
     """(xy[n, 2], marks[n, 3] = prog, ver, seg)"""
     p = Path()
     p.dwell(1.0)
-    p.prog, p.ver = PROGRAMS[program], VERSION
+    p.prog, p.ver = PROGRAMS[program], 1 if program == "play" else VERSION
     ends = {"x": (236.0, 436.0), "y": (527.0, 727.0), "x_large": (100.0, 570.0), "y_large": (200.0, 1050.0)}
     if program in ends:
         _single(p, program[0] == "y", *ends[program])
+    elif program == "play":
+        _play(p)
     elif program == "xy":
         p.line(336.0, 627.0, 3000)
         for seg in (110, 111, 120, 121, 112, *range(201, 211)):
@@ -303,6 +326,7 @@ def _axis(p, m, start, refs, dist, w_mm):
     visc = m["viscous_pct"] * TRATED / 100 * w_mm        # per rad/s
     vs2 = (m["stribeck_mm_s"] / w_mm) ** 2
     slide = w_mm / m["presliding_mm"]
+    gap, coul1, z1 = m["play_mm"] / 2 / w_mm, m["motor_coulomb_pct"] * TRATED / 100, 0.0
     lim = m["torque_limit_pct"] * TRATED / 100
 
     js = JM * (1 + p["P1.037"])
@@ -347,6 +371,19 @@ def _axis(p, m, start, refs, dist, w_mm):
             tm, d2, d1 = d2, d1, tq         # 0.75 ms computing and current loop, assumed
             dw = w1 - w2
             sh = stiff * (p1 - p2) + damp * dw * (1 + min(20.0, soft * dw * dw))
+            if gap:
+                off = p1 - p2
+                if -gap < off < gap:
+                    sh = 0.0
+                else:
+                    sh -= stiff * (gap if off > 0 else -gap)
+            if coul1:
+                dz = w1 * DT * slide
+                z1 = max(-1.0, min(1.0, z1 + (dz * (1 - z1) if dz > 0 else dz * (1 + z1))))
+                sh += z1 * coul1
+                w2_drive = sh - z1 * coul1
+            else:
+                w2_drive = sh
             dz = w2 * DT * slide
             z += dz * (1 - z) if dz > 0 else dz * (1 + z)
             if z > 1:
@@ -354,7 +391,7 @@ def _axis(p, m, start, refs, dist, w_mm):
             elif z < -1:
                 z = -1.0
             w1 += DT * (tm - sh) / j1
-            w2 += DT * (sh - z * (coul + strib / (1 + w2 * w2 / vs2)) - visc * w2 - d) / j2
+            w2 += DT * (w2_drive - z * (coul + strib / (1 + w2 * w2 / vs2)) - visc * w2 - d) / j2
             p1 += DT * w1
             p2 += DT * w2
         ext = yield p1, w1, tm, p2, w2
