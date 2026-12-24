@@ -59,6 +59,9 @@ typedef struct {
   hal_float_t *sim_ntc_temp, *sim_vfd_temp, *sim_current;
   hal_bit_t *sim_ntc_open, *sim_vfd_fault;
   hal_u32_t *sim_vfd_error, *sim_vfd_warn;
+
+  hal_bit_t *mql_enable, *mql_reset, *mql_ready, *mql_err, *sim_mql_error;
+  hal_float_t *mql_velocity, *sim_mql_turns;
 } data_t;
 
 static drive_t *drv;
@@ -67,6 +70,8 @@ static data_t *d;
 static const int di_channels[4] = {8, 4, 4, 8};
 
 static double sp_speed;
+static double mql_on, mql_turns;
+static int mql_error;
 
 static int bit(hal_bit_t **p, hal_pin_dir_t dir, int init, const char *fmt, const char *a, int n) {
   int r = hal_pin_bit_newf(dir, p, comp_id, fmt, a, n);
@@ -143,6 +148,15 @@ static void read_all(void *arg, long period) {
   *d->sp_warning = *d->sim_vfd_warn != 0;
   *d->sp_current = *d->sp_op_enabled ? *d->sim_current : 0;
   *d->sp_temp = *d->sim_vfd_temp;
+
+  /* MQL stepper terminal: ready 0.1 s after enable, an error stays until reset */
+  if (*d->mql_reset) mql_error = 0;
+  if (*d->sim_mql_error) mql_error = 1;
+  mql_on = (*d->mql_enable && !mql_error) ? mql_on + dt : 0.0;
+  *d->mql_ready = mql_on > 0.1;
+  *d->mql_err = mql_error;
+  if (*d->mql_ready) mql_turns += *d->mql_velocity * dt;
+  *d->sim_mql_turns = mql_turns;
 }
 
 static void write_all(void *arg, long period) {}
@@ -243,6 +257,15 @@ int rtapi_app_main(void) {
   r |= bit(&d->sim_vfd_fault, HAL_IN, 0, "sim.spindle.fault", "", 0);
   r |= u32(&d->sim_vfd_error, HAL_IN, 0, "sim.spindle.error-code", "", 0);
   r |= u32(&d->sim_vfd_warn, HAL_IN, 0, "sim.spindle.warn-code", "", 0);
+
+#define M "lcec.0.MQL."
+  r |= bit(&d->mql_enable, HAL_IN, 0, M "stm-enable", "", 0);
+  r |= bit(&d->mql_reset, HAL_IN, 0, M "stm-reset", "", 0);
+  r |= flt(&d->mql_velocity, HAL_IN, 0, M "stm-velocity", "", 0);
+  r |= bit(&d->mql_ready, HAL_OUT, 0, M "stm-ready", "", 0);
+  r |= bit(&d->mql_err, HAL_OUT, 0, M "stm-error", "", 0);
+  r |= bit(&d->sim_mql_error, HAL_IN, 0, "sim.mql.error", "", 0);
+  r |= flt(&d->sim_mql_turns, HAL_OUT, 0, "sim.mql.turns", "", 0);
 
   if (r) goto fail;
   if (hal_export_funct("lcec.read-all", read_all, 0, 1, 0, comp_id)) goto fail;

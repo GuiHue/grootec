@@ -1,0 +1,31 @@
+(MQL on. REMAP=M88 argspec=p)
+(  M88 P80  air and fluid, volume 80, the operator's override applies)
+(  M88 P0   air only, same as M7 without fluid)
+(  M88      air and fluid at the manual volume of the MQL page)
+(M88 stops path blending for a moment. To change the volume within a cut use M67 E1 Q<volume>,)
+(it switches together with the next move.)
+
+o<m88> sub
+
+o100 if [EXISTS[#<p>]]
+  o110 if [#<p> LT 0]
+    (ABORT, M88: P must not be negative)
+  o110 endif
+
+  o120 if [#<p> GT 0]
+    M68 E#<_ini[MQL]VOLUME_AOUT> Q#<p>
+    ; the rising edge selects the program volume
+    M65 P#<_ini[MQL]SELECT_DOUT>
+    M64 P#<_ini[MQL]SELECT_DOUT>
+    M8
+  o120 else
+    M9
+    M7
+  o120 endif
+o100 else
+  M65 P#<_ini[MQL]SELECT_DOUT>
+  M8
+o100 endif
+
+o<m88> endsub
+M2

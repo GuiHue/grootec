@@ -11,7 +11,78 @@
     <slave idx="4" type="EL1008" name="DI4"/>
     <slave idx="5" type="EL3064" name="AI1"/>
     <slave idx="6" type="EL2809" name="DO1"/>
-    <slave idx="7" type="EL7031" name="MQL"/>
+    <slave idx="7" type="generic" vid="00000002" pid="1b773052" configPdos="true" name="MQL">
+      <!-- Beckhoff EL7031, stepper terminal 24 V / 1.5 A max, drives the MQL pump (lib/mql.hal, docs/MQL.md).
+           Generic instead of type="EL7031": that driver only offers position mode and does not export the
+           terminal's position counter, so after a LinuxCNC restart the pump could run to the old position.
+           A pump needs a speed. PDOs: "Velocity control" of the Beckhoff documentation.
+
+           MOTOR DATA ARE MISSING. The terminal's defaults are 1500 mA running / 500 mA reduced, which can
+           destroy a small motor. Enter the values of the type plate below, remove the comment marks, and only
+           then set [MQL]PUMP_RELEASED = 1. sdoDataRaw is little endian, e.g. 1000 mA = 0x03E8 = "E8 03".
+      <sdoConfig idx="8010" subIdx="1"><sdoDataRaw data="?? ??"/></sdoConfig>   maximal current, mA per phase
+      <sdoConfig idx="8010" subIdx="2"><sdoDataRaw data="?? ??"/></sdoConfig>   reduced current, mA per phase
+      <sdoConfig idx="8010" subIdx="4"><sdoDataRaw data="?? ??"/></sdoConfig>   coil resistance, 0.01 Ohm
+      -->
+      <sdoConfig idx="8010" subIdx="3"><sdoDataRaw data="C0 5D"/></sdoConfig>   <!-- nominal voltage 24000 mV -->
+      <sdoConfig idx="8010" subIdx="6"><sdoDataRaw data="C8 00"/></sdoConfig>   <!-- 200 full steps per rev (1.8 deg) -->
+      <sdoConfig idx="8012" subIdx="1"><sdoDataRaw data="01"/></sdoConfig>      <!-- direct velocity; the old driver left "position" -->
+      <sdoConfig idx="8012" subIdx="5"><sdoDataRaw data="01"/></sdoConfig>      <!-- speed range 2000 full steps/s = 10 rev/s -->
+      <syncManager idx="2" dir="out">
+        <pdo idx="1601">  <!-- encoder control, unused -->
+          <pdoEntry idx="0000" subIdx="00" bitLen="1"/>
+          <pdoEntry idx="7000" subIdx="02" bitLen="1"/>
+          <pdoEntry idx="7000" subIdx="03" bitLen="1"/>
+          <pdoEntry idx="7000" subIdx="04" bitLen="1"/>
+          <pdoEntry idx="0000" subIdx="00" bitLen="4"/>
+          <pdoEntry idx="0000" subIdx="00" bitLen="8"/>
+          <pdoEntry idx="7000" subIdx="11" bitLen="32"/>
+        </pdo>
+        <pdo idx="1602">  <!-- stepper control -->
+          <pdoEntry idx="7010" subIdx="01" bitLen="1" halPin="stm-enable" halType="bit"/>
+          <pdoEntry idx="7010" subIdx="02" bitLen="1" halPin="stm-reset" halType="bit"/>
+          <pdoEntry idx="7010" subIdx="03" bitLen="1" halPin="stm-reduce-torque" halType="bit"/>
+          <pdoEntry idx="0000" subIdx="00" bitLen="5"/>
+          <pdoEntry idx="0000" subIdx="00" bitLen="8"/>
+        </pdo>
+        <pdo idx="1604">  <!-- velocity: 32767 = speed range, 2000 full steps/s / 200 = 10 rev/s; pin in rev/s -->
+          <pdoEntry idx="7010" subIdx="21" bitLen="16" halPin="stm-velocity" halType="float" scale="3276.7"/>
+        </pdo>
+      </syncManager>
+      <syncManager idx="3" dir="in">
+        <pdo idx="1a01">  <!-- encoder status; the counter follows the commanded microsteps, there is no encoder -->
+          <pdoEntry idx="0000" subIdx="00" bitLen="1"/>
+          <pdoEntry idx="6000" subIdx="02" bitLen="1"/>
+          <pdoEntry idx="6000" subIdx="03" bitLen="1"/>
+          <pdoEntry idx="6000" subIdx="04" bitLen="1"/>
+          <pdoEntry idx="6000" subIdx="05" bitLen="1"/>
+          <pdoEntry idx="0000" subIdx="00" bitLen="3"/>
+          <pdoEntry idx="0000" subIdx="00" bitLen="4"/>
+          <pdoEntry idx="6000" subIdx="0d" bitLen="1"/>
+          <pdoEntry idx="6000" subIdx="0e" bitLen="1"/>
+          <pdoEntry idx="0000" subIdx="00" bitLen="1"/>
+          <pdoEntry idx="6000" subIdx="10" bitLen="1"/>
+          <pdoEntry idx="6000" subIdx="11" bitLen="32" halPin="stm-counter" halType="s32"/>
+          <pdoEntry idx="6000" subIdx="12" bitLen="32"/>
+        </pdo>
+        <pdo idx="1a03">  <!-- stepper status -->
+          <pdoEntry idx="6010" subIdx="01" bitLen="1" halPin="stm-ready-to-enable" halType="bit"/>
+          <pdoEntry idx="6010" subIdx="02" bitLen="1" halPin="stm-ready" halType="bit"/>
+          <pdoEntry idx="6010" subIdx="03" bitLen="1" halPin="stm-warning" halType="bit"/>
+          <pdoEntry idx="6010" subIdx="04" bitLen="1" halPin="stm-error" halType="bit"/>
+          <pdoEntry idx="6010" subIdx="05" bitLen="1" halPin="stm-moving-pos" halType="bit"/>
+          <pdoEntry idx="6010" subIdx="06" bitLen="1" halPin="stm-moving-neg" halType="bit"/>
+          <pdoEntry idx="6010" subIdx="07" bitLen="1" halPin="stm-torque-reduced" halType="bit"/>
+          <pdoEntry idx="0000" subIdx="00" bitLen="1"/>
+          <pdoEntry idx="0000" subIdx="00" bitLen="3"/>
+          <pdoEntry idx="6010" subIdx="0c" bitLen="1" halPin="stm-din1" halType="bit"/>
+          <pdoEntry idx="6010" subIdx="0d" bitLen="1" halPin="stm-din2" halType="bit"/>
+          <pdoEntry idx="6010" subIdx="0e" bitLen="1"/>
+          <pdoEntry idx="0000" subIdx="00" bitLen="1"/>
+          <pdoEntry idx="6010" subIdx="10" bitLen="1"/>
+        </pdo>
+      </syncManager>
+    </slave>
     <slave idx="8" type="EK1110" name="EK1110"/>
     <slave idx="9" type="DeMS300" name="spindle"/>
     <slave idx="10" type="DeASDA" name="a-axis">

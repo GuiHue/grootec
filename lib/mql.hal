@@ -1,0 +1,37 @@
+# ---------- MQL (minimum quantity lubrication) ----------
+# Air valve, fluid valve and the peristaltic pump on the Beckhoff EL7031 stepper terminal (EtherCAT slave 7).
+# All logic sits in components/mql.comp, this file only wires it. The Probe Basic side is lib/mql_postgui.hal.
+# Everything here works without the GUI: M7, M88 P<volume>, M9/M89.
+# Description, G-code words and commissioning steps: docs/MQL.md
+
+# ---------- set-up from [MQL] in grootec.ini ----------
+setp    mql.pump-released           [MQL]PUMP_RELEASED
+setp    mql.volume-max              [MQL]VOLUME_MAX
+setp    mql.volume-prime            [MQL]VOLUME_PRIME
+setp    mql.rev-per-volume          [MQL]REV_PER_VOLUME
+setp    mql.accel                   [MQL]ACCEL
+setp    mql.direction               [MQL]DIRECTION
+
+# ---------- requests ----------
+# motion-enabled drops in the same servo cycle as an E-stop or a following error
+net     SYS-machine-is-enabled      => mql.machine-on
+net     mql-flood-request           iocontrol.0.coolant-flood   => mql.flood
+net     mql-mist-request            iocontrol.0.coolant-mist    => mql.mist
+# M88 P: volume on motion.analog-out-01 ([MQL]VOLUME_AOUT), "use it" on motion.digital-out-05 ([MQL]SELECT_DOUT).
+# analog-out-00 stays free, the Probe Basic coolant nozzle macro (program_coolant.ngc) writes it with M68 E0.
+net     mql-volume-program          motion.analog-out-01        => mql.volume-program
+# lib/io.hal already links digital-out-05 to this (otherwise unused) signal
+net     motion-digitial-out-05      => mql.program-select
+
+# ---------- valves (outputs are linked in lib/io.hal) ----------
+net     DO-CNC-mist                 <= mql.air-valve
+net     DO-CNC-flood                <= mql.fluid-valve
+
+# ---------- pump drive EL7031, velocity mode (pins are named in lib/ethercat-conf.xml) ----------
+net     mql-drive-ready             lcec.0.MQL.stm-ready        => mql.drive-ready
+net     mql-drive-error             lcec.0.MQL.stm-error        => mql.drive-error
+net     mql-drive-enable            mql.drive-enable            => lcec.0.MQL.stm-enable
+net     mql-drive-reset             mql.drive-reset             => lcec.0.MQL.stm-reset
+net     mql-velocity                mql.velocity                => lcec.0.MQL.stm-velocity
+# the same pulse that resets the servo drives and the VFD (lib/estop.hal)
+net     machine-on-fault-clear      => mql.fault-reset

@@ -1,0 +1,189 @@
+component mql "minimum quantity lubrication: air valve, fluid valve and peristaltic pump";
+
+description """
+Replaces the toggle/mux/oneshot/timedelay/scale chain of the first MQL version (archive/lib/mql.hal).
+
+Volumes are plain numbers in the unit of the G-code word M88 P. *rev-per-volume* turns them into
+pump speed: velocity [rev/s] = volume * rev-per-volume.
+
+Where the volume comes from while fluid is requested:
+
+ purge                       volume-max
+ program (M88 P)             volume-program * override-factor
+ otherwise, or force-manual  volume-manual
+
+A rising edge on *program-select* selects the program volume. It stays selected until *program-select*
+drops, the machine goes off, or *flood* has been off for half a second. A plain M8 after an aborted
+program therefore runs at the manual volume and not at a leftover of the program.
+
+The pump only gets current when *pump-released* is set, so an unconfigured motor is never energised.
+""";
+
+author "Guido Hüttemann";
+license "GPL";
+
+option singleton yes;
+
+// ---- requests ----
+pin in bit machine_on;
+pin in bit flood                "coolant flood request (M8): air and fluid";
+pin in bit mist                 "coolant mist request (M7): air only";
+pin in bit program_select       "rising edge: use volume-program";
+pin in float volume_program     "volume from M88 P";
+pin in float override_factor = 1.0 "applied to volume-program only, 1.0 = 100 %";
+pin in float volume_manual      "volume used without a program volume";
+pin in bit force_manual         "ignore the program volume";
+pin in bit air_only             "never feed fluid, air as requested";
+pin in bit purge                "fill the hose: fluid at volume-max while held";
+pin in float prime_time         "seconds at volume-prime (or more) when fluid starts";
+pin in bit fault_reset          "rising edge resets the pump drive";
+
+// ---- set-up ----
+pin in bit pump_released        "set only when motor data are entered in lib/ethercat-conf.xml";
+pin in float volume_max = 175;
+pin in float volume_prime = 150;
+pin in float rev_per_volume = 0.01  "pump rev/s per unit of volume";
+pin in float accel = 10         "pump acceleration in rev/s^2";
+pin in float direction = 1      "negative turns the pump the other way";
+
+// ---- pump drive ----
+pin in bit drive_ready;
+pin in bit drive_error;
+pin out bit drive_enable;
+pin out bit drive_reset;
+pin out float velocity          "signed pump speed in rev/s";
+
+// ---- valves ----
+pin out bit air_valve;
+pin out bit fluid_valve;
+
+// ---- status ----
+pin out float volume            "volume currently commanded, 0 when no fluid is requested";
+pin out bit program_active      "the volume comes from the program";
+pin out bit priming;
+pin out bit pump_running;
+pin out bit fault               "fluid was requested but the pump does not run";
+
+variable int old_select;
+variable int old_flood;
+variable int old_fluid;
+variable int old_fault;
+variable int old_reset;
+variable int program = 0;
+variable double off_timer;
+variable double prime_timer;
+variable double wait_timer;
+variable double reset_timer;
+variable double speed;
+
+function _;
+
+;;
+
+/* Outputs go through name_set(v), see groot_error.comp: 2.9 needs these macros, 2.10 brings its own. */
+#ifndef velocity_set
+#define drive_enable_set(v)   (drive_enable = (v))
+#define drive_reset_set(v)    (drive_reset = (v))
+#define velocity_set(v)       (velocity = (v))
+#define air_valve_set(v)      (air_valve = (v))
+#define fluid_valve_set(v)    (fluid_valve = (v))
+#define volume_set(v)         (volume = (v))
+#define program_active_set(v) (program_active = (v))
+#define priming_set(v)        (priming = (v))
+#define pump_running_set(v)   (pump_running = (v))
+#define fault_set(v)          (fault = (v))
+#endif
+
+#define PROGRAM_HOLD  0.5   /* s, flood off this long forgets the program volume */
+#define READY_TIMEOUT 2.0   /* s, drive enabled but not ready */
+#define RESET_PULSE   0.1   /* s */
+
+/* also turns NaN into 0 */
+static double clamp0(double v, double max) {
+  if (!(v > 0.0)) return 0.0;
+  return v < max ? v : max;
+}
+
+FUNCTION(_) {
+  double dt = period * 1e-9;
+  double vol = 0.0, target = 0.0, step;
+  int fluid, run, is_fault, prime_now = 0;
+
+  /* ---- program volume selected? ---- */
+  if (program_select && !old_select) {
+    program = 1;
+    off_timer = 0.0;
+  }
+  if (flood) {
+    off_timer = 0.0;
+  } else {
+    if (old_flood) off_timer = PROGRAM_HOLD;
+    if (off_timer > 0.0) {
+      off_timer -= dt;
+      if (off_timer <= 0.0) program = 0;
+    }
+  }
+  if (!program_select || !machine_on) program = 0;
+  old_select = program_select;
+  old_flood = flood;
+
+  /* ---- volume ---- */
+  if (machine_on && purge) {
+    vol = clamp0(volume_max, volume_max);
+  } else if (machine_on && flood && !air_only) {
+    if (program && !force_manual) vol = clamp0(volume_program * override_factor, volume_max);
+    else vol = clamp0(volume_manual, volume_max);
+  }
+  fluid = vol > 0.0;
+
+  if (fluid && !old_fluid) {
+    prime_timer = prime_time;
+    wait_timer = 0.0;
+    if (!pump_released)
+      rtapi_print_msg(RTAPI_MSG_ERR, "MQL: pump is locked, no fluid. Enter the motor data, then set [MQL]PUMP_RELEASED = 1\n");
+  }
+  if (!fluid) prime_timer = 0.0;
+  run = fluid && pump_released && !drive_error;
+
+  /* ---- priming, counted only while the pump really turns ---- */
+  if (prime_timer > 0.0 && !purge) {
+    double p = clamp0(volume_prime, volume_max);
+    prime_now = 1;
+    if (p > vol) vol = p;
+    if (run && drive_ready) prime_timer -= dt;
+  }
+
+  /* ---- pump speed with ramp ---- */
+  if (run && drive_ready) target = vol * rev_per_volume;
+  step = accel * dt;
+  if (speed < target) speed = (speed + step < target) ? speed + step : target;
+  else speed = (speed - step > target) ? speed - step : target;
+  if (!machine_on || !drive_ready || drive_error || !pump_released) speed = 0.0;
+
+  /* ---- faults ---- */
+  if (run && !drive_ready) wait_timer += dt;
+  else if (drive_ready) wait_timer = 0.0;
+  is_fault = drive_error || (fluid && (!pump_released || wait_timer > READY_TIMEOUT));
+  if (is_fault && !old_fault && pump_released)
+    rtapi_print_msg(RTAPI_MSG_ERR, "MQL: pump drive %s, no fluid\n", drive_error ? "error" : "not ready (24 V on the power contacts?)");
+
+  /* ---- drive reset: on request, and when fluid is started while the error is still there ---- */
+  if ((fault_reset && !old_reset) || (fluid && !old_fluid && drive_error)) reset_timer = RESET_PULSE;
+  if (reset_timer > 0.0) reset_timer -= dt;
+
+  drive_reset_set(reset_timer > 0.0);
+  drive_enable_set(machine_on && pump_released && (run || speed > 0.0));
+  velocity_set(direction < 0.0 ? -speed : speed);
+  air_valve_set(machine_on && (flood || mist));
+  /* open until the pump has stopped, so it never presses against a closed valve */
+  fluid_valve_set(machine_on && (fluid || speed > 0.0));
+  volume_set(vol);
+  program_active_set(program && !force_manual);
+  priming_set(prime_now);
+  pump_running_set(speed > 0.0);
+  fault_set(is_fault);
+
+  old_fluid = fluid;
+  old_fault = is_fault;
+  old_reset = fault_reset;
+}

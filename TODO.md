@@ -26,14 +26,12 @@
 - Update repos to stable
 - Create User_Tabs Status
 - Make python based modifications to Core 
-- Create User Tab MQL
 - Review Easy Probe for useful stuff
 
 
 ## MQL
-- Create PB page
-- Setup EL7041 for stepper
-- Check makros and default values
+- Enter motor data of the pump for the EL7031 (lib/ethercat-conf.xml), then commission, see docs/MQL.md
+- Answer the open questions in docs/MQL.md
 
 
 

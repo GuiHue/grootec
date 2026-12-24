@@ -19,7 +19,7 @@ tar -C "$repo" --exclude=.git --exclude=tuning -cf - . | tar -C "$work" -xf -
 cd "$work"
 
 halcompile --install sim/lcec_sim.c >/dev/null
-for comp in components/groot_error.comp; do halcompile --install "$comp" >/dev/null; done
+for comp in components/groot_error.comp components/mql.comp; do halcompile --install "$comp" >/dev/null; done
 
 # Swap the driver for the simulation and leave out what needs USB or the bus.
 sed -i -E \

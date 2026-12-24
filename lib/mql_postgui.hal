@@ -1,0 +1,24 @@
+# ---------- MQL page of Probe Basic (user_tabs/mql) ----------
+# Sourced from lib/postgui.hal: QtPyVCP loads only one POSTGUI_HALFILE.
+# Only operator settings and displays. Valves and pump are controlled in lib/mql.hal.
+
+# ---------- operator settings ----------
+net     mql-override            qtpyvcp.mql-override.out-f          => mql.override-factor
+net     mql-volume-manual       qtpyvcp.mql-volume-manual           => mql.volume-manual
+net     mql-prime-time          qtpyvcp.mql-prime-time              => mql.prime-time
+net     mql-force-manual        qtpyvcp.mql-force-manual.checked    => mql.force-manual
+net     mql-air-only            qtpyvcp.mql-air-only.checked        => mql.air-only
+net     mql-purge               qtpyvcp.mql-purge.out               => mql.purge
+setp    qtpyvcp.mql-force-manual.enable     1
+setp    qtpyvcp.mql-air-only.enable         1
+setp    qtpyvcp.mql-purge.enable            1
+
+# ---------- displays ----------
+net     mql-volume              mql.volume                  => qtpyvcp.mql-volume-now.in
+net     mql-volume-program      => qtpyvcp.mql-volume-program.in
+net     mql-program-active      mql.program-active          => qtpyvcp.mql-led-program.on
+net     mql-priming             mql.priming                 => qtpyvcp.mql-led-priming.on
+net     mql-pump-running        mql.pump-running            => qtpyvcp.mql-led-pump.on
+net     mql-fault               mql.fault                   => qtpyvcp.mql-led-fault.on
+net     DO-CNC-mist             => qtpyvcp.mql-led-air.on
+net     DO-CNC-flood            => qtpyvcp.mql-led-fluid.on
