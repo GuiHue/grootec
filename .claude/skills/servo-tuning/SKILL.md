@@ -97,10 +97,10 @@ user which axis and why. After F2 or E-stop by the user because of noise or shak
 
 ## Z on its own
 
-- A session for Z alone, best after XY is done: `guide/tune.py new z-1 --axis z --lag <lag of X from guide/tune.py status of the XY session> --motor <Nm>:<kgm2>`.
+- A session for Z alone, best after XY is done: `guide/tune.py new z-1 --axis z --lag <lag of X from guide/tune.py status of the XY session> --motor 1.27:0.30e-4`.
   The lag of X is the target, because 3D surfaces need the same lag on X, Y and Z. Another target needs a new session.
-- `--motor` = rated torque and rotor inertia **with brake** from the data sheet of the motor on the nameplate. Ask for the nameplate, never guess. Without it the inertia ratio
-  isn't measured and P1.037 stays as it is.
+- `--motor` = rated torque and rotor inertia: ECMA-C10604SS, 1.27 Nm, 0.30e-4 kg m2 with its brake (ASDA-A2 manual 11.2). Another motor on the axis: ask for its nameplate, never guess.
+  Without `--motor` the inertia ratio isn't measured and P1.037 stays as it is.
 - LinuxCNC is started with `tuning/run-z.sh`, not `run-xy.sh`; `run-xy.sh` refuses while a Z step waits. X and Y stand still where they are.
 - Before each run: no tool in the spindle, nothing below it. The spindle hangs on this axis; the brake engages when the machine goes off, so a trip of the guard ends with a short jerk.
 - LinuxCNC's own message after a trip says "X" also for Z, because the guard's first input is used. Believe `tune.py`.
@@ -112,7 +112,7 @@ user which axis and why. After F2 or E-stop by the user because of noise or shak
 
 ## A on its own
 
-- `guide/tune.py new a-1 --axis a --motor <Nm>:<kgm2>`, started with `tuning/run-a.sh`. `--lag` only if A is to turn while X, Y or Z cut.
+- `guide/tune.py new a-1 --axis a --motor 2.39:1.13e-4` (ECMA-C10807ES, no brake), started with `tuning/run-a.sh`. `--lag` only if A is to turn while X, Y or Z cut.
 - The drive is an ASDA-A2: no 2DOF, so the session always works with feed-forward (P2.002, P2.003). P2.089, P2.094 and P2.049 are not used; P2.049 is a code there, no time.
 - **First `read` on the real drive**: reading and writing the A2 over EtherCAT was never tried. Show the user P1.037, P2.000, P2.002, P2.004, P2.006 and P2.025 and have them compared with
   ASDA-Soft before the first `plan`. If one differs, stop. The first write should be a small one; after it the user looks at that value in ASDA-Soft too.

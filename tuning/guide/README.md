@@ -262,11 +262,11 @@ Fehler dabei hält nichts auf.
 Z ist eine eigene Sitzung, am besten nach XY. Sag Claude „Z tunen“ und nenne das Typenschild des Z-Motors.
 
 ```
-guide/tune.py new z-1 --axis z --lag 13.06 --motor NM:KGM2
+guide/tune.py new z-1 --axis z --lag 13.06 --motor 1.27:0.30e-4
 ```
 
 - `--lag` ist der Schleppverzug von X in ms. Z wird darauf gebracht, damit schräge Flächen beim 3D-Fräsen passen.
-- `--motor` sind Nennmoment und Rotorträgheit mit Bremse aus dem Datenblatt. Ohne sie wird das Trägheitsverhältnis nicht gemessen und P1.037 bleibt, wie es ist.
+- `--motor` sind Nennmoment und Rotorträgheit aus dem Datenblatt: ECMA-C10604SS, 1,27 Nm, mit Bremse 0,30e-4 kg m² (ASDA-A2-Handbuch, Kapitel 11.2). Ohne sie wird das Trägheitsverhältnis nicht gemessen und P1.037 bleibt, wie es ist.
 - Der Ablauf ist derselbe wie bei X: Plan, Freigabe, Start durch dich. Du startest aber **`./run-z.sh`** statt `./run-xy.sh`.
 - Vor jedem Lauf: kein Werkzeug in der Spindel und nichts darunter. Klein fährt Z von -20 bis -90 mm, groß von -20 bis -180 mm.
 - Auf und Ab werden getrennt ausgewertet. Der Unterschied im Moment ist das Gewicht der Spindel, kein Fehler.
@@ -279,9 +279,10 @@ Bisher nur mit simulierten Antrieben und LinuxCNC in Simulation getestet, noch n
 ## A für sich
 
 ```
-guide/tune.py new a-1 --axis a --motor NM:KGM2
+guide/tune.py new a-1 --axis a --motor 2.39:1.13e-4
 ```
 
+- Motor ECMA-C10807ES: 2,39 Nm, ohne Bremse, 1,13e-4 kg m² (ASDA-A2-Handbuch, Kapitel 11.2).
 - Ablauf wie bei Z, gestartet mit **`./run-a.sh`**. X, Y und Z bleiben stehen.
 - A hat einen ASDA-A2. Er kennt kein 2DOF, deshalb arbeitet die Sitzung immer mit Vorsteuerung (P2.002).
 - **Beim ersten Mal:** Lesen und Schreiben über EtherCAT ist an diesem Antrieb noch nie erprobt. Vergleiche die gelesenen Werte (P1.037, P2.000, P2.002, P2.004, P2.006,
