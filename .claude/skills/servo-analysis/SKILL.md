@@ -1,11 +1,11 @@
 ---
 name: servo-analysis
-description: Evaluate a single servo recording (capture-*.csv) of the groot mill. Use for one axis incl. Z and A, following error, lag, overshoot, vibration, inertia ratio, or comparing two captures. For tuning X, Y or the XY plane step by step use servo-tuning.
+description: Evaluate a single servo recording (capture-*.csv) of the groot mill. Use for one axis incl. Z and A, following error, lag, overshoot, vibration, inertia ratio, or comparing two captures. For tuning X, Y, the XY plane or Z step by step use servo-tuning.
 ---
 # Servo analysis, groot mill
 
-To tune X, Y1/Y2 or the XY plane use the skill `servo-tuning`: there `tuning/guide/tune.py` keeps the ledger and decides. While such a session is
-open, don't propose parameter changes from here. This skill is for single recordings and for Z and A.
+To tune X, Y1/Y2, the XY plane or Z use the skill `servo-tuning`: there `tuning/guide/tune.py` keeps the ledger and decides. While such a session is
+open, don't propose parameter changes from here. This skill is for single recordings and for A.
 
 All numbers come from the two scripts in `tuning/`. Do not write your own evaluation, change
 thresholds or compute a figure by hand: results only compare when the method stays the same. If a script

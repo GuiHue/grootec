@@ -25,7 +25,7 @@ encoders can't: belt stretch, backlash, screw error.
 ## Recording
 
 One config `tune-xy.ini` (`run-xy.sh`) for all steps: Z homes to the top first, then Y1 + Y2, then X; Z and A are pinned.
-`record.sh <x|y|xy|validate|x_large|y_large> [label]` writes `rec-<program>-<label>-<YYYYmmdd-HHMMSS>.csv`, space separated, 1 row per ms:
+`record.sh <x|y|xy|validate|x_large|y_large|z|z_large|play> [label]` writes `rec-<program>-<label>-<YYYYmmdd-HHMMSS>.csv`, space separated, 1 row per ms:
 
     sample prog ver seg x_pos_cmd x_pos_fb x_ferr_drive x_vel_rpm x_torque_pct y1_pos_cmd ... y1_torque_pct y2_pos_cmd ... y2_torque_pct
 
@@ -107,6 +107,16 @@ proposed when it was added, so `replay` finds an edited line and a changed decis
 - A set (`sets.py`, `sets/NAME.json`) names a session and a clean `xy` recording. `write_params.py set` takes the values from the ledger (hash chain checked) and refuses if the file differs.
   Because they ran together, the limit of +25 % per write doesn't apply to X and Y; absolute ranges, Y1 = Y2, P2.089 <= 2 x P2.000 (with 2DOF) and the roll-back do. Z keeps the step limit.
 - `runner.check_program` compares positions, feeds and the ending of the program file with REACH at every plan. Lines it can't read are refused.
+
+## Session for one axis (Z)
+
+- `init` carries `"axis": "z"`, `"lag"` (target in ms, normally the lag of X) and optionally `"motor"` (rated torque, rotor inertia). Without `axis` the session is XY; old ledgers decide exactly as before.
+- Programs, version 2: 7 `guide_z.ngc` (Z -20..-90) and 8 `guide_z_large.ngc` (-20..-180), segments as in program 1: 10 scan at 1200; 21..24 strokes at 1500/3000/4500/6000;
+  30 ten short moves of 30 mm at 6000; 40 five slow reversals of 2 mm at 200. First move to Z-55. No parking at the end.
+- 3.846 mm per motor rev (screw 5 mm, belt 40:52). `record.sh` writes only the columns of Z.
+- Metrics in addition: torque, lag and overshoot up and down; `gravity_pct` = half the difference of the torque up and down at constant speed. Without `motor` there is no inertia ratio and P1.037 stays.
+- POSITION brings the lag to the target +-0.5 ms. No XY stages, no circles, no ANALYSIS stage. After that the gate `large`, then DONE.
+- `tune-z.ini` loads `guard-z.hal`: the same component `tune_guard`, Z wired to its input 0. So LinuxCNC's message names X; `runner.py` translates it.
 
 ## Texts
 
