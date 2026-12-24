@@ -8,6 +8,7 @@ import nomill  # noqa: E402,F401  no tests on the mill's computer
 import concurrent.futures
 import contextlib
 import io
+import json
 import re
 import tempfile
 import unittest
@@ -35,7 +36,7 @@ CASES = {
     "sound": {**y(0, 0), "x": {"motor_coulomb_pct": 4.0, "coulomb_pct": 7.8}},
     "x and y2 loose": {**y(0, 0.35), "x": {"motor_coulomb_pct": 4.0, "coulomb_pct": 7.8, "play_mm": 0.35}},
     "both y worn": y(0.1, 0.1),
-    "soft friction": {a: {"presliding_mm": 0.03} for a in ("x", "y1", "y2")},
+    "soft friction": {a: {"presliding_mm": 0.1} for a in ("x", "y1", "y2")},
 }
 
 
@@ -124,23 +125,42 @@ class Findings(unittest.TestCase):
         self.assertAlmostEqual(r["axes"]["y2"]["play_mm"], 0.1, delta=0.03)
 
     def test_soft_friction_is_no_alarm(self):
-        self.assertNotIn("bad", [level for level, _ in self.levels("soft friction")[1]])
+        r, found = self.levels("soft friction")
+        self.assertEqual({v["rise"] for v in r["axes"].values()}, {"soft"})
+        self.assertEqual({level for level, _ in found}, {"info"})
 
-    def test_run_keeps_and_compares(self):
-        runs = Path(self.tmp.name) / "runs"
-        out = io.StringIO()
-        with mock.patch.object(check, "RUNS", runs), contextlib.redirect_stdout(out):
-            for stamp, name in (("20261224-120000", "x and y2 loose"), ("20261224-130000", "sound")):
+    def test_run_keeps_compares_and_sends(self):
+        runs, calls, out = Path(self.tmp.name) / "runs", [], io.StringIO()
+
+        def call(method, path, data, kind, length=None):
+            calls.append((method, path, data if isinstance(data, bytes) else data.read()))
+        offline = mock.Mock(side_effect=check.Failed("offline"))
+        with mock.patch.object(check, "RUNS", runs), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            for stamp, name, net, code in (("20261224-120000", "x and y2 loose", offline, 3), ("20261224-130000", "sound", call, 0)):
                 csv = Path(self.tmp.name) / f"rec-play-check-{stamp}.csv"
                 csv.write_bytes(Path(self.csv[name]).read_bytes())
-                with mock.patch.object(check, "record", lambda axis, csv=csv: csv):
-                    self.assertEqual(play.main(["run", "--note", name]), 0)
+                csv.with_suffix(".params.json").write_text(json.dumps({"drives": {d: {"P2.089": 30.0, "P2.030": 5} for d in ("x", "y1", "y2")}}))
+                if name == "sound":          # the first one was stored by an older version of the script
+                    old = runs / "play-20261224-120000" / "play.json"
+                    old.write_text(json.dumps({"id": old.parent.name, "note": "old note", "result": {"method": 1}}))
+                with mock.patch.object(check, "record", lambda axis, csv=csv: csv), mock.patch.object(check, "call", net):
+                    self.assertEqual(play.main(["run", "--note", name]), code)
                 self.assertFalse(csv.exists())
             self.assertEqual(check.pending(), [])                    # check.py send leaves play tests alone
-        self.assertEqual(len(list(runs.glob("play-*/recording.csv.gz"))), 2)
-        self.assertIn("zuletzt", out.getvalue().split("Gespeichert")[2])
+            with mock.patch.object(check, "call", offline):
+                self.assertEqual(play.main(["send"]), 0)             # nothing left
+            self.assertEqual(play.main(["show"]), 0)
         self.assertIn("Nichts Loses gefunden", out.getvalue())
-        self.sample = out.getvalue()
+        docs = [json.loads(d) for m, _, d in calls if m == "POST"]
+        self.assertEqual([d["id"] for d in docs], [f"play-20261224-{t}-{a}" for t in ("120000", "130000") for a in "xy"])
+        x, y = docs[:2]
+        self.assertEqual((x["note"], x["program"]["name"], x["params"]), ("old note", "play_x", {"x": {"P2.089": 30.0}}))
+        self.assertAlmostEqual(x["metrics"]["axes"]["x"]["play_mm"], 0.35, delta=0.03)
+        self.assertEqual(len(y["metrics"]["notes"]), 1)              # not a word against Y1, which only twists the portal
+        self.assertRegex(y["metrics"]["notes"][0], "^Y2 .*dragged along")
+        self.assertEqual(y["metrics"]["axes"]["y1"]["play_mm"], 0)
+        self.assertEqual(docs[2]["metrics"]["axes"]["x"]["play_mm"], 0)
+        self.assertEqual(docs[3]["metrics"]["notes"], ["No play found."])
 
     def test_wrong_override(self):
         d = metrics.read(self.csv["sound"])

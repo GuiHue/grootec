@@ -2,19 +2,24 @@
 """Play test of X and the gantry: is something loose between motor and table (bearing, nut, coupling, pulley)?
 
     check/play.py run [--note "Festlager Y2 angezogen"]     records nc/check_play.ngc (about 5 minutes) and evaluates it
-    check/play.py show RECORDING.csv                         evaluates a recording again, also a .csv.gz
+    check/play.py show [RECORDING.csv]                       evaluates a recording again, also a .csv.gz; without a name the last one
+    check/play.py send                                       sends tests that toolcrib doesn't have yet, older ones evaluated again
 
 Two signs, both from motor position and motor torque only:
  travel   After a slow reversal a loose motor first turns almost without load, then the torque steps up. The arriving stroke is
           subtracted from the leaving one at the same position, so ripple of screw and motor cancels.
+          Soft friction (wipers, seals) also takes some travel, but there the torque creeps up instead of stepping.
  share    Y1 drags a loose Y2 side along through the portal. The play then never closes, there is NO step: instead Y2 feels
           clearly less friction and less mass than Y1. So for Y both sides are compared.
 
 It never moves the machine and never writes to a drive: YOU start the program in LinuxCNC with Cycle Start.
-Results stay in check/runs/play-*, nothing is sent to toolcrib. All limits below are estimates from the simulated mill.
+Results are kept in check/runs/play-* and sent to toolcrib, one entry for X and one for Y. All limits below are estimates from the
+simulated mill.
 """
 import argparse
+import datetime
 import gzip
+import hashlib
 import json
 import re
 import shutil
@@ -30,7 +35,7 @@ import check  # noqa: E402  (also puts guide/ on the path)
 import metrics  # noqa: E402
 from analyze_axis import AXES as MOTORS, DT, smooth  # noqa: E402
 
-METHOD = 1
+METHOD = 2            # raise when a definition below changes
 PROGRAM, VERSION = 20, 1
 BASE = {"x": 100, "y1": 200, "y2": 200}         # segments: base + 1..3 slow swings, base + 10 brisk swings
 SLOW, FAST = 2.0, 75.0                           # mm/s
@@ -44,8 +49,10 @@ SURE_PLAY = 0.1                                  # mm, below this soft friction 
 MIN_STEP = 0.15                                  # part of the friction that comes back in the step
 MIN_STEP_PCT = 0.3                               # % rated torque
 SHARE_BAD, SHARE_ODD = 0.5, 0.7                  # friction of the weaker gantry side / stronger side
-MASS_BAD, MASS_ODD = 0.9, 0.85                   # the same for the total inertia at the motor; BAD only together with SHARE_BAD
+SOFT, SHARP = 0.35, 1.0                          # error of the creeping curve / error of the step: below SOFT it creeps, above SHARP it steps
+MASS_BAD, MASS_ODD = 0.9, 0.75                   # the same for the total inertia at the motor; BAD only together with SHARE_BAD
 NAMES = check.AXES
+TUNING_NC = check.TUNING / "nc" / "check_play.ngc"
 
 
 def segments(d):
@@ -117,6 +124,19 @@ def step(curve):
     return i * BIN, full, low
 
 
+def shape(curve, play, full):
+    """"step" (play), "soft" (friction that builds up along the travel) or "unclear": which curve fits better?"""
+    n, i = round(MAX_PLAY / BIN), round(play / BIN)
+    y, s = curve[1:n], (np.arange(1, n) + 0.5) * BIN
+    stepped = np.where(np.arange(1, n) < i, curve[1:i].mean(), curve[i:].mean())
+    creeping = np.inf
+    for length in np.geomspace(0.01, 0.6, 40):
+        e = np.exp(-s / length)
+        creeping = min(creeping, float(np.sum((y - full + e * np.sum((full - y) * e) / np.sum(e * e)) ** 2)))
+    ratio = creeping / max(float(np.sum((y - stepped) ** 2)), 1e-9)
+    return "soft" if ratio < SOFT else "step" if ratio > SHARP else "unclear"
+
+
 def mass(d, ax, where):
     """Total inertia at the motor in rotor inertias (1 = bare motor), from the brisk swings."""
     pos, torque = d[f"{ax}_pos_fb"][where], d[f"{ax}_torque_pct"][where]
@@ -139,14 +159,20 @@ def evaluate(path):
         for k in (1, 2, 3):
             s = seg[base + k]
             places.append(loops(d[f"{ax}_pos_fb"][s], d[f"{ax}_torque_pct"][s]))
-        play, friction, low = step(np.median([r for p in places for r in p], axis=0))
-        out["axes"][ax] = {"play_mm": play, "friction_pct": friction, "friction_before_pct": low,
-                           "play_places_mm": [step(np.median(p, axis=0))[0] for p in places], "mass": mass(d, ax, seg[base + 10])}
+        curve = np.median([r for p in places for r in p], axis=0)
+        play, friction, low = step(curve)
+        out["axes"][ax] = {"play_mm": play, "rise": shape(curve, play, friction) if play else None, "friction_pct": friction, "friction_before_pct": low,
+                           "play_places_mm": [step(np.median(p, axis=0))[0] for p in places], "mass": mass(d, ax, seg[base + 10]),
+                           "curve_step_mm": BIN, "curve_pct": [float(v) for v in curve[:round(MAX_PLAY / BIN)]]}
     share = {}
     for key in ("friction_pct", "mass"):
         low, high = sorted(max(out["axes"][a][key], 0.0) for a in ("y1", "y2"))
         share[key] = low / high if high else 1.0
     out["gantry"] = {"friction_share": share["friction_pct"], "mass_share": share["mass"]}
+    if share["friction_pct"] < SHARE_ODD:       # the stronger side drags the other one along: its late torque is the portal twisting
+        strong = max(("y1", "y2"), key=lambda a: out["axes"][a]["friction_pct"])
+        if out["axes"][strong]["play_mm"]:
+            out["axes"][strong]["rise"] = "portal"
     out = tidy(out)
     out["findings"] = findings(out)
     return out
@@ -157,11 +183,11 @@ def tidy(x):
         return {k: tidy(v) for k, v in x.items()}
     if isinstance(x, list):
         return [tidy(v) for v in x]
-    return x if x is None else metrics.rounded(x)
+    return x if x is None or isinstance(x, str) else metrics.rounded(x)
 
 
 def findings(r):
-    """[(level, text)], level "bad" or "odd". Empty = nothing found."""
+    """[(level, text)], level "bad", "odd" or "info". Empty = nothing found."""
     out = []
     y1, y2, g = r["axes"]["y1"], r["axes"]["y2"], r["gantry"]
     weak = "y1" if y1["friction_pct"] < y2["friction_pct"] else "y2"
@@ -170,14 +196,15 @@ def findings(r):
     for ax, v in r["axes"].items():
         if v["friction_pct"] < MIN_STEP_PCT:
             out.append(("bad", f"{NAMES[ax]}: Der Motor dreht praktisch ohne Last. Kupplung oder Riemen lose?"))
-        if not v["play_mm"] or (uneven and ax in ("y1", "y2") and ax != weak):
-            continue                # the stronger side drags the other one along: its late torque is the portal twisting, not play
-        if v["play_mm"] >= SURE_PLAY - 1e-9:
-            out.append(("bad", f"{NAMES[ax]}: rund {check.num(v['play_mm'])} mm Leerweg nach dem Umkehren. Festlager, Mutter, Kupplung oder "
-                               "Riemenscheibe prüfen."))
+        if not v["play_mm"] or v["rise"] == "portal":
+            continue
+        way = f"{NAMES[ax]}: rund {check.num(v['play_mm'])} mm"
+        if v["rise"] == "soft":
+            out.append(("info", f"{way}, bis die volle Reibung da ist, aber ohne Sprung: eher weiche Reibung (Abstreifer, Dichtungen) als Spiel."))
+        elif v["rise"] == "step" and v["play_mm"] >= SURE_PLAY - 1e-9:
+            out.append(("bad", f"{way} Leerweg nach dem Umkehren, dann ein Sprung. Festlager, Mutter, Kupplung oder Riemenscheibe prüfen."))
         else:
-            out.append(("odd", f"{NAMES[ax]}: rund {check.num(v['play_mm'])} mm bis zur vollen Last. Kleines Spiel oder nur weiche Reibung, "
-                               "das trennt der Test hier nicht: Messuhr."))
+            out.append(("odd", f"{way} bis zur vollen Last. Spiel oder weiche Reibung, das trennt der Test hier nicht: Messuhr."))
     if weak == light and g["friction_share"] < SHARE_BAD and g["mass_share"] < MASS_BAD:
         out.append(("bad", f"{NAMES[weak]} trägt kaum mit und wird vom Portal mitgezogen: dort ist wahrscheinlich etwas lose. "
                            "Wie viel, zeigt nur die Messuhr."))
@@ -201,14 +228,14 @@ def show(r, old=None):
         print(f"  {name:34}{check.num(get(r)) if get(r) is not None else 'keiner':>8}"
               + ((f"{check.num(get(ref)) if get(ref) is not None else 'keiner':>10}") if ref else ""))
     for ax in BASE:
-        for key, name in (("play_mm", "Leerweg (mm)"), ("friction_pct", "Reibung (%)"), ("mass", "Bewegte Masse (Rotor = 1)")):
+        for key, name in (("play_mm", "Weg bis zur Last (mm)"), ("friction_pct", "Reibung (%)"), ("mass", "Bewegte Masse (Rotor = 1)")):
             row(f"{NAMES[ax]:4}{name}", lambda q: q["axes"][ax][key])
     row("Y1/Y2 Reibung, schwach zu stark", lambda q: q["gantry"]["friction_share"])
     row("Y1/Y2 Masse, leicht zu schwer", lambda q: q["gantry"]["mass_share"])
     print()
     for level, text in r["findings"]:
-        print({"bad": "LOSE? ", "odd": "ANSEHEN: "}[level] + text)
-    if not r["findings"]:
+        print({"bad": "LOSE? ", "odd": "ANSEHEN: ", "info": "HINWEIS: "}[level] + text)
+    if not any(level != "info" for level, _ in r["findings"]):
         print(f"Nichts Loses gefunden. Spiel unter etwa {check.num(MIN_PLAY)} mm sieht dieser Test nicht, an Y auch etwas mehr.")
 
 
@@ -229,13 +256,94 @@ def store(csv, note):
     folder.mkdir(parents=True)
     with open(csv, "rb") as f, gzip.open(folder / "recording.csv.gz", "wb", compresslevel=6) as g:
         shutil.copyfileobj(f, g)
+    check.write(folder / "note.json", json.dumps({"note": note}, ensure_ascii=False))
     params = csv.with_suffix(".params.json")
     if params.exists():
         shutil.copyfile(params, folder / "params.json")
     check.discard(csv)                           # from here on the packed copy is the recording
-    result = load(folder / "recording.csv.gz")
-    check.write(folder / "play.json", json.dumps({"id": folder.name, "note": note, "result": result}, ensure_ascii=False, indent=1))
-    return folder, result
+    return folder, evaluated(folder)["result"]
+
+
+def read(path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def evaluated(folder):
+    """play.json of a test. Made from the recording if it is missing or comes from an older method."""
+    doc = read(folder / "play.json")
+    if doc.get("result", {}).get("method") != METHOD:
+        note = doc.get("note") or read(folder / "note.json").get("note", "")
+        doc = {"id": folder.name, "note": note, "result": load(folder / "recording.csv.gz")}
+        check.write(folder / "play.json", json.dumps(doc, ensure_ascii=False, indent=1))
+    return doc
+
+
+# ------------------------------------------------------------------ toolcrib
+
+def notes(r, drives):
+    """The findings in English: everything in toolcrib is."""
+    out = []
+    for ax in drives:
+        v = r["axes"][ax]
+        if v["play_mm"] and v["rise"] != "portal":
+            what = {"soft": "creeps up, which looks like soft friction (wipers, seals) rather than play",
+                    "step": "steps up, which looks like play: check fixed bearing, nut, coupling and pulley",
+                    "unclear": "rises neither clearly in a step nor softly: check with a dial gauge"}[v["rise"]]
+            out.append(f"{ax.upper()}: about {v['play_mm']:g} mm after a reversal until the torque is back. It {what}.")
+    if "y1" in drives:
+        g = r["gantry"]
+        weak = "Y1" if r["axes"]["y1"]["friction_pct"] < r["axes"]["y2"]["friction_pct"] else "Y2"
+        light = "Y1" if r["axes"]["y1"]["mass"] < r["axes"]["y2"]["mass"] else "Y2"
+        if weak == light and g["friction_share"] < SHARE_BAD and g["mass_share"] < MASS_BAD:
+            out.append(f"{weak} hardly carries any load and is dragged along by the portal: something there is probably loose.")
+        elif g["friction_share"] < SHARE_ODD or g["mass_share"] < MASS_ODD:
+            out.append(f"{weak if g['friction_share'] < SHARE_ODD else light} carries less than the other side: play, uneven friction or a "
+                       "twisted portal.")
+    return out or ["No play found."]
+
+
+def documents(folder):
+    """What toolcrib gets: X and the gantry are separate programs, so each has its own reference and verdict."""
+    doc = evaluated(folder)
+    r = doc["result"]
+    at = datetime.datetime.strptime(folder.name, "play-%Y%m%d-%H%M%S").astimezone().isoformat()
+    params = read(folder / "params.json").get("drives", {})
+    nc = TUNING_NC.read_bytes()
+    for axis, drives in (("x", ("x",)), ("y", ("y1", "y2"))):
+        axes = {}
+        for ax in drives:
+            v = r["axes"][ax]
+            axes[ax] = {**v, "play_mm": v["play_mm"] if v["play_mm"] and v["rise"] in ("step", "unclear") else 0.0, "load_after_mm": v["play_mm"],
+                        "inertia_ratio": round(v["mass"] - 1, 3)}
+        yield {"schema": 1, "id": f"{folder.name}-{axis}", "machine": check.MACHINE, "kind": "check", "at": at, "note": doc["note"],
+               "params": {d: {p: v for p, v in params[d].items() if p != "P2.030"} for d in drives if d in params},
+               "program": {"name": f"play_{axis}", "version": VERSION, "sha256": hashlib.sha256(nc).hexdigest()},
+               "metrics": {"method": r["method"], "axes": axes, "gantry": r["gantry"] if axis == "y" else None, "notes": notes(r, drives)}}
+
+
+def send():
+    """Sends every test toolcrib doesn't have. Sending twice is harmless."""
+    sent = 0
+    for folder in sorted(check.RUNS.glob("play-*")):
+        raw = folder / "recording.csv.gz"
+        if (folder / "sent.json").exists() or not raw.exists():
+            continue
+        try:
+            docs = list(documents(folder))
+        except metrics.Unusable as e:
+            print(f"{folder.name}: nicht auswertbar, wird nicht gesendet ({e})")
+            continue
+        for doc in docs:
+            check.call("POST", "/api/axis/runs", json.dumps(doc, ensure_ascii=False).encode(), "application/json")
+            with open(raw, "rb") as f:
+                check.call("PUT", f"/api/axis/runs/{doc['id']}/files/{raw.name}", f, "application/gzip", raw.stat().st_size)
+        check.write(folder / "sent.json", json.dumps([doc["id"] for doc in docs]))
+        print(f"{folder.name}: an toolcrib gesendet, dort unter Axes, X und Y, 'Play test'")
+        sent += 1
+    return sent
 
 
 def main(argv=None):
@@ -244,15 +352,28 @@ def main(argv=None):
     r = sub.add_parser("run")
     r.add_argument("--note", default="", help="z. B. was seit dem letzten Test gemacht wurde")
     s = sub.add_parser("show")
-    s.add_argument("recording", type=Path)
+    s.add_argument("recording", type=Path, nargs="?")
+    sub.add_parser("send")
     o = ap.parse_args(argv)
     try:
         if o.cmd == "show":
-            show(load(o.recording))
+            last = o.recording or max(check.RUNS.glob("play-*/recording.csv.gz"), default=None)
+            if last is None:
+                raise check.Failed(f"Kein Spieltest in {check.RUNS}.")
+            show(load(last))
+        elif o.cmd == "send":
+            if not send():
+                print("Nichts zu senden.")
         else:
             folder, result = store(check.record("play"), o.note)
             print(f"\nGespeichert in {folder}")
             show(result, previous(before=folder.name))
+            print()
+            try:
+                send()
+            except check.Failed as e:
+                print(f"NICHT GESENDET: {e}\nDer Test bleibt hier gespeichert. Später: check/play.py send", file=sys.stderr)
+                return 3
     except metrics.Unusable as e:
         print(f"Aufnahme unbrauchbar: {e}", file=sys.stderr)
         return 1
