@@ -217,7 +217,7 @@ Nicht nach jeder Stufe: Aus der ersten Messung lässt sich ausrechnen, wie viel 
 auch 45° Phasenreserve). Und jede Analyse kostet dich LinuxCNC schließen und neu referenzieren. Für P2.089 ist sie nutzlos.
 Einstellung: `[1]: Speed Open-loop`, Haken bei „Enable Low Frequency Analysis“, Rated Current 50 %.
 
-Am besten speicherst du die Messung als `.dit` und legst sie auf den Maschinenrechner. `./analyze_dit.py DATEI.dit --png kurve.png` rechnet daraus die Kurve und die Reserven.
+Am besten speicherst du die Messung als `.dit` und legst sie auf den Maschinenrechner. `./analyze_dit.py DATEI.dit --png kurve.png` rechnet daraus die Kurve und die Reserven. Fehlen Daten in der Messung (ASDA-Soft meldet „Data Loss“), lehnt das Skript die Datei ab. Miss dann neu.
 Den Gain Margin von dort nehmen, nicht aus der Anzeige: ASDA-Soft nannte bei X 17,56 dB bei 33,98 Hz, wo die Phase gar nicht bei -180° liegt. Die `.txt` ist unvollständig.
 
 **Nicht für Y1/Y2.** Das Handbuch sagt nichts zu zwei gekoppelten Motoren, und ASDA-Soft regt nur einen an. Dort bleibt die Schwingungsfrequenz

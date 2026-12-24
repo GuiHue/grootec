@@ -128,6 +128,7 @@ user which axis and why. After F2 or E-stop by the user because of noise or shak
 - Best is the `.dit` file (ASDA-Soft, save): `./analyze_dit.py FILE.dit --png curve.png` computes everything and prints the complete `guide/tune.py analysis` command; `--image` takes the user's
   screenshot or that curve. Files the user has sent lie in `tuning/analysis/`. Use its gain margin, not the one ASDA-Soft shows: on X it showed 17.56 dB at 33.98 Hz, where the phase isn't near -180 degrees.
   The `.txt` export is incomplete, ask for the `.dit`.
+  If the script refuses a file with "Data Loss", ask for a new measurement. Don't use the screenshot of that run instead, its margins come from the same incomplete data.
 - Only a screenshot: read off Gain Margin, Phase Margin, Gain Crossover Frequency, Phase Crossover Frequency, P2.004, P2.006 and P1.037 from the A-Line column, and
   peaks that stick out above 100 Hz (frequency and dB, by eye). Show what you read as a table and let the user confirm, then
   `guide/tune.py analysis x --image ... --gm ... --pm ... --fc ... --fp ... --shown P2.004=... P2.006=... P1.037=... --peak ...`.
