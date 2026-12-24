@@ -1,21 +1,23 @@
 #!/bin/sh
 # Record X, Y1 and Y2 while one of the guided tuning programs runs (LinuxCNC started with ./run-xy.sh).
-#   ./record.sh x|y|xy|validate|x_large|y_large [label]   -> rec-<program>-<label>-<time>.csv   (1 row per servo cycle = 1 ms)
+#   ./record.sh x|y|xy|validate|x_large|y_large|play [label]   -> rec-<program>-<label>-<time>.csv   (1 row per servo cycle = 1 ms)
+# (play = nc/check_play.ngc, started by check/play.py)
 # Start it FIRST, then run nc/guide_<program>.ngc in LinuxCNC at 100 % feed override. It stops by itself when the
 # program ends. Ctrl-C ends it early and still cleans up. It only adds the HAL component "sampler", nothing else.
 set -eu
-usage="usage: $0 x|y|xy|validate|x_large|y_large [label]"
+usage="usage: $0 x|y|xy|validate|x_large|y_large|play [label]"
 prog="${1:-}"; label="${2:-run}"
 wait_s=900      # the program must start within this time ...
 run_s=900       # ... and be finished within this time (at 100 % the longest takes 5 minutes)
 
 die() { echo "$*" >&2; exit 1; }
 case "$prog" in
-    x) num=1 ;; y) num=2 ;; xy) num=3 ;; validate) num=4 ;; x_large) num=5 ;; y_large) num=6 ;;
+    x) num=1 ;; y) num=2 ;; xy) num=3 ;; validate) num=4 ;; x_large) num=5 ;; y_large) num=6 ;; play) num=20 ;;
     *) die "unknown program '$prog' - $usage" ;;
 esac
 case "$label" in *[!A-Za-z0-9._-]*|'') die "label: only letters, digits, dot, _ and - ($usage)" ;; esac
 from=$PWD
+file="guide_$prog.ngc"; [ "$prog" != play ] || file="check_play.ngc"
 cd "$(dirname "$0")"
 here=$PWD
 if [ "$from" = "$here" ]; then dir=""; else dir="$here/"; fi
@@ -94,7 +96,7 @@ halcmd addf sampler.0 servo-thread
 halsampler -c 0 -t >> "$out" &
 pid=$!
 echo "recording to $dir$out"
-echo ">>> now run nc/guide_$prog.ngc in LinuxCNC, feed override 100 % (Ctrl-C here to give up)"
+echo ">>> now run nc/$file in LinuxCNC, feed override 100 % (Ctrl-C here to give up)"
 
 started=""; other=0; t0=$(date +%s)
 while [ -z "$stopped" ]; do
@@ -108,7 +110,7 @@ while [ -z "$stopped" ]; do
         if [ "$idle" = FALSE ] && [ "$p" != "$num" ]; then
             # an aborted program leaves its old number on the pin, so give the new one time to set its own
             other=$((other + 1))
-            [ "$other" -lt 15 ] || stopped="the running program isn't guide_$prog.ngc"
+            [ "$other" -lt 15 ] || stopped="the running program isn't $file"
         elif [ "$idle" = FALSE ]; then
             started=1; t0=$now
             echo "program is running ..."

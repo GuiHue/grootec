@@ -47,6 +47,23 @@ Ausgewertet wird mit `guide/metrics.py`: Reibung, bewegte Masse, Nachlauf, Über
 - Die Motorgeber sehen kein Umkehrspiel und keine Riemendehnung.
 - Zwei Minuten Warmfahren sind ebenfalls eine Annahme. Ändert sich die Reibung noch deutlich zwischen zwei Checks direkt nacheinander, ist es zu kurz.
 
+## Spieltest: ist etwas lose?
+
+```
+check/play.py run --note "Festlager Y2 angezogen"     # LinuxCNC läuft mit ./run-xy.sh, etwa 5 Minuten für X und Y
+```
+
+Vorbereitung wie oben. Beim ersten Mal `nc/check_play.ngc` ohne Aufnahme mit 10 bis 20 % Vorschub zusehen. X 236 bis 436, Y 527 bis 727,
+höchstens 4,5 m/min, also auch vor dem Tuning von Y erlaubt. Das Ergebnis steht neben dem des letzten Tests und bleibt in `check/runs/play-*`.
+
+- **Leerweg:** Nach dem langsamen Umkehren dreht ein loser Motor erst fast ohne Last, dann springt das Moment.
+- **Y1 gegen Y2:** Ist nur eine Seite lose, zieht das Portal sie mit. Dann gibt es dort keinen Sprung, aber der Motor spürt viel weniger
+  Reibung und Masse als der andere. Der Test nennt die lose Seite, wie viel Spiel sie hat, zeigt nur die Messuhr.
+- **Grenzen:** Ab etwa 0,1 mm meldet er „LOSE?“, zwischen 0,05 und 0,1 mm nur „ANSEHEN“, weil weiche Reibung gleich aussieht. Darunter sieht
+  er nichts. Bei Y verschwindet einseitiges Spiel von 0,05 mm oft ganz. Mitten in der Fahrt gemessen, nicht über den ganzen Weg.
+- **Z** geht so nicht: Das Spindelgewicht drückt das Spiel immer zur selben Seite zu.
+- Alle Grenzwerte stammen aus der Simulation. Ein Test mit fest angezogenen Lagern zeigt, was an der Maschine normal ist.
+
 ## Ohne Netz
 
 Jeder Check liegt in `check/runs/`. Ist toolcrib nicht erreichbar, bleibt er dort, und `check/check.py send` liefert ihn nach.
@@ -54,4 +71,5 @@ Jeder Check liegt in `check/runs/`. Ist toolcrib nicht erreichbar, bleibt er dor
 ## Stand
 
 Mit simulierten Aufnahmen und einem echten toolcrib getestet, noch nicht in LinuxCNC und nicht an der Maschine.
-Tests: `python3 -m unittest discover -s check/tests` (etwa 1 Minute).
+Der Spieltest nur mit simulierten Aufnahmen.
+Tests: `python3 -m unittest discover -s check/tests` (etwa 3 Minuten).
