@@ -73,9 +73,8 @@ After an E-stop it can read 0 while the spindle still coasts. `lib/spindle.hal` 
 To check on the mill, during the run-in:
 
 * Coast-down time after an E-stop from the highest speed. Put it into `COAST_TIME` with a reserve.
-* Does the spindle brake on M5, or does it roll out? The driver takes away "enable voltage" together with
-  the speed, and the CMM-EC02 manual only calls that "servo off". If it rolls out, the first row is wrong and
-  the drive must stay enabled until the ramp has ended.
+* M5 used to brake audibly along the ramp (confirmed by the owner, 2026-12-24). Listen once that it still does.
+  If it ever rolls out instead, the first row is wrong and the drive must stay enabled until the ramp has ended.
 * A restart of LinuxCNC forgets the running time. Do not restart it while the spindle coasts.
 
 ## First start on the mill
