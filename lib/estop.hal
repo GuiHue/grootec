@@ -29,21 +29,22 @@ net pendant-estop  => groot-error.estop-pendant
 net vfd-error  => groot-error.vfd-err
 net vfd-error-code => groot-error.vfd-error-code
 
-# TODO clean up
-# net spindle-max-temp-trigger    comp.temp.out => groot-error.spindle-temp-err
-setp groot-error.spindle-temp-err 0
+# Both trips below are always evaluated and shown in Probe Basic. They only stop the machine when armed in
+# the INI, [SAFETY]SPINDLE_TEMP_TRIP and AIR_TRIP. Both are 0 (as before) until the sensors are checked.
+net spindle-temp-high    comp.temp.out => groot-error.spindle-temp-err
+setp groot-error.spindle-temp-trip-enable [SAFETY]SPINDLE_TEMP_TRIP
 
 
 net    DI-CNC-tls-ot         => groot-error.tls-overtravel
 
-# TODO clean up
-#net DI-CNC-pressure-alarm  => groot-error.air-ok
-setp groot-error.air-ok 1
+net DI-CNC-pressure-alarm  => groot-error.air-ok
+setp groot-error.air-trip-enable [SAFETY]AIR_TRIP
 
 setp groot-error.ec-slaves 16
 net ec-slaves-responding => groot-error.ec-slaves-responding
 net ec-link-up => groot-error.ec-link-up
 net ec-all-op => groot-error.ec-all-op
+net trip-code <= groot-error.trip-code
 
 ### Fault Reset on Estop  ok
 net emc-enable-groot-error  => oneshot.fault.in

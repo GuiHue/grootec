@@ -1,4 +1,12 @@
 #!/bin/bash
 # M130 open spindle drawbar
+# HAL only accepts this while the spindle stands still (lib/atc.hal). If it was refused, take the
+# request back and exit with an error, which stops the program.
 halcmd sets DO-SPINDLE-drawbar-actuator-auto True
+sleep 0.05
+if [ "$(halcmd gets DO-SPINDLE-drawbar-actuator)" != "TRUE" ]; then
+    halcmd sets DO-SPINDLE-drawbar-actuator-auto False
+    echo "M130: drawbar stays closed, the spindle is still turning" >&2
+    exit 1
+fi
 exit 0
