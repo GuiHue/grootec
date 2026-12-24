@@ -30,7 +30,7 @@
 
 
 ## MQL
-- Enter motor data of the pump for the EL7031 (lib/ethercat-conf.xml), then commission, see docs/MQL.md
+- Commission and calibrate the pump, see docs/MQL.md
 - Answer the open questions in docs/MQL.md
 
 

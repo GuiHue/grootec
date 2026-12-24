@@ -1,7 +1,7 @@
 # MQL: air, fluid and dosing from G-code
 
 State: prepared and tested in the simulation (`sim/test_mql.py`). Nothing has run on the machine yet. The pump
-is locked (`[MQL]PUMP_RELEASED = 0`) until the motor data are entered.
+is released with conservative motor values. For the first start on the machine follow "Commissioning" below.
 
 All volumes are in **ml/h**, true only after calibration.
 
@@ -41,7 +41,7 @@ All of this is in `components/mql.comp`; the page only sets requests, and M88 wo
 
 ## When the pump fails
 
-If a program wants fluid and the pump does not run (drive error, not ready, or still locked) for 0.5 s, the
+If a program wants fluid and the pump does not run (drive error, not ready, or locked) for 0.5 s, the
 program is **paused**, with a message. Axes stop, spindle and air keep running. Fix it and resume, or resume at
 once to go on without fluid; it does not pause again for the same failure. To run a program dry on purpose, also
 with the locked pump, switch on AIR ONLY first. FILL HOSE never pauses.
@@ -62,6 +62,21 @@ The pause goes through `halui.program.pause`, joined with the pendant's pause ke
 Programs posted before contain the old numbers and must be posted again: `M88 P75` now means 75 ml/h.
 Checked with `node post/test_mql.js linuxcnc.cps`, not in Fusion.
 
+## Calibration
+
+CALIBRATE PUMP on the MQL page finds out what the pump delivers per revolution, so the tube size need not be
+known. Needed once, and again after a new tube or another fluid.
+
+1. FILL HOSE until fluid leaves the nozzle without bubbles. Air and MQL off.
+2. Empty, weighed cup under the nozzle. START: the pump turns `CALIBRATE_TURNS` (200) times, 2 min 15 s, and
+   stops. STOP ends it early, at least 20 turns are needed. The turns are counted in HAL, up to standstill.
+3. Enter the weight of the fluid and its density. 0.92 g/ml is an assumption for oil, see the data sheet.
+4. SAVE. `ml per revolution = weight / density / turns` is active at once and stored in
+   `.vcp_persistent_data.pickle`. From then on `[MQL]ML_PER_REV` no longer counts, it is only the start value.
+
+It does not start while M7, M8 or a program is on, and stops when one of them starts. The turns are commanded
+ones: a pump that loses steps gives a wrong result.
+
 ## Pump drive
 
 EtherCAT slave 7 is a **Beckhoff EL7031**: 24 V, 1.5 A maximum per phase, 1/64 microstep. (An EL7041 is not on
@@ -71,21 +86,22 @@ after a restart.
 
 | Object | Meaning | Default of the terminal | Set here |
 |---|---|---|---|
-| 8010:01 | maximal current | 1500 mA | **missing**, motor label |
-| 8010:02 | reduced current at standstill | 500 mA | **missing**, about half of the above |
+| 8010:01 | maximal current | 1500 mA | 800 mA, conservative |
+| 8010:02 | reduced current at standstill | 500 mA | 400 mA |
 | 8010:03 | supply voltage | 24000 mV | 24000 mV |
-| 8010:04 | coil resistance, 0.01 Ohm | 100 | **missing**, data sheet or measured |
+| 8010:04 | coil resistance, 0.01 Ohm | 100 | 160, assumed |
 | 8010:06 | full steps per revolution | 200 | 200 (1.8 deg, KCM manual) |
 | 8012:01 | operation mode | automatic | 1, direct velocity |
 | 8012:05 | speed range | 1 | 1, 2000 full steps/s = 10 rev/s |
 
 Pump: Kamoer KCM, two-phase stepper, 24 V, coils black + green and red + blue. The manual (A/4) gives no phase
-current and no coil resistance. Its 36 W is not a phase current. The resistance can be measured across one
-coil with the motor unplugged. Delivery at 300 rpm with water, from the manual:
+current and no coil resistance. Guido decided on conservative values for a NEMA 17 of about 50 mm. A usual one, the
+[17HS19-1684S1](https://www.omc-stepperonline.com/nema-17-bipolar-1-8deg-45ncm-64oz-in-1-68a-2-8v-42x42x48mm-4-wires-17hs19-1684s1),
+has 1.68 A at 2.8 V, so 1.67 Ohm. Delivery at 300 rpm with water, from the manual:
 
 | Tube | Inner x outer | ml/min | `ML_PER_REV` |
 |---|---|---|---|
-| 14# | 1.6 x 4.8 mm | 38 | 0.127 (set, not confirmed) |
+| 14# | 1.6 x 4.8 mm | 38 | 0.127 (start value) |
 | 19# | 2.4 x 5.6 mm | 90 | 0.30 |
 | 16# | 3.2 x 6.4 mm | 160 | 0.53 |
 
@@ -101,17 +117,14 @@ of `grootec.ini` or `grootec-axes.ini` writes the mode again.
 when no other work on the axes is running.
 
 1. `sudo halcompile --install components/mql.comp`. Without it `grootec.ini` does not start.
-2. Start with `PUMP_RELEASED = 0`. All 16 slaves must reach OP (`ethercat slaves`).
+2. Set `PUMP_RELEASED = 0` and start. All 16 slaves must reach OP (`ethercat slaves`).
 3. Test air: `M7`, then `M9`. The page shows PUMP LOCKED, `M8` gives air only.
-4. Enter the motor data in the commented lines of slave 7 (little endian, two bytes: 1000 mA = `E8 03`) and
-   remove the comment marks. Restart, then compare with `ethercat upload -p 7 -t uint16 0x8010 1`.
-5. Set `PUMP_RELEASED = 1`. Hose end in a cup, hold FILL HOSE. Wrong direction: `DIRECTION = -1`.
-6. Motor hot after 10 minutes or losing steps: check current and resistance first, then `ACCEL`.
-7. Calibrate: set the tube's `ML_PER_REV`. Run `M88 P300` for 10 minutes into a cup on a scale, that should be
-   50 ml. `ML_PER_REV` new = old x measured / 50. For oil divide the grams by its density.
+4. Compare the current with `ethercat upload -p 7 -t uint16 0x8010 1`, it must say 800.
+5. Set `PUMP_RELEASED = 1` again. Hose end in a cup, hold FILL HOSE. Wrong direction: `DIRECTION = -1`.
+6. Touch the motor after 10 minutes: warm is fine. If it loses steps (hums, stutters) and stays cool, raise
+   8010:01 in steps of 100 mA, 1200 mA at most without the data of the motor. 8010:02 is about half of it.
+7. Calibrate, see above.
 
 ## Open questions
 
-- Motor: phase current and coil resistance.
-- Which tube is in the pump?
 - Is a fluid valve connected to DO1 O1 (`DO-CNC-flood`, comment "MQL-FLOOD")? If not, the output does nothing.

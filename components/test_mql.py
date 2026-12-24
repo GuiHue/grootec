@@ -95,6 +95,26 @@ def tests():
     put(0.3, purge=0)
     check("purge released: all off", velocity=0, fluid_valve=0, drive_enable=0)
 
+    put(1.5, calibrate_target=2, calibrate_speed=5, prime_time=5, calibrate=1)
+    turns = get("calibrate-turns")
+    check("calibration: stops by itself, fluid valve closed", calibrating=0, velocity=0, fluid_valve=0, drive_enable=0)
+    check("calibration: the run-down is counted (2 + 5^2 / 2 / 10)", calibrate_turns=turns)
+    global failed
+    if abs(turns - 3.25) > 0.02:
+        failed += 1
+        print("FAIL turns", turns)
+    put(calibrate=0)
+    put(0.2, calibrate=1)
+    check("next run counts from 0", calibrating=1, fluid_valve=1, air_valve=0, priming=0)
+    put(calibrate=0)
+    put(0.6)
+    check("released early: stops", calibrating=0, velocity=0)
+    put(program_running=1, calibrate=1)
+    check("no calibration while a program runs", calibrating=0, velocity=0)
+    put(program_running=0)
+    check("and none afterwards by itself", calibrating=0)
+    put(calibrate=0, prime_time=0)
+
     put(0.2, prime_time=0.6, program_select=0, flood=1)
     check("priming", velocity=1.5, priming=1)
     put(0.6)

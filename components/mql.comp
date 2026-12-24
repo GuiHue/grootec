@@ -3,8 +3,8 @@ component mql "minimum quantity lubrication: air valve, fluid valve and peristal
 description """
 Replaces the toggle/mux/oneshot/timedelay/scale chain of the first MQL version (archive/lib/mql.hal).
 
-Volumes are plain numbers in the unit of the G-code word M88 P. *rev-per-volume* turns them into
-pump speed: velocity [rev/s] = volume * rev-per-volume.
+Volumes are in ml/h, as in the G-code word M88 P. Pump speed: velocity [rev/s] = volume / 3600 / ml-per-rev.
+A calibration run turns a counted number of revolutions, the page weighs that against *ml-per-rev*.
 
 Where the volume comes from while fluid is requested:
 
@@ -39,8 +39,15 @@ pin in float prime_time         "seconds at volume-prime (or more) when fluid st
 pin in bit program_running      "interpreter runs a program or MDI line";
 pin in bit fault_reset          "rising edge resets the pump drive";
 
+// ---- calibration ----
+pin in bit calibrate            "hold: turn calibrate-target revolutions, then stop. Only while nothing else runs";
+pin in float calibrate_target = 200;
+pin in float calibrate_speed = 1.5 "rev/s";
+pin out bit calibrating;
+pin out float calibrate_turns   "revolutions of the last calibration run, up to standstill";
+
 // ---- set-up ----
-pin in bit pump_released        "set only when motor data are entered in lib/ethercat-conf.xml";
+pin in bit pump_released        "set only when the motor data in lib/ethercat-conf.xml fit the motor";
 pin in float volume_max = 800   "ml/h, all volumes are in ml/h";
 pin in float volume_prime = 680;
 pin in float ml_per_rev = 0.127 "what the pump delivers per revolution, depends on the tube";
@@ -76,6 +83,10 @@ variable double off_timer;
 variable double prime_timer;
 variable double wait_timer;
 variable double reset_timer;
+variable int cal = 0;
+variable int cal_count = 0;
+variable int old_calibrate;
+variable double turns;
 variable double dry_timer;
 variable double pause_timer;
 variable double speed;
@@ -97,6 +108,8 @@ function _;
 #define pump_running_set(v)   (pump_running = (v))
 #define fault_set(v)          (fault = (v))
 #define program_pause_set(v)  (program_pause = (v))
+#define calibrating_set(v)    (calibrating = (v))
+#define calibrate_turns_set(v) (calibrate_turns = (v))
 #endif
 
 #define PROGRAM_HOLD  0.5   /* s, flood off this long forgets the program volume */
@@ -141,13 +154,23 @@ FUNCTION(_) {
     if (program && !force_manual) vol = clamp0(volume_program * override_factor, volume_max);
     else vol = clamp0(volume_manual, volume_max);
   }
-  fluid = vol > 0.0;
+
+  /* ---- calibration run: a counted number of revolutions, independent of ml-per-rev ---- */
+  if (!machine_on || flood || mist || purge || program_running || drive_error || !pump_released || !calibrate) {
+    cal = 0;
+  } else if (!old_calibrate && speed <= 0.0) {
+    cal = cal_count = 1;
+    turns = wait_timer = 0.0;
+  }
+  if (turns >= calibrate_target || wait_timer > READY_TIMEOUT) cal = 0;
+  old_calibrate = calibrate;
+  fluid = vol > 0.0 || cal;
 
   if (fluid && !old_fluid) {
-    prime_timer = prime_time;
+    prime_timer = cal ? 0.0 : prime_time;
     wait_timer = 0.0;
     if (!pump_released)
-      rtapi_print_msg(RTAPI_MSG_ERR, "MQL: pump is locked, no fluid. Enter the motor data, then set [MQL]PUMP_RELEASED = 1\n");
+      rtapi_print_msg(RTAPI_MSG_ERR, "MQL: pump is locked, no fluid. Check the motor data, then set [MQL]PUMP_RELEASED = 1\n");
   }
   if (!fluid) prime_timer = 0.0;
   run = fluid && pump_released && !drive_error;
@@ -162,10 +185,15 @@ FUNCTION(_) {
 
   /* ---- pump speed with ramp ---- */
   if (run && drive_ready && ml_per_rev > 0.0) target = vol / 3600.0 / ml_per_rev;
+  if (run && drive_ready && cal) target = calibrate_speed;
   step = accel * dt;
   if (speed < target) speed = (speed + step < target) ? speed + step : target;
   else speed = (speed - step > target) ? speed - step : target;
   if (!machine_on || !drive_ready || drive_error || !pump_released) speed = 0.0;
+  if (cal_count) {
+    turns += speed * dt;
+    if (!cal && (speed <= 0.0 || vol > 0.0)) cal_count = 0;
+  }
 
   /* ---- faults ---- */
   if (run && !drive_ready) wait_timer += dt;
@@ -201,6 +229,8 @@ FUNCTION(_) {
   pump_running_set(speed > 0.0);
   fault_set(is_fault);
   program_pause_set(pause_timer > 0.0);
+  calibrating_set(cal);
+  calibrate_turns_set(turns);
 
   old_fluid = fluid;
   old_fault = is_fault;

@@ -9,6 +9,8 @@ setp    mql.pump-released           [MQL]PUMP_RELEASED
 setp    mql.volume-max              [MQL]VOLUME_MAX
 setp    mql.volume-prime            [MQL]VOLUME_PRIME
 setp    mql.ml-per-rev              [MQL]ML_PER_REV
+setp    mql.calibrate-target        [MQL]CALIBRATE_TURNS
+setp    mql.calibrate-speed         [MQL]CALIBRATE_SPEED
 setp    mql.accel                   [MQL]ACCEL
 setp    mql.direction               [MQL]DIRECTION
 

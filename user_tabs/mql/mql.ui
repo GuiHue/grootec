@@ -439,7 +439,7 @@
     <string notr="true">color: rgb(250, 200, 0); font: 15pt "Bebas Kai";</string>
    </property>
    <property name="text">
-    <string>PUMP LOCKED: ENTER THE MOTOR DATA, THEN [MQL]PUMP_RELEASED = 1</string>
+    <string>PUMP LOCKED: CHECK THE MOTOR DATA, THEN [MQL]PUMP_RELEASED = 1</string>
    </property>
    <property name="alignment">
     <set>Qt::AlignCenter</set>
@@ -759,7 +759,7 @@ QSlider::handle:horizontal { width: 56px; margin: -22px 0; background: white; bo
      <x>1265</x>
      <y>70</y>
      <width>345</width>
-     <height>70</height>
+     <height>65</height>
     </rect>
    </property>
    <property name="focusPolicy">
@@ -779,9 +779,9 @@ QSlider::handle:horizontal { width: 56px; margin: -22px 0; background: white; bo
    <property name="geometry">
     <rect>
      <x>1265</x>
-     <y>155</y>
+     <y>145</y>
      <width>345</width>
-     <height>70</height>
+     <height>65</height>
     </rect>
    </property>
    <property name="focusPolicy">
@@ -801,9 +801,9 @@ QSlider::handle:horizontal { width: 56px; margin: -22px 0; background: white; bo
    <property name="geometry">
     <rect>
      <x>1265</x>
-     <y>265</y>
+     <y>235</y>
      <width>345</width>
-     <height>70</height>
+     <height>65</height>
     </rect>
    </property>
    <property name="focusPolicy">
@@ -820,9 +820,9 @@ QSlider::handle:horizontal { width: 56px; margin: -22px 0; background: white; bo
    <property name="geometry">
     <rect>
      <x>1265</x>
-     <y>350</y>
+     <y>310</y>
      <width>345</width>
-     <height>70</height>
+     <height>65</height>
     </rect>
    </property>
    <property name="focusPolicy">
@@ -839,9 +839,9 @@ QSlider::handle:horizontal { width: 56px; margin: -22px 0; background: white; bo
    <property name="geometry">
     <rect>
      <x>1265</x>
-     <y>460</y>
+     <y>400</y>
      <width>345</width>
-     <height>90</height>
+     <height>80</height>
     </rect>
    </property>
    <property name="focusPolicy">
@@ -850,6 +850,273 @@ QSlider::handle:horizontal { width: 56px; margin: -22px 0; background: white; bo
    <property name="text">
     <string>FILL HOSE (HOLD)</string>
    </property>
+  </widget>
+  <widget class="QPushButton" name="cal_open">
+   <property name="geometry">
+    <rect>
+     <x>1265</x>
+     <y>510</y>
+     <width>345</width>
+     <height>65</height>
+    </rect>
+   </property>
+   <property name="focusPolicy">
+    <enum>Qt::NoFocus</enum>
+   </property>
+   <property name="text">
+    <string>CALIBRATE PUMP</string>
+   </property>
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+  </widget>
+  <widget class="QWidget" name="cal_panel">
+   <property name="geometry">
+    <rect>
+     <x>420</x>
+     <y>10</y>
+     <width>810</width>
+     <height>600</height>
+    </rect>
+   </property>
+  <widget class="QFrame" name="cal_frame">
+   <property name="geometry">
+    <rect>
+     <x>0</x>
+     <y>0</y>
+     <width>810</width>
+     <height>600</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">.QFrame{ background-color: rgb(51, 57, 59); }</string>
+   </property>
+   <property name="frameShape">
+    <enum>QFrame::StyledPanel</enum>
+   </property>
+   <property name="frameShadow">
+    <enum>QFrame::Raised</enum>
+   </property>
+  </widget>
+  <widget class="QLabel" name="cal_header">
+   <property name="geometry">
+    <rect>
+     <x>0</x>
+     <y>8</y>
+     <width>810</width>
+     <height>34</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 18pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>CALIBRATE PUMP</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignCenter</set>
+   </property>
+  </widget>
+  <widget class="QLabel" name="cal_steps">
+   <property name="geometry">
+    <rect>
+     <x>30</x>
+     <y>55</y>
+     <width>750</width>
+     <height>150</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 15pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string></string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+   <property name="wordWrap">
+    <bool>true</bool>
+   </property>
+  </widget>
+  <widget class="HalButton" name="mql_cal_start">
+   <property name="geometry">
+    <rect>
+     <x>30</x>
+     <y>215</y>
+     <width>240</width>
+     <height>65</height>
+    </rect>
+   </property>
+   <property name="focusPolicy">
+    <enum>Qt::NoFocus</enum>
+   </property>
+   <property name="text">
+    <string>START</string>
+   </property>
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+  </widget>
+  <widget class="QLabel" name="cal_turns">
+   <property name="geometry">
+    <rect>
+     <x>300</x>
+     <y>215</y>
+     <width>480</width>
+     <height>65</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 22pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>0 TURNS</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="QLabel" name="cal_label_weight">
+   <property name="geometry">
+    <rect>
+     <x>30</x>
+     <y>310</y>
+     <width>420</width>
+     <height>50</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 16pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>WEIGHT OF THE FLUID, G</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="QLineEdit" name="cal_weight">
+   <property name="geometry">
+    <rect>
+     <x>540</x>
+     <y>310</y>
+     <width>240</width>
+     <height>50</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">background: rgb(238, 238, 238); color: black; font: 22pt "Bebas Kai";</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignCenter</set>
+   </property>
+  </widget>
+  <widget class="QLabel" name="cal_label_density">
+   <property name="geometry">
+    <rect>
+     <x>30</x>
+     <y>375</y>
+     <width>480</width>
+     <height>50</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 16pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>DENSITY OF THE FLUID, G/ML</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="QLineEdit" name="cal_density">
+   <property name="geometry">
+    <rect>
+     <x>540</x>
+     <y>375</y>
+     <width>240</width>
+     <height>50</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">background: rgb(238, 238, 238); color: black; font: 22pt "Bebas Kai";</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignCenter</set>
+   </property>
+  </widget>
+  <widget class="QLabel" name="cal_now">
+   <property name="geometry">
+    <rect>
+     <x>30</x>
+     <y>440</y>
+     <width>360</width>
+     <height>50</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 16pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string></string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="QLabel" name="cal_result">
+   <property name="geometry">
+    <rect>
+     <x>400</x>
+     <y>440</y>
+     <width>380</width>
+     <height>50</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 16pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string></string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="QPushButton" name="cal_save">
+   <property name="geometry">
+    <rect>
+     <x>30</x>
+     <y>510</y>
+     <width>360</width>
+     <height>65</height>
+    </rect>
+   </property>
+   <property name="focusPolicy">
+    <enum>Qt::NoFocus</enum>
+   </property>
+   <property name="text">
+    <string>SAVE</string>
+   </property>
+  </widget>
+  <widget class="QPushButton" name="cal_close">
+   <property name="geometry">
+    <rect>
+     <x>420</x>
+     <y>510</y>
+     <width>360</width>
+     <height>65</height>
+    </rect>
+   </property>
+   <property name="focusPolicy">
+    <enum>Qt::NoFocus</enum>
+   </property>
+   <property name="text">
+    <string>CLOSE</string>
+   </property>
+  </widget>
   </widget>
  </widget>
  <customwidgets>

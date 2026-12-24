@@ -9,6 +9,12 @@ net     mql-prime-time          qtpyvcp.mql-prime-time              => mql.prime
 net     mql-force-manual        qtpyvcp.mql-force-manual.checked    => mql.force-manual
 net     mql-air-only            qtpyvcp.mql-air-only.checked        => mql.air-only
 net     mql-purge               qtpyvcp.mql-purge.out               => mql.purge
+# calibration: the page replaces [MQL]ML_PER_REV by the saved value
+net     mql-ml-per-rev          qtpyvcp.mql-ml-per-rev              => mql.ml-per-rev
+net     mql-calibrate           qtpyvcp.mql-cal-start.checked       => mql.calibrate
+net     mql-calibrating         mql.calibrating                     => qtpyvcp.mql-calibrating
+net     mql-calibrate-turns     mql.calibrate-turns                 => qtpyvcp.mql-calibrate-turns
+setp    qtpyvcp.mql-cal-start.enable        1
 setp    qtpyvcp.mql-force-manual.enable     1
 setp    qtpyvcp.mql-air-only.enable         1
 setp    qtpyvcp.mql-purge.enable            1

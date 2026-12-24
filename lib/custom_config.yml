@@ -98,3 +98,18 @@ settings:
     min_value: 0.0
     max_value: 30.0
     persistent: true
+
+  mql.ml-per-rev:
+    description: what the MQL pump delivers per revolution, from the calibration
+    default_value: {{ ini.MQL.ml_per_rev | default(0.127) }}
+    value_type: float
+    min_value: 0.01
+    max_value: 5.0
+    persistent: true
+
+  mql.density:
+    description: density of the MQL fluid in g/ml, turns weighed grams into ml
+    default_value: 0.92
+    min_value: 0.5
+    max_value: 1.5
+    persistent: true
