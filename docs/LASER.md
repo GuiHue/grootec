@@ -124,8 +124,8 @@ outputs drop and the strip is off. Red is a message, not a lock.
    `linuxcnc.var` already. The script leaves existing values alone.
 2. Enter `X`, `Y`, `Z`, `LANE_Y`, `SPACE_MIN` and `SPACE_MAX` in `[LASER]` and check `ENTRY_SIDE`. `Z` is the machine Z
    at which the spindle nose would be level with the beam. It also sets the longest tool, because at Z0 its tip must be
-   above the beam. For about 140 mm and a beam 101 mm above the table, the nose must be more than about 245 mm above
-   the table at Z0. That height is not measured yet, and without `Z` the macros refuse.
+   above the beam. The -199 in the file is rough: nose about 300 mm above the table at Z0, beam at 101 mm. The longest
+   tool, about 140 mm, then has about 59 mm of air. Measure it exactly, calibration refuses more than 3 mm off.
 3. Check by hand on STATUS and in HAL: finger in the beam, hood open, hood closed, cable pulled off.
 4. Check that the spindle runs smoothly at 300 rpm. If not, change `RPM`; calibrate again after that.
    Drive the way to the sensor by hand first, without a tool, at Z0 and slowly.
