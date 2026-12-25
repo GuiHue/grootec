@@ -1,0 +1,1156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MQL</class>
+ <widget class="QWidget" name="MQL">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1645</width>
+    <height>619</height>
+   </rect>
+  </property>
+  <property name="maximumSize">
+   <size>
+    <width>1645</width>
+    <height>619</height>
+   </size>
+  </property>
+  <property name="windowTitle">
+   <string>MQL</string>
+  </property>
+  <property name="sidebar" stdset="0">
+   <bool>false</bool>
+  </property>
+  <widget class="QFrame" name="frame_status">
+   <property name="geometry">
+    <rect>
+     <x>10</x>
+     <y>10</y>
+     <width>400</width>
+     <height>600</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">.QFrame{ background-color: rgb(51, 57, 59); }</string>
+   </property>
+   <property name="frameShape">
+    <enum>QFrame::StyledPanel</enum>
+   </property>
+   <property name="frameShadow">
+    <enum>QFrame::Raised</enum>
+   </property>
+  </widget>
+  <widget class="QFrame" name="frame_volume">
+   <property name="geometry">
+    <rect>
+     <x>420</x>
+     <y>10</y>
+     <width>810</width>
+     <height>600</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">.QFrame{ background-color: rgb(51, 57, 59); }</string>
+   </property>
+   <property name="frameShape">
+    <enum>QFrame::StyledPanel</enum>
+   </property>
+   <property name="frameShadow">
+    <enum>QFrame::Raised</enum>
+   </property>
+  </widget>
+  <widget class="QFrame" name="frame_operate">
+   <property name="geometry">
+    <rect>
+     <x>1240</x>
+     <y>10</y>
+     <width>395</width>
+     <height>600</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">.QFrame{ background-color: rgb(51, 57, 59); }</string>
+   </property>
+   <property name="frameShape">
+    <enum>QFrame::StyledPanel</enum>
+   </property>
+   <property name="frameShadow">
+    <enum>QFrame::Raised</enum>
+   </property>
+  </widget>
+  <widget class="QLabel" name="header_status">
+   <property name="geometry">
+    <rect>
+     <x>10</x>
+     <y>18</y>
+     <width>400</width>
+     <height>34</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 18pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>STATUS</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignCenter</set>
+   </property>
+  </widget>
+  <widget class="HalLedIndicator" name="mql_led_air">
+   <property name="geometry">
+    <rect>
+     <x>35</x>
+     <y>70</y>
+     <width>30</width>
+     <height>30</height>
+    </rect>
+   </property>
+   <property name="diameter" stdset="0">
+    <number>24</number>
+   </property>
+   <property name="color" stdset="0">
+    <color>
+     <red>0</red>
+     <green>220</green>
+     <blue>60</blue>
+    </color>
+   </property>
+   <property name="state" stdset="0">
+    <bool>false</bool>
+   </property>
+  </widget>
+  <widget class="QLabel" name="label_led_air">
+   <property name="geometry">
+    <rect>
+     <x>85</x>
+     <y>70</y>
+     <width>310</width>
+     <height>30</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 15pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>AIR VALVE</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="HalLedIndicator" name="mql_led_fluid">
+   <property name="geometry">
+    <rect>
+     <x>35</x>
+     <y>116</y>
+     <width>30</width>
+     <height>30</height>
+    </rect>
+   </property>
+   <property name="diameter" stdset="0">
+    <number>24</number>
+   </property>
+   <property name="color" stdset="0">
+    <color>
+     <red>0</red>
+     <green>220</green>
+     <blue>60</blue>
+    </color>
+   </property>
+   <property name="state" stdset="0">
+    <bool>false</bool>
+   </property>
+  </widget>
+  <widget class="QLabel" name="label_led_fluid">
+   <property name="geometry">
+    <rect>
+     <x>85</x>
+     <y>116</y>
+     <width>310</width>
+     <height>30</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 15pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>FLUID VALVE</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="HalLedIndicator" name="mql_led_pump">
+   <property name="geometry">
+    <rect>
+     <x>35</x>
+     <y>162</y>
+     <width>30</width>
+     <height>30</height>
+    </rect>
+   </property>
+   <property name="diameter" stdset="0">
+    <number>24</number>
+   </property>
+   <property name="color" stdset="0">
+    <color>
+     <red>0</red>
+     <green>220</green>
+     <blue>60</blue>
+    </color>
+   </property>
+   <property name="state" stdset="0">
+    <bool>false</bool>
+   </property>
+  </widget>
+  <widget class="QLabel" name="label_led_pump">
+   <property name="geometry">
+    <rect>
+     <x>85</x>
+     <y>162</y>
+     <width>310</width>
+     <height>30</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 15pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>PUMP TURNING</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="HalLedIndicator" name="mql_led_priming">
+   <property name="geometry">
+    <rect>
+     <x>35</x>
+     <y>208</y>
+     <width>30</width>
+     <height>30</height>
+    </rect>
+   </property>
+   <property name="diameter" stdset="0">
+    <number>24</number>
+   </property>
+   <property name="color" stdset="0">
+    <color>
+     <red>250</red>
+     <green>200</green>
+     <blue>0</blue>
+    </color>
+   </property>
+   <property name="state" stdset="0">
+    <bool>false</bool>
+   </property>
+  </widget>
+  <widget class="QLabel" name="label_led_priming">
+   <property name="geometry">
+    <rect>
+     <x>85</x>
+     <y>208</y>
+     <width>310</width>
+     <height>30</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 15pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>PRIMING</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="HalLedIndicator" name="mql_led_program">
+   <property name="geometry">
+    <rect>
+     <x>35</x>
+     <y>254</y>
+     <width>30</width>
+     <height>30</height>
+    </rect>
+   </property>
+   <property name="diameter" stdset="0">
+    <number>24</number>
+   </property>
+   <property name="color" stdset="0">
+    <color>
+     <red>0</red>
+     <green>220</green>
+     <blue>60</blue>
+    </color>
+   </property>
+   <property name="state" stdset="0">
+    <bool>false</bool>
+   </property>
+  </widget>
+  <widget class="QLabel" name="label_led_program">
+   <property name="geometry">
+    <rect>
+     <x>85</x>
+     <y>254</y>
+     <width>310</width>
+     <height>30</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 15pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>VOLUME FROM PROGRAM</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="HalLedIndicator" name="mql_led_fault">
+   <property name="geometry">
+    <rect>
+     <x>35</x>
+     <y>300</y>
+     <width>30</width>
+     <height>30</height>
+    </rect>
+   </property>
+   <property name="diameter" stdset="0">
+    <number>24</number>
+   </property>
+   <property name="color" stdset="0">
+    <color>
+     <red>240</red>
+     <green>40</green>
+     <blue>30</blue>
+    </color>
+   </property>
+   <property name="state" stdset="0">
+    <bool>false</bool>
+   </property>
+  </widget>
+  <widget class="QLabel" name="label_led_fault">
+   <property name="geometry">
+    <rect>
+     <x>85</x>
+     <y>300</y>
+     <width>310</width>
+     <height>30</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 15pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>NO FLUID / PUMP FAULT</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="QLabel" name="label_now">
+   <property name="geometry">
+    <rect>
+     <x>35</x>
+     <y>365</y>
+     <width>170</width>
+     <height>40</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 15pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>VOLUME NOW, ML/H</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="HalLabel" name="mql_volume_now">
+   <property name="geometry">
+    <rect>
+     <x>210</x>
+     <y>355</y>
+     <width>180</width>
+     <height>60</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 34pt "Bebas Kai";</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+   </property>
+   <property name="textFormat" stdset="0">
+    <string>.0f</string>
+   </property>
+  </widget>
+  <widget class="QLabel" name="label_prog">
+   <property name="geometry">
+    <rect>
+     <x>35</x>
+     <y>430</y>
+     <width>210</width>
+     <height>40</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 15pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>PROGRAMMED (M88 P), ML/H</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="HalLabel" name="mql_volume_program">
+   <property name="geometry">
+    <rect>
+     <x>250</x>
+     <y>430</y>
+     <width>140</width>
+     <height>40</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 22pt "Bebas Kai";</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+   </property>
+   <property name="textFormat" stdset="0">
+    <string>.0f</string>
+   </property>
+  </widget>
+  <widget class="QLabel" name="locked_label">
+   <property name="geometry">
+    <rect>
+     <x>25</x>
+     <y>500</y>
+     <width>370</width>
+     <height>90</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: rgb(250, 200, 0); font: 15pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>PUMP LOCKED: CHECK THE MOTOR DATA, THEN [MQL]PUMP_RELEASED = 1</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignCenter</set>
+   </property>
+   <property name="wordWrap">
+    <bool>true</bool>
+   </property>
+  </widget>
+  <widget class="QLabel" name="header_volume">
+   <property name="geometry">
+    <rect>
+     <x>420</x>
+     <y>18</y>
+     <width>810</width>
+     <height>34</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 18pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>VOLUME</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignCenter</set>
+   </property>
+  </widget>
+  <widget class="QLabel" name="label_override">
+   <property name="geometry">
+    <rect>
+     <x>450</x>
+     <y>70</y>
+     <width>500</width>
+     <height>40</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 16pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>OVERRIDE OF THE PROGRAM VOLUME</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="QLabel" name="override_value">
+   <property name="geometry">
+    <rect>
+     <x>1010</x>
+     <y>65</y>
+     <width>190</width>
+     <height>50</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 30pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>100 %</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="HalSlider" name="mql_override">
+   <property name="geometry">
+    <rect>
+     <x>450</x>
+     <y>120</y>
+     <width>750</width>
+     <height>70</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">QSlider::groove:horizontal { height: 16px; background: rgb(146, 150, 149); border-radius: 8px; }
+QSlider::sub-page:horizontal { background: rgb(90, 91, 239); border-radius: 8px; }
+QSlider::handle:horizontal { width: 56px; margin: -22px 0; background: white; border: 2px solid black; border-radius: 8px; }</string>
+   </property>
+   <property name="maximum">
+    <number>200</number>
+   </property>
+   <property name="pageStep">
+    <number>5</number>
+   </property>
+   <property name="value">
+    <number>100</number>
+   </property>
+   <property name="orientation">
+    <enum>Qt::Horizontal</enum>
+   </property>
+  </widget>
+  <widget class="QPushButton" name="override_50">
+   <property name="geometry">
+    <rect>
+     <x>450</x>
+     <y>200</y>
+     <width>240</width>
+     <height>55</height>
+    </rect>
+   </property>
+   <property name="focusPolicy">
+    <enum>Qt::NoFocus</enum>
+   </property>
+   <property name="text">
+    <string>50 %</string>
+   </property>
+  </widget>
+  <widget class="QPushButton" name="override_100">
+   <property name="geometry">
+    <rect>
+     <x>705</x>
+     <y>200</y>
+     <width>240</width>
+     <height>55</height>
+    </rect>
+   </property>
+   <property name="focusPolicy">
+    <enum>Qt::NoFocus</enum>
+   </property>
+   <property name="text">
+    <string>100 %</string>
+   </property>
+  </widget>
+  <widget class="QPushButton" name="override_150">
+   <property name="geometry">
+    <rect>
+     <x>960</x>
+     <y>200</y>
+     <width>240</width>
+     <height>55</height>
+    </rect>
+   </property>
+   <property name="focusPolicy">
+    <enum>Qt::NoFocus</enum>
+   </property>
+   <property name="text">
+    <string>150 %</string>
+   </property>
+  </widget>
+  <widget class="QLabel" name="label_manual">
+   <property name="geometry">
+    <rect>
+     <x>450</x>
+     <y>290</y>
+     <width>500</width>
+     <height>40</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 16pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>MANUAL VOLUME IN ML/H (M8 WITHOUT M88)</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="QLabel" name="manual_value">
+   <property name="geometry">
+    <rect>
+     <x>1010</x>
+     <y>285</y>
+     <width>190</width>
+     <height>50</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 30pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>50</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="VCPSettingsSlider" name="manual_slider">
+   <property name="geometry">
+    <rect>
+     <x>450</x>
+     <y>340</y>
+     <width>750</width>
+     <height>70</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">QSlider::groove:horizontal { height: 16px; background: rgb(146, 150, 149); border-radius: 8px; }
+QSlider::sub-page:horizontal { background: rgb(90, 91, 239); border-radius: 8px; }
+QSlider::handle:horizontal { width: 56px; margin: -22px 0; background: white; border: 2px solid black; border-radius: 8px; }</string>
+   </property>
+   <property name="maximum">
+    <number>800</number>
+   </property>
+   <property name="pageStep">
+    <number>5</number>
+   </property>
+   <property name="value">
+    <number>50</number>
+   </property>
+   <property name="orientation">
+    <enum>Qt::Horizontal</enum>
+   </property>
+   <property name="settingName" stdset="0">
+    <string>mql.volume-manual</string>
+   </property>
+  </widget>
+  <widget class="QLabel" name="label_prime">
+   <property name="geometry">
+    <rect>
+     <x>450</x>
+     <y>455</y>
+     <width>500</width>
+     <height>40</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 16pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>PRIMING TIME AT START</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="QLabel" name="prime_value">
+   <property name="geometry">
+    <rect>
+     <x>1010</x>
+     <y>450</y>
+     <width>190</width>
+     <height>50</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 30pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>1.0 s</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="QPushButton" name="prime_minus">
+   <property name="geometry">
+    <rect>
+     <x>450</x>
+     <y>515</y>
+     <width>240</width>
+     <height>55</height>
+    </rect>
+   </property>
+   <property name="focusPolicy">
+    <enum>Qt::NoFocus</enum>
+   </property>
+   <property name="text">
+    <string>- 0.5 s</string>
+   </property>
+  </widget>
+  <widget class="QPushButton" name="prime_zero">
+   <property name="geometry">
+    <rect>
+     <x>705</x>
+     <y>515</y>
+     <width>240</width>
+     <height>55</height>
+    </rect>
+   </property>
+   <property name="focusPolicy">
+    <enum>Qt::NoFocus</enum>
+   </property>
+   <property name="text">
+    <string>OFF</string>
+   </property>
+  </widget>
+  <widget class="QPushButton" name="prime_plus">
+   <property name="geometry">
+    <rect>
+     <x>960</x>
+     <y>515</y>
+     <width>240</width>
+     <height>55</height>
+    </rect>
+   </property>
+   <property name="focusPolicy">
+    <enum>Qt::NoFocus</enum>
+   </property>
+   <property name="text">
+    <string>+ 0.5 s</string>
+   </property>
+  </widget>
+  <widget class="QLabel" name="header_operate">
+   <property name="geometry">
+    <rect>
+     <x>1240</x>
+     <y>18</y>
+     <width>395</width>
+     <height>34</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 18pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>OPERATE</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignCenter</set>
+   </property>
+  </widget>
+  <widget class="ActionButton" name="mql_air_button">
+   <property name="geometry">
+    <rect>
+     <x>1265</x>
+     <y>70</y>
+     <width>345</width>
+     <height>65</height>
+    </rect>
+   </property>
+   <property name="focusPolicy">
+    <enum>Qt::NoFocus</enum>
+   </property>
+   <property name="text">
+    <string>AIR  M7</string>
+   </property>
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="actionName" stdset="0">
+    <string>coolant.mist.toggle</string>
+   </property>
+  </widget>
+  <widget class="ActionButton" name="mql_flood_button">
+   <property name="geometry">
+    <rect>
+     <x>1265</x>
+     <y>145</y>
+     <width>345</width>
+     <height>65</height>
+    </rect>
+   </property>
+   <property name="focusPolicy">
+    <enum>Qt::NoFocus</enum>
+   </property>
+   <property name="text">
+    <string>MQL  M8</string>
+   </property>
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="actionName" stdset="0">
+    <string>coolant.flood.toggle</string>
+   </property>
+  </widget>
+  <widget class="HalButton" name="mql_force_manual">
+   <property name="geometry">
+    <rect>
+     <x>1265</x>
+     <y>235</y>
+     <width>345</width>
+     <height>65</height>
+    </rect>
+   </property>
+   <property name="focusPolicy">
+    <enum>Qt::NoFocus</enum>
+   </property>
+   <property name="text">
+    <string>USE MANUAL VOLUME</string>
+   </property>
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+  </widget>
+  <widget class="HalButton" name="mql_air_only">
+   <property name="geometry">
+    <rect>
+     <x>1265</x>
+     <y>310</y>
+     <width>345</width>
+     <height>65</height>
+    </rect>
+   </property>
+   <property name="focusPolicy">
+    <enum>Qt::NoFocus</enum>
+   </property>
+   <property name="text">
+    <string>AIR ONLY, NO FLUID</string>
+   </property>
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+  </widget>
+  <widget class="HalButton" name="mql_purge">
+   <property name="geometry">
+    <rect>
+     <x>1265</x>
+     <y>400</y>
+     <width>345</width>
+     <height>80</height>
+    </rect>
+   </property>
+   <property name="focusPolicy">
+    <enum>Qt::NoFocus</enum>
+   </property>
+   <property name="text">
+    <string>FILL HOSE (HOLD)</string>
+   </property>
+  </widget>
+  <widget class="QPushButton" name="cal_open">
+   <property name="geometry">
+    <rect>
+     <x>1265</x>
+     <y>510</y>
+     <width>345</width>
+     <height>65</height>
+    </rect>
+   </property>
+   <property name="focusPolicy">
+    <enum>Qt::NoFocus</enum>
+   </property>
+   <property name="text">
+    <string>CALIBRATE PUMP</string>
+   </property>
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+  </widget>
+  <widget class="QWidget" name="cal_panel">
+   <property name="geometry">
+    <rect>
+     <x>420</x>
+     <y>10</y>
+     <width>810</width>
+     <height>600</height>
+    </rect>
+   </property>
+  <widget class="QFrame" name="cal_frame">
+   <property name="geometry">
+    <rect>
+     <x>0</x>
+     <y>0</y>
+     <width>810</width>
+     <height>600</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">.QFrame{ background-color: rgb(51, 57, 59); }</string>
+   </property>
+   <property name="frameShape">
+    <enum>QFrame::StyledPanel</enum>
+   </property>
+   <property name="frameShadow">
+    <enum>QFrame::Raised</enum>
+   </property>
+  </widget>
+  <widget class="QLabel" name="cal_header">
+   <property name="geometry">
+    <rect>
+     <x>0</x>
+     <y>8</y>
+     <width>810</width>
+     <height>34</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 18pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>CALIBRATE PUMP</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignCenter</set>
+   </property>
+  </widget>
+  <widget class="QLabel" name="cal_steps">
+   <property name="geometry">
+    <rect>
+     <x>30</x>
+     <y>55</y>
+     <width>750</width>
+     <height>150</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 15pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string></string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+   <property name="wordWrap">
+    <bool>true</bool>
+   </property>
+  </widget>
+  <widget class="HalButton" name="mql_cal_start">
+   <property name="geometry">
+    <rect>
+     <x>30</x>
+     <y>215</y>
+     <width>240</width>
+     <height>65</height>
+    </rect>
+   </property>
+   <property name="focusPolicy">
+    <enum>Qt::NoFocus</enum>
+   </property>
+   <property name="text">
+    <string>START</string>
+   </property>
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+  </widget>
+  <widget class="QLabel" name="cal_turns">
+   <property name="geometry">
+    <rect>
+     <x>300</x>
+     <y>215</y>
+     <width>480</width>
+     <height>65</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 22pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>0 TURNS</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="QLabel" name="cal_label_weight">
+   <property name="geometry">
+    <rect>
+     <x>30</x>
+     <y>310</y>
+     <width>420</width>
+     <height>50</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 16pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>WEIGHT OF THE FLUID, G</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="QLineEdit" name="cal_weight">
+   <property name="geometry">
+    <rect>
+     <x>540</x>
+     <y>310</y>
+     <width>240</width>
+     <height>50</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">background: rgb(238, 238, 238); color: black; font: 22pt "Bebas Kai";</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignCenter</set>
+   </property>
+  </widget>
+  <widget class="QLabel" name="cal_label_density">
+   <property name="geometry">
+    <rect>
+     <x>30</x>
+     <y>375</y>
+     <width>480</width>
+     <height>50</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 16pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string>DENSITY OF THE FLUID, G/ML</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="QLineEdit" name="cal_density">
+   <property name="geometry">
+    <rect>
+     <x>540</x>
+     <y>375</y>
+     <width>240</width>
+     <height>50</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">background: rgb(238, 238, 238); color: black; font: 22pt "Bebas Kai";</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignCenter</set>
+   </property>
+  </widget>
+  <widget class="QLabel" name="cal_now">
+   <property name="geometry">
+    <rect>
+     <x>30</x>
+     <y>440</y>
+     <width>360</width>
+     <height>50</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 16pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string></string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="QLabel" name="cal_result">
+   <property name="geometry">
+    <rect>
+     <x>400</x>
+     <y>440</y>
+     <width>380</width>
+     <height>50</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true">color: white; font: 16pt "Bebas Kai";</string>
+   </property>
+   <property name="text">
+    <string></string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="QPushButton" name="cal_save">
+   <property name="geometry">
+    <rect>
+     <x>30</x>
+     <y>510</y>
+     <width>360</width>
+     <height>65</height>
+    </rect>
+   </property>
+   <property name="focusPolicy">
+    <enum>Qt::NoFocus</enum>
+   </property>
+   <property name="text">
+    <string>SAVE</string>
+   </property>
+  </widget>
+  <widget class="QPushButton" name="cal_close">
+   <property name="geometry">
+    <rect>
+     <x>420</x>
+     <y>510</y>
+     <width>360</width>
+     <height>65</height>
+    </rect>
+   </property>
+   <property name="focusPolicy">
+    <enum>Qt::NoFocus</enum>
+   </property>
+   <property name="text">
+    <string>CLOSE</string>
+   </property>
+  </widget>
+  </widget>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>ActionButton</class>
+   <extends>QPushButton</extends>
+   <header>qtpyvcp.widgets.button_widgets.action_button</header>
+  </customwidget>
+  <customwidget>
+   <class>HalButton</class>
+   <extends>QPushButton</extends>
+   <header>qtpyvcp.widgets.hal_widgets.hal_button</header>
+  </customwidget>
+  <customwidget>
+   <class>HalSlider</class>
+   <extends>QSlider</extends>
+   <header>qtpyvcp.widgets.hal_widgets.hal_slider</header>
+  </customwidget>
+  <customwidget>
+   <class>HalLabel</class>
+   <extends>QLabel</extends>
+   <header>qtpyvcp.widgets.hal_widgets.hal_label</header>
+  </customwidget>
+  <customwidget>
+   <class>HalLedIndicator</class>
+   <extends>QWidget</extends>
+   <header>qtpyvcp.widgets.hal_widgets.hal_led</header>
+  </customwidget>
+  <customwidget>
+   <class>VCPSettingsSlider</class>
+   <extends>QSlider</extends>
+   <header>qtpyvcp.widgets.input_widgets.setting_slider</header>
+  </customwidget>
+ </customwidgets>
+ <resources/>
+ <connections/>
+</ui>

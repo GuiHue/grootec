@@ -8,17 +8,18 @@ loadrt      whb_wheel
 loadusr     -W lcec_conf lib/ethercat-conf.xml
 loadrt      lcec
 loadrt      groot_error
+loadrt      mql
 # ---------- LOAD RT COMPONENTS ----------
 loadrt  offset                              names=offset.ntc
 loadrt  comp                                names=comp.temp,comp.spindlemoving
 loadrt  toggle                              names=toggle.toolchange,toggle.pdntestop
 loadrt  ilowpass                            names=ilowpass.x.enc-smooth,ilowpass.y.enc-smooth,ilowpass.z.enc-smooth,ilowpass.a.enc-smooth		
-loadrt  lut5                                names=lut5.spindleinhibit,lut5.toolchange
-loadrt  timedelay                           names=timedelay.conecleaning,timedelay.atcledslow,timedelay.toolchange
+loadrt  lut5                                names=lut5.spindleinhibit,lut5.toolchange,lut5.spindlerelease,lut5.spindlehold
+loadrt  timedelay                           names=timedelay.conecleaning,timedelay.atcledslow,timedelay.toolchange,timedelay.spindlestop,timedelay.spindlecoast
 loadrt  mux8                                names=mux8.atcstatusled
-loadrt  not                                 names=not.atcledslow,not.spindleinhibit,not.estop,not.pdntestop,not.pbtime
-loadrt  and2                                names=and.atcledslow,and.atcdb,and.tlsactivation,and.3Dprobeactivation
-loadrt  or2                                 names=or.program-run,or.program-pause,or.probe,or.auto,or.program-stop,or.program-resume,or.spindle-auto-drawbar,or.spindle-auto-cone-clean,or.spindlebusy
+loadrt  not                                 names=not.atcledslow,not.spindleinhibit,not.estop,not.pdntestop,not.pbtime,not.spindleon,not.spindlehold,not.spindlerunning,not.drawbarrequest,not.estopext
+loadrt  and2                                names=and.atcledslow,and.atcdb,and.tlsactivation,and.3Dprobeactivation,and.spindleatspeed,and.spindlecoast
+loadrt  or2                                 names=or.program-run,or.program-pause,or.program-pause-mql,or.probe,or.auto,or.program-stop,or.program-resume,or.spindle-auto-drawbar,or.spindle-auto-cone-clean,or.spindlebusy,or.spindlecoast,or.spindleturning
 loadrt  conv_bit_float                      names=conv_bit_float.spindleinhibit,conv_bit_float.atcstatusled-slow,conv_bit_float.spindleinhibitnot
 loadrt  conv_float_u32                      names=conv_flu32.atcstatusledout
 loadrt  conv_s32_float                      names=conv-s32-float.atc-pocket
@@ -28,6 +29,8 @@ loadrt  limit1                              names=limit1.spindle
 loadrt  time                                names=time.pb
 loadrt  scale                               names=scale.spindleload,scale.xjog,scale.yjog,scale.zjog,scale.ajog,scale.refvoltage
 loadrt  oneshot                             names=oneshot.fault
+loadrt  flipflop                            names=flipflop.spindlelock,flipflop.autodrawbar
+loadrt  mux2                                names=mux2.spindlerpm
 ###########################################################
 # Functions servo-thread
 ###########################################################
@@ -44,24 +47,45 @@ addf    motion-controller servo-thread
 addf    or.program-run                      servo-thread
 addf    or.program-stop                     servo-thread
 addf    or.program-pause                    servo-thread
+addf    or.program-pause-mql                servo-thread
 addf    or.probe                            servo-thread
 addf    or.auto                             servo-thread
 addf    or.program-resume                   servo-thread
 addf    or.spindle-auto-cone-clean          servo-thread
-addf    or.spindle-auto-drawbar             servo-thread
 addf    offset.ntc.update-feedback          servo-thread
 addf    comp.temp                           servo-thread
 addf    comp.spindlemoving                  servo-thread
 addf    or.spindlebusy                      servo-thread
-addf    toggle.toolchange                   servo-thread
+addf    timedelay.spindlestop               servo-thread
+addf    not.estopext                        servo-thread
+addf    or.spindlecoast                     servo-thread
+addf    and.spindlecoast                    servo-thread
+addf    timedelay.spindlecoast              servo-thread
+addf    or.spindleturning                   servo-thread
 addf    toggle.pdntestop                    servo-thread
-addf    lut5.spindleinhibit                 servo-thread
 addf    lut5.toolchange                     servo-thread
 
 addf    oneshot.fault                         servo-thread
 
+# Drawbar and spindle lock. This order lets a change at the sensors or the valve reach the VFD in the
+# same cycle: drawbar request -> valve -> lock -> latch -> VFD enable and speed.
+addf    toggle.toolchange                   servo-thread
 addf    timedelay.conecleaning              servo-thread
 addf    timedelay.toolchange                servo-thread
+addf    not.spindlerunning                  servo-thread
+addf    not.drawbarrequest                  servo-thread
+addf    flipflop.autodrawbar                servo-thread
+addf    or.spindle-auto-drawbar             servo-thread
+addf    lut5.spindleinhibit                 servo-thread
+addf    not.spindleon                       servo-thread
+addf    flipflop.spindlelock                servo-thread
+addf    lut5.spindlerelease                 servo-thread
+addf    lut5.spindlehold                    servo-thread
+addf    not.spindlehold                     servo-thread
+addf    and.spindleatspeed                  servo-thread
+addf    limit1.spindle                      servo-thread
+addf    mux2.spindlerpm                     servo-thread
+
 addf    timedelay.atcledslow                servo-thread
 addf    mux8.atcstatusled                   servo-thread
 addf    not.atcledslow                      servo-thread
@@ -88,11 +112,11 @@ addf    ilowpass.x.enc-smooth               servo-thread
 addf    ilowpass.y.enc-smooth               servo-thread
 addf    ilowpass.z.enc-smooth               servo-thread
 addf    ilowpass.a.enc-smooth               servo-thread
-addf    limit1.spindle                      servo-thread
 addf    time.pb                             servo-thread
 addf    scale.spindleload                   servo-thread
 
 addf  groot-error servo-thread
+addf  mql servo-thread
 
 # ---------- CLOSE/ WRITE SERVO-THREAD ----------
 addf lcec.write-all servo-thread

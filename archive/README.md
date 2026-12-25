@@ -6,12 +6,15 @@ They are kept so the features can be revived without digging through git history
 | File | Was | Why archived |
 |---|---|---|
 | lib/post_console.hal | lib/_post_console.hal | Mesa-era operator console (7i76e pins). Not sourced. |
-| lib/mql.hal | lib/_mql.hal | MQL pump on a Mesa stepgen. Not sourced. |
+| lib/mql.hal | lib/_mql.hal | MQL pump on a Mesa stepgen. Replaced by lib/mql.hal + components/mql.comp, see docs/MQL.md. |
 | lib/atc-carousel.hal | tail of lib/atc.hal | Commented-out carousel + Mesa stepgen block. |
 | components/carousel.comp | components/carousel.comp | Carousel component; its loadrt was commented out. |
 | m_codes/M111..M115, M120 | m_codes/ | Drive `carousel_*` signals that no longer exist. |
 | m_codes/M178..M180 | m_codes/ | Drive `mql-*` signals that no longer exist. |
 | legacy-ini-sections.ini | grootec.ini | [ATC] stepgen/carousel keys and the whole [MQL] section. |
+
+The program start/pause/resume/stop part of post_console.hal is live again in lib/console.hal (pendant only).
+The panel keys, knobs and lights are not, see docs/PROBE-BASIC.md.
 
 ## Reviving post_console.hal or mql.hal
 

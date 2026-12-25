@@ -1,6 +1,8 @@
 # example of a machine specific settings
 windows:
   mainwindow:
+    # groot tweaks in custom_probebasic.py (got lost when this file was replaced on Dec 21)
+    provider: custom_probebasic:CustomProbeBasic
     kwargs:
       confirm_exit: false
 
@@ -79,4 +81,35 @@ settings:
   tool-setter-probe.user-param-name-2:
     description: tool setter user param 2
     default_value: user param 2
+    persistent: true
+
+  # MQL page (user_tabs/mql)
+
+  mql.volume-manual:
+    description: MQL volume in ml/h when no program volume is active
+    default_value: 230
+    min_value: 0
+    max_value: {{ ini.MQL.volume_max | default(800) }}
+    persistent: true
+
+  mql.prime-time:
+    description: seconds at the priming volume when fluid starts
+    default_value: 1.0
+    min_value: 0.0
+    max_value: 30.0
+    persistent: true
+
+  mql.ml-per-rev:
+    description: what the MQL pump delivers per revolution, from the calibration
+    default_value: {{ ini.MQL.ml_per_rev | default(0.127) }}
+    value_type: float
+    min_value: 0.01
+    max_value: 5.0
+    persistent: true
+
+  mql.density:
+    description: density of the MQL fluid in g/ml, turns weighed grams into ml
+    default_value: 0.92
+    min_value: 0.5
+    max_value: 1.5
     persistent: true
