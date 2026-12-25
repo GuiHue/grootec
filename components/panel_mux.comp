@@ -1,0 +1,707 @@
+component panel_mux "Siemens machine control panel, its copy on the screen and the WHB pendant side by side, without jumps";
+
+description """
+Everything the Siemens panel (6FC5103-0AD03, EtherCAT slave "EasyCAT") does goes through this component, and so do the
+wheel and the override keys of the WHB pendant. Key numbers are the pin numbers of the EtherCAT slave: key 16 is
+in-16 and its LED out-16. Map, rules and first check: docs/PANEL.md
+
+Jogging      Each device keeps its own axis and step size. Only new clicks count, as distance (click * step size of that
+             device at that moment). The first device to move owns the axes until it has been still for *owner-time*;
+             clicks of the other one are dropped, never stored.
+Overrides    Soft takeover: after a change from elsewhere a switch only acts again when it reaches the current value.
+             Feed and rapid can always be lowered at the switch.
+Screen keys  Same locks as the real keys. They count only while *virt-beat* keeps changing, and a direction key on the
+             screen moves for *virt-jog-max* seconds at most.
+
+Inputs of the panel are inverted: pressed = 0. A dead bus therefore looks like "all pressed". Keys only count while
+*oper* is on, after 0.2 s, and after each of them was seen released.
+
+Run it after the EtherCAT read and before motion-controller.
+""";
+
+author "Guido Hüttemann";
+license "GPL";
+
+option singleton yes;
+
+// ---- panel, raw (index 0 is unused so that the numbers match) ----
+pin in bit oper                 "the EtherCAT slave is operational";
+pin in bit in_##[65] = 1        "raw input, pressed = 0";
+pin in s32 enc                  "wheel counter";
+pin in float analog_volume      "volume knob, 0 to 1";
+pin in float analog_preflow     "pre-flow knob, 0 to 1";
+pin out bit lamp_##[51]            "LED above the key";
+
+// ---- screen copy of the panel ----
+pin in u32 virt_lo              "screen keys 1 to 32, bit 0 = key 1";
+pin in u32 virt_hi              "screen keys 33 to 50, bit 0 = key 33";
+pin in s32 virt_beat            "must change at least every 0.3 s";
+pin out u32 keys_lo             "pressed keys, panel or screen";
+pin out u32 keys_hi;
+pin out u32 leds_lo;
+pin out u32 leds_hi;
+pin out s32 feed_switch = -1    "%, -1 = not known";
+pin out s32 spindle_switch = -1 "%, -1 = not known";
+pin out s32 key_switch = -1     "0 to 3, -1 = not known";
+pin out s32 wheel               "clicks of the panel wheel";
+pin out bit panel_ok            "panel is on the bus and settled";
+pin out bit feed_linked         "the feed switch acts";
+pin out bit rapid_linked;
+pin out bit spindle_linked;
+pin out s32 owner               "who moves the axes: 0 nobody, 1 WHB, 2 panel";
+
+// ---- set-up ----
+pin in float counts_per_click = 2   "wheel counter per click";
+pin in float wheel_direction = 1    "1 or -1";
+pin in float inc_var = 0.05         "step of the INC VAR key";
+pin in float wheel_max = 1.0        "largest step for the wheel, larger ones only with the direction keys";
+pin in float jog_speed_#[4]         "direction keys, units per second";
+pin in float rapid_speed_#[4]       "direction keys with the rapid key";
+pin in float unit = 0.0001          "distance per output count = axis.L.jog-scale";
+pin in float owner_time = 0.5;
+pin in float virt_jog_max = 5.0;
+pin in bit check_keyswitch = 1      "switches count only while the key switch shows exactly one position";
+pin in float override_max = 120;
+
+// ---- pendant ----
+pin in s32 whb_counts_#[4];
+pin in float whb_scale_#[4];
+pin in bit whb_enable_#[4];
+pin in bit whb_feed_up;
+pin in bit whb_feed_down;
+pin in float whb_feed_scale;
+pin in bit whb_spindle_up;
+pin in bit whb_spindle_down;
+pin in float whb_spindle_scale;
+pin in bit whb_manual               "the pendant asks for manual mode";
+
+// ---- machine state ----
+pin in bit machine_on;
+pin in bit estopped;
+pin in bit is_manual;
+pin in bit is_mdi;
+pin in bit is_auto;
+pin in bit teleop;
+pin in bit idle = 1                 "halui.program.is-idle, also off during an MDI command";
+pin in bit running;
+pin in bit paused;
+pin in bit homed_#[4];
+pin in bit moving_#[4]              "axis.L.wheel-jog-active";
+pin in bit in_position = 1;
+pin in bit spindle_on;
+pin in bit tool_change              "a tool change waits for the operator";
+pin in bit drawbar_open;
+pin in bit flood;
+pin in bit mist;
+pin in bit stop_request             "stop key of any device, ends a running increment";
+pin in float feed_value = 1.0;
+pin in float rapid_value = 1.0;
+pin in float spindle_value = 1.0;
+
+// ---- motion ----
+pin out s32 counts_#[4]             "to axis.L.jog-counts";
+pin out s32 feed_counts             "to halui.feed-override.counts, scale 0.01, direct-value 0";
+pin out s32 rapid_counts;
+pin out s32 spindle_counts;
+pin out bit feed_hold               "FEED STOP is latched";
+
+// ---- requests ----
+pin out bit mode_manual;
+pin out bit mode_mdi;
+pin out bit mode_auto;
+pin out bit program_run;
+pin out bit program_step;
+pin out bit program_pause;
+pin out bit program_stop;
+pin in bit resume_in                "resume key of the pendant";
+pin out bit program_resume;
+pin out bit spindle_start;
+pin out bit spindle_stop;
+pin out bit turn_on                 "to halui.machine.on";
+pin out bit estop_reset;
+pin out bit home_all;
+pin out bit measure_tool;
+pin out bit pos_tc;
+pin out bit pos_home;
+pin out bit safe_z;
+pin out bit zero_#[4];
+pin out bit release_tool;
+pin out bit flood_on;
+pin out bit flood_off;
+pin out bit mist_on;
+pin out bit mist_off;
+pin io bit vacuum                   "also set by M171 / M172";
+
+// ---- MQL ----
+pin out s32 volume_steps            "counts presses of VOL - / +";
+pin out s32 preflow_steps           "counts presses of PRE - / +";
+pin out bit fast_pump;
+pin in bit volume_reverse;
+pin in bit preflow_reverse;
+pin in float page_factor = 1.0      "override of the MQL page, used until the panel was seen once";
+pin out float volume_factor = 1.0;
+pin out float preflow_factor = 1.0;
+pin out bit knobs_active            "the knobs set the factors, not the page";
+
+include <rtapi_math.h>;
+
+variable double settle;
+variable double phys_t[51];
+variable int phys[51];
+variable int phys_armed[51];
+variable int virt_armed[51];
+variable double virt_held[51];
+variable int key[51];
+variable int old[51];
+variable double held[51];
+variable int last_beat;
+variable double beat_t = 1.0;
+variable int have_enc;
+variable int enc_ref;
+variable int axis = -1;
+variable int inc;
+variable int run_axis;
+variable int run_dir;
+variable int run_key;
+variable int queue_axis;
+variable double queue;
+variable int own;
+variable double own_t;
+variable int first = 1;
+variable int whb_last[4];
+variable double rest[4];
+variable int single;
+variable int was_paused;
+variable int paused_spindle;
+variable double stop_wait;
+variable double pulse[20];
+variable double flash[51];
+variable double phase;
+variable int code[2];
+variable double code_t[2];
+variable int whb_old[4];
+variable int old_resume;
+variable double pot[2];
+variable int pot_seen;
+variable int old_dry;
+variable double ch_target[3];
+variable double ch_last[3];
+variable double ch_expect[3];
+variable double ch_busy[3];
+variable double ch_pace[3];
+variable int ch_linked[3];
+variable int ch_prev[3];
+variable int ch_out[3];
+
+function _;
+
+;;
+
+enum { WHB = 1, PANEL = 2 };
+
+/* keys = pin numbers */
+enum {
+  K_JOG = 1, K_REPOS, K_REF, K_TEACH, K_INCVAR, K_INC1, K_MDA, K_INC10, K_INC100, K_AUTO, K_INC1000, K_INC10000,
+  K_RESET, K_SINGLE, K_STOP, K_START,
+  K_MEASURE, K_RELEASE, K_M6, K_STORE, K_GET, K_OPEN, K_AIR, K_MQL, K_VAC, K_PRE_DOWN, K_BLANK1, K_PRE_UP,
+  K_VOL_DOWN, K_PUMP, K_VOL_UP,
+  K_X, K_Y, K_Z, K_A, K_ZERO, K_PROBE, K_POSTC, K_POSHOME, K_SAFEZ, K_HOME, K_BLANK2, K_ON, K_MINUS, K_RAPID, K_PLUS,
+  K_SP_STOP, K_SP_START, K_FEED_STOP, K_FEED_START, KEYS
+};
+
+enum {
+  P_MANUAL, P_MDI, P_AUTO, P_RUN, P_STEP, P_RESUME, P_SPSTART, P_SPSTOP, P_ON, P_ESTOP, P_HOME, P_MEASURE, P_POSTC,
+  P_POSHOME, P_SAFEZ, P_ZERO, P_RELEASE = P_ZERO + 4, PULSES
+};
+
+#define PULSE 0.1        /* s, halui looks at its pins only every few 10 ms */
+#define SETTLE 0.2
+#define DEBOUNCE 0.010
+#define CODE_TIME 0.050
+#define BEAT_TIME 0.3
+#define MAX_KEYS 3
+#define MAX_COUNTS 40    /* wheel counts per cycle, more is not a hand */
+#define RELEASE_HOLD 1.0
+#define EPS 0.6          /* % */
+
+/* override switches: position -> code after inversion, lowest pin first, read as binary. See docs/PANEL.md */
+static const signed char feed_table[32] = {
+  /* 00000 */ 85, 90, 100, 95, -1, -1, -1, -1,
+  /* 01000 */ 80, 75, 60, 70, -1, 0, 2, 1,
+  /* 10000 */ 120, 115, 105, 110, -1, -1, -1, -1,
+  /* 11000 */ 20, 30, 50, 40, 10, 8, 4, 6
+};
+static const signed char spindle_table[16] = {
+  /* 0000 */ -1, 50, 60, 55, 120, 115, 105, 110,
+  /* 1000 */ 80, 75, 65, 70, 85, 90, 100, 95
+};
+
+static const double inc_table[7] = {0, 0 /* INC VAR */, 0.001, 0.01, 0.1, 1.0, 10.0};
+
+#define SAY(...) rtapi_print_msg(RTAPI_MSG_ERR, "Panel: " __VA_ARGS__)
+
+static const char *no_function(int k) {
+  switch (k) {
+    case K_REPOS: return "REPOS";
+    case K_REF: return "REF POINT";
+    case K_TEACH: return "TEACH IN";
+    case K_STORE: return "STORE TOOL";
+    case K_GET: return "GET TOOL";
+    case K_OPEN: return "OPEN TC";
+    case K_PROBE: return "PROBE Z";
+    case K_M6: return "M6";
+    case K_BLANK1:
+    case K_BLANK2: return "this key";
+  }
+  return 0;
+}
+
+static double limit(double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+/* One override channel, all values in %. Works relative to the value LinuxCNC reports, because halui only sends an
+   override when its counts change. */
+static void channel(struct __comp_state *__comp_inst, int c, int sw, double val, double step, int lower,
+                    double up, double down, double pace, int off, double dt) {
+  if (first) {
+    ch_target[c] = ch_last[c] = val;
+    ch_prev[c] = -1;
+  }
+  if (ch_busy[c] > 0.0) {
+    ch_busy[c] -= dt;
+    if (fabs(val - ch_expect[c]) < EPS) {
+      ch_busy[c] = 0.0;
+      ch_last[c] = val;
+    } else if (ch_busy[c] <= 0.0) { /* late, refused or limited: a linked switch tries again, it must not lose a 0 % */
+      ch_last[c] = val;
+      if (!ch_linked[c]) ch_target[c] = val;
+    }
+  } else if (fabs(val - ch_last[c]) >= EPS) { /* changed elsewhere, for example on the screen */
+    ch_target[c] = ch_last[c] = val;
+    ch_linked[c] = 0;
+  }
+
+  if (step != 0.0) {
+    ch_target[c] = limit(ch_target[c] + step, 0.0, override_max);
+    ch_linked[c] = 0;
+  }
+
+  if (sw < 0) {
+    ch_prev[c] = -1;
+    ch_linked[c] = 0;
+  } else {
+    int prev = ch_prev[c];
+    if (prev >= 0 && prev != sw) {
+      double t = ch_target[c];
+      int passed = t > (prev < sw ? prev : sw) - EPS && t < (prev < sw ? sw : prev) + EPS;
+      if (ch_linked[c] || passed || (lower && sw < prev && sw < t)) {
+        ch_target[c] = sw;
+        ch_linked[c] = 1;
+      }
+    }
+    if (off) ch_target[c] = sw;
+    if (fabs(ch_target[c] - sw) < EPS) ch_linked[c] = 1;
+    ch_prev[c] = sw;
+  }
+
+  if (ch_pace[c] > 0.0) ch_pace[c] -= dt;
+  if (ch_busy[c] <= 0.0 && fabs(ch_target[c] - val) >= EPS && (ch_pace[c] <= 0.0 || ch_target[c] < val - down)) {
+    int d = (int)rint(limit(ch_target[c] - val, -down, up));
+    ch_out[c] += d;
+    ch_expect[c] = val + d;
+    ch_busy[c] = 0.5;
+    ch_pace[c] = pace;
+  }
+}
+
+/* knob 0..1 -> 0..2, middle = 1 with a dead zone, both ends reachable */
+static double knob(double x) {
+  x = limit((x - 0.02) / 0.96, 0.0, 1.0);
+  if (x < 0.45) return x / 0.45;
+  if (x > 0.55) return 1.0 + (x - 0.55) / 0.45;
+  return 1.0;
+}
+
+FUNCTION(_) {
+  double dt = period * 1e-9;
+  double dist[4] = {0, 0, 0, 0};
+  int i, n, ok, beat, clicks = 0, jog_ok, macro_ok, moves = 0, active = 0, stop, sw_ok, position = -1, blink, dry;
+  int rise[KEYS], led[KEYS];
+
+  /* ---------------------------------------------------------------- bus and keys */
+  if (!oper) settle = 0.0;
+  else if (settle < SETTLE) settle += dt;
+  ok = oper && settle >= SETTLE;
+  panel_ok = ok;
+
+  n = 0;
+  for (i = 1; i < KEYS; i++) {
+    int raw = !in(i);
+    if (!ok) {
+      phys[i] = phys_armed[i] = 0;
+      phys_t[i] = 0.0;
+      continue;
+    }
+    if (raw == phys[i]) phys_t[i] = 0.0;
+    else if ((phys_t[i] += dt) >= DEBOUNCE) {
+      phys[i] = raw;
+      phys_t[i] = 0.0;
+    }
+    /* phys starts at 0, so "released" counts only when the input really says so */
+    if (!raw && !phys[i]) phys_armed[i] = 1;
+    n += phys[i];
+  }
+  if (n > MAX_KEYS)
+    for (i = 1; i < KEYS; i++)
+      if (phys[i] && i != K_RESET && i != K_STOP && i != K_FEED_STOP && i != K_SP_STOP) phys_armed[i] = 0;
+
+  if (virt_beat != last_beat) beat_t = 0.0;
+  else if (beat_t < 1.0) beat_t += dt;
+  last_beat = virt_beat;
+  beat = beat_t < BEAT_TIME;
+
+  keys_lo = keys_hi = 0;
+  for (i = 1; i < KEYS; i++) {
+    int v = i <= 32 ? (virt_lo >> (i - 1)) & 1 : (virt_hi >> (i - 33)) & 1;
+    if (!beat) virt_armed[i] = 0;
+    else if (!v) virt_armed[i] = 1;
+    virt_held[i] = v && virt_armed[i] ? virt_held[i] + dt : 0.0;
+    if ((i == K_MINUS || i == K_PLUS) && virt_held[i] > virt_jog_max) virt_armed[i] = 0;
+
+    key[i] = (phys[i] && phys_armed[i]) || (v && virt_armed[i]);
+    rise[i] = key[i] && !old[i];
+    old[i] = key[i];
+    held[i] = key[i] ? held[i] + dt : 0.0;
+    if (key[i]) {
+      if (i <= 32) keys_lo |= 1u << (i - 1);
+      else keys_hi |= 1u << (i - 33);
+    }
+  }
+
+  /* ---------------------------------------------------------------- wheel: whole clicks only */
+  if (!ok) {
+    have_enc = 0;
+  } else {
+    int per = counts_per_click >= 1.0 ? (int)counts_per_click : 1;
+    int d = (int)((unsigned)enc - (unsigned)enc_ref);
+    if (!have_enc || d > MAX_COUNTS || d < -MAX_COUNTS) {
+      enc_ref = enc;
+      have_enc = 1;
+    } else {
+      clicks = d / per;
+      enc_ref += clicks * per;
+      if (wheel_direction < 0.0) clicks = -clicks;
+      wheel += clicks;
+    }
+  }
+
+  /* ---------------------------------------------------------------- switches and knobs */
+  if (ok) {
+    for (i = 0, n = 0; i < 4; i++)
+      if (!in(51 + i)) {
+        n++;
+        position = (i + 1) % 4; /* 51 = 1, 52 = 2, 53 = 3, 54 = 0 */
+      }
+    if (n != 1) position = -1;
+  }
+  key_switch = position;
+  sw_ok = ok && (position >= 0 || !check_keyswitch);
+  for (n = 0; n < 2; n++) {
+    int from = n ? 55 : 59, bits = n ? 4 : 5, now = 0, value;
+    for (i = 0; i < bits; i++) now = now * 2 + !in(from + i);
+    if (!sw_ok || now != code[n]) code_t[n] = 0.0;
+    else if (code_t[n] < CODE_TIME) code_t[n] += dt;
+    code[n] = now;
+    value = n ? spindle_table[now] : feed_table[now];
+    if (!sw_ok) value = -1;
+    else if (code_t[n] < CODE_TIME || value < 0) continue;
+    if (n) spindle_switch = value;
+    else feed_switch = value;
+  }
+
+  if (ok) {
+    double x0 = volume_reverse ? 1.0 - analog_volume : analog_volume;
+    double x1 = preflow_reverse ? 1.0 - analog_preflow : analog_preflow;
+    double k = limit(dt / 0.1, 0.0, 1.0), f;
+    if (!pot_seen) k = 1.0;
+    pot[0] += (x0 - pot[0]) * k;
+    pot[1] += (x1 - pot[1]) * k;
+    f = knob(pot[0]);
+    if (!pot_seen || fabs(f - volume_factor) > 0.01 || ((f == 0.0 || f == 1.0 || f == 2.0) && f != volume_factor))
+      volume_factor = f;
+    f = knob(pot[1]);
+    if (!pot_seen || fabs(f - preflow_factor) > 0.01 || ((f == 0.0 || f == 1.0 || f == 2.0) && f != preflow_factor))
+      preflow_factor = f;
+    pot_seen = 1;
+  }
+  if (!pot_seen) {
+    volume_factor = page_factor;
+    preflow_factor = 1.0;
+  }
+  knobs_active = pot_seen;
+  /* volume 0 means "no fluid wanted" to mql.comp, so nobody else would tell */
+  dry = flood && pot_seen && volume_factor <= 0.0;
+  if (dry && !old_dry) SAY("volume knob is at 0 %%, no fluid\n");
+  old_dry = dry;
+
+  /* ---------------------------------------------------------------- jogging */
+  stop = rise[K_STOP] || rise[K_RESET] || stop_request;
+  if (rise[K_FEED_STOP]) feed_hold = 1;
+  if (rise[K_FEED_START] && !key[K_FEED_STOP]) feed_hold = 0;
+  jog_ok = machine_on && is_manual && teleop && idle && !feed_hold;
+
+  for (i = 0; i < 4; i++)
+    if (rise[K_X + i]) axis = i;
+  if (rise[K_JOG]) inc = 0;
+  if (rise[K_INCVAR]) inc = 1;
+  if (rise[K_INC1]) inc = 2;
+  if (rise[K_INC10]) inc = 3;
+  if (rise[K_INC100]) inc = 4;
+  if (rise[K_INC1000]) inc = 5;
+  if (rise[K_INC10000]) inc = 6;
+
+  for (i = 0; i < 4; i++) moves |= moving(i);
+
+  for (i = 0; i < 4; i++) {
+    int d = (int)((unsigned)whb_counts(i) - (unsigned)whb_last[i]);
+    whb_last[i] = whb_counts(i);
+    if (first || !d || !whb_enable(i) || !jog_ok || own == PANEL) continue;
+    own = WHB;
+    active = 1;
+    dist[i] += d * whb_scale(i);
+  }
+
+  if (!jog_ok || stop) {
+    run_dir = 0;
+    queue = 0.0;
+  } else if (own != WHB) {
+    double size = inc == 1 ? inc_var : inc_table[inc];
+    int dir = (rise[K_PLUS] && !key[K_MINUS]) - (rise[K_MINUS] && !key[K_PLUS]);
+
+    if (dir && axis < 0) SAY("choose an axis first\n");
+    else if (dir && !run_dir && queue == 0.0) {
+      own = PANEL;
+      active = 1;
+      if (inc) {
+        queue_axis = axis;
+        queue = dir * size;
+      } else {
+        run_axis = axis;
+        run_dir = dir;
+        run_key = dir > 0 ? K_PLUS : K_MINUS;
+      }
+    }
+    if (run_dir && (!key[run_key] || (key[K_PLUS] && key[K_MINUS]) || axis != run_axis || inc)) run_dir = 0;
+
+    if (clicks && axis >= 0 && inc && size <= wheel_max && !run_dir && queue == 0.0) {
+      own = PANEL;
+      active = 1;
+      dist[axis] += clicks * size;
+    }
+  }
+
+  if (run_dir || queue != 0.0) {
+    int a = run_dir ? run_axis : queue_axis;
+    /* LinuxCNC does not apply the overrides to jogging */
+    double v = key[K_RAPID] ? rapid_speed(a) * limit(rapid_value, 0.0, 1.0) : jog_speed(a) * limit(feed_value, 0.0, 1.2);
+    double s = v * dt;
+    active = 1;
+    if (run_dir) {
+      dist[a] += run_dir * s;
+    } else {
+      if (s > fabs(queue)) s = fabs(queue);
+      if (queue < 0.0) s = -s;
+      dist[a] += s;
+      queue -= s;
+      if (fabs(queue) < 1e-9) queue = 0.0;
+    }
+  }
+
+  if (!own || active || moves) own_t = 0.0;
+  else if ((own_t += dt) >= owner_time) own = 0;
+  if (!machine_on) own = 0;
+  owner = own;
+
+  if (unit > 0.0)
+    for (i = 0; i < 4; i++) {
+      int whole;
+      rest[i] += dist[i] / unit;
+      whole = (int)rint(rest[i]);
+      rest[i] -= whole;
+      counts(i) += whole;
+    }
+
+  /* ---------------------------------------------------------------- overrides */
+  {
+    double f = 0.0, s = 0.0;
+    int w[4] = {whb_feed_up, whb_feed_down, whb_spindle_up, whb_spindle_down};
+    if (w[0] && !whb_old[0]) f += whb_feed_scale * 100.0;
+    if (w[1] && !whb_old[1]) f -= whb_feed_scale * 100.0;
+    if (w[2] && !whb_old[2]) s += whb_spindle_scale * 100.0;
+    if (w[3] && !whb_old[3]) s -= whb_spindle_scale * 100.0;
+    for (i = 0; i < 4; i++) whb_old[i] = w[i];
+    /* feed and rapid: at most 100 %/s up, down at once. Spindle: 20 %/s */
+    channel(__comp_inst, 0, feed_switch, feed_value * 100.0, f, 1, 5, 200, 0.05, !machine_on, dt);
+    channel(__comp_inst, 1, feed_switch > 100 ? 100 : feed_switch, rapid_value * 100.0, 0.0, 1, 5, 200, 0.05, !machine_on, dt);
+    channel(__comp_inst, 2, spindle_switch, spindle_value * 100.0, s, 0, 5, 5, 0.25, !machine_on, dt);
+    feed_counts = ch_out[0];
+    rapid_counts = ch_out[1];
+    spindle_counts = ch_out[2];
+    feed_linked = ch_linked[0];
+    rapid_linked = ch_linked[1];
+    spindle_linked = ch_linked[2];
+  }
+
+  /* ---------------------------------------------------------------- program */
+#define FIRE(p) pulse[p] = PULSE
+  if (paused && !was_paused) paused_spindle = spindle_on;
+  was_paused = paused;
+
+  if (rise[K_JOG] && idle && !is_manual) FIRE(P_MANUAL);
+  if (rise[K_MDA] && idle && !is_mdi) FIRE(P_MDI);
+  if (rise[K_AUTO] && idle && !is_auto) FIRE(P_AUTO);
+
+  if (rise[K_SINGLE]) {
+    single = !single;
+    if (single && running && is_auto) FIRE(P_STEP);
+  }
+  if (rise[K_START] || (resume_in && !old_resume && paused)) {
+    if (paused) {
+      if (paused_spindle && !spindle_on) SAY("the spindle was stopped during the pause, start it first\n");
+      else if (rise[K_START] && single) FIRE(P_STEP);
+      else FIRE(P_RESUME);
+    } else if (idle) {
+      if (!is_auto) SAY("NC START needs AUTO\n");
+      else if (machine_on && !own) FIRE(single ? P_STEP : P_RUN);
+    }
+  }
+  old_resume = resume_in;
+
+  if (rise[K_SP_START] && machine_on && !running) FIRE(P_SPSTART);
+  if (rise[K_SP_STOP]) {
+    /* LinuxCNC refuses a spindle stop while a program runs. Stop the axes first, then the spindle. */
+    if (running && is_auto) stop_wait = 10.0;
+    else FIRE(P_SPSTOP);
+  }
+  if (stop_wait > 0.0) {
+    stop_wait -= dt;
+    if (idle) stop_wait = 0.0;
+    if ((paused && in_position) || idle) {
+      FIRE(P_SPSTOP);
+      stop_wait = 0.0;
+    } else if (stop_wait <= 0.0) SAY("the program does not pause, spindle keeps running\n");
+  }
+  program_pause = (key[K_STOP] || stop_wait > 0.0) && !idle && !paused;
+  program_stop = key[K_RESET];
+
+  /* ---------------------------------------------------------------- machine and macros */
+  if (rise[K_ON]) {
+    if (estopped) FIRE(P_ESTOP);
+    else if (!machine_on) FIRE(P_ON);
+  }
+  macro_ok = machine_on && idle && !own;
+  if (rise[K_HOME]) {
+    if (macro_ok && is_manual) FIRE(P_HOME);
+    else SAY("HOME needs JOG mode, machine on and all axes still\n");
+  }
+  if (rise[K_MEASURE] || rise[K_POSTC] || rise[K_POSHOME] || rise[K_SAFEZ] || rise[K_ZERO]) {
+    if (!macro_ok || !(homed(0) && homed(1) && homed(2) && homed(3)))
+      SAY("key ignored: machine must be on, homed and still, no program active\n");
+    else if (rise[K_MEASURE]) FIRE(P_MEASURE);
+    else if (rise[K_POSTC]) FIRE(P_POSTC);
+    else if (rise[K_POSHOME]) FIRE(P_POSHOME);
+    else if (rise[K_SAFEZ]) FIRE(P_SAFEZ);
+    else if (axis < 0) SAY("choose an axis first\n");
+    else FIRE(P_ZERO + axis);
+  }
+  /* a tool can drop out: only after a long press. The locks are in lib/atc.hal. */
+  if (held[K_RELEASE] >= RELEASE_HOLD && held[K_RELEASE] < RELEASE_HOLD + 1.5 * dt && (!running || tool_change))
+    FIRE(P_RELEASE);
+
+  for (i = 1; i < KEYS; i++)
+    if (rise[i] && no_function(i)) {
+      SAY("%s has no function on this machine\n", no_function(i));
+      flash[i] = 0.5;
+    }
+
+  mist_on = rise[K_AIR] ? !mist : (mist_on && held[K_AIR] < PULSE && key[K_AIR]);
+  mist_off = rise[K_AIR] ? mist : (mist_off && held[K_AIR] < PULSE && key[K_AIR]);
+  flood_on = rise[K_MQL] ? !flood : (flood_on && held[K_MQL] < PULSE && key[K_MQL]);
+  flood_off = rise[K_MQL] ? flood : (flood_off && held[K_MQL] < PULSE && key[K_MQL]);
+  if (rise[K_VAC]) vacuum = !vacuum;
+
+  /* ---------------------------------------------------------------- MQL keys repeat while held */
+#define REPEAT(k) (rise[k] || (held[k] > 0.5 && (int)(held[k] * 8.0) != (int)((held[k] - dt) * 8.0)))
+  volume_steps += REPEAT(K_VOL_UP) - REPEAT(K_VOL_DOWN);
+  preflow_steps += REPEAT(K_PRE_UP) - REPEAT(K_PRE_DOWN);
+  fast_pump = key[K_PUMP];
+
+  /* ---------------------------------------------------------------- outputs */
+  mode_manual = pulse[P_MANUAL] > 0.0 || (whb_manual && idle);
+  mode_mdi = pulse[P_MDI] > 0.0;
+  mode_auto = pulse[P_AUTO] > 0.0;
+  program_run = pulse[P_RUN] > 0.0;
+  program_step = pulse[P_STEP] > 0.0;
+  program_resume = pulse[P_RESUME] > 0.0;
+  spindle_start = pulse[P_SPSTART] > 0.0;
+  spindle_stop = pulse[P_SPSTOP] > 0.0;
+  turn_on = pulse[P_ON] > 0.0;
+  estop_reset = pulse[P_ESTOP] > 0.0;
+  home_all = pulse[P_HOME] > 0.0;
+  measure_tool = pulse[P_MEASURE] > 0.0;
+  pos_tc = pulse[P_POSTC] > 0.0;
+  pos_home = pulse[P_POSHOME] > 0.0;
+  safe_z = pulse[P_SAFEZ] > 0.0;
+  for (i = 0; i < 4; i++) zero(i) = pulse[P_ZERO + i] > 0.0;
+  release_tool = pulse[P_RELEASE] > 0.0;
+  for (i = 0; i < PULSES; i++)
+    if (pulse[i] > 0.0) pulse[i] -= dt;
+
+  /* ---------------------------------------------------------------- LEDs */
+  phase += dt;
+  if (phase >= 0.6) phase -= 0.6;
+  blink = phase < 0.3;
+  for (i = 0; i < KEYS; i++) led[i] = 0;
+  led[K_JOG] = is_manual;
+  led[K_MDA] = is_mdi;
+  led[K_AUTO] = is_auto;
+  led[K_INCVAR] = inc == 1;
+  led[K_INC1] = inc == 2;
+  led[K_INC10] = inc == 3;
+  led[K_INC100] = inc == 4;
+  led[K_INC1000] = inc == 5;
+  led[K_INC10000] = inc == 6;
+  led[K_SINGLE] = single;
+  led[K_STOP] = paused;
+  led[K_START] = running;
+  led[K_RELEASE] = drawbar_open;
+  led[K_AIR] = mist || flood;
+  led[K_MQL] = flood;
+  led[K_VAC] = vacuum;
+  led[K_PUMP] = fast_pump;
+  led[K_VOL_DOWN] = key[K_VOL_DOWN];
+  led[K_VOL_UP] = key[K_VOL_UP];
+  led[K_PRE_DOWN] = key[K_PRE_DOWN];
+  led[K_PRE_UP] = key[K_PRE_UP];
+  for (i = 0; i < 4; i++) led[K_X + i] = axis == i;
+  led[K_HOME] = machine_on && ((homed(0) && homed(1) && homed(2) && homed(3)) || blink);
+  led[K_ON] = machine_on;
+  led[K_MINUS] = run_dir < 0 || queue < 0.0;
+  led[K_PLUS] = run_dir > 0 || queue > 0.0;
+  led[K_SP_STOP] = !spindle_on;
+  led[K_SP_START] = (spindle_switch >= 0 && !spindle_linked) ? blink : spindle_on;
+  led[K_FEED_STOP] = feed_hold;
+  led[K_FEED_START] = (feed_switch >= 0 && !(feed_linked && rapid_linked)) ? blink : !feed_hold;
+  leds_lo = leds_hi = 0;
+  for (i = 1; i < KEYS; i++) {
+    if (flash[i] > 0.0) {
+      flash[i] -= dt;
+      led[i] = 1;
+    }
+    lamp(i) = led[i];
+    if (led[i]) {
+      if (i <= 32) leds_lo |= 1u << (i - 1);
+      else leds_hi |= 1u << (i - 33);
+    }
+  }
+  first = 0;
+}
