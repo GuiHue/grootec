@@ -28,7 +28,7 @@ o22 endif
 o23 if [#5410 LT #<_ini[LASER]THIN>]
   #<past> = #<_ini[LASER]TIP_PAST>
 o23 endif
-o<laser_begin> call [#5410] [#<_laser_rim>] [0] [#<past>] [0]
+o<laser_begin> call [#5410] [#<_laser_rim>] [0] [#<past>]
 o30 if [#<_laser_d> LT #<_ini[LASER]THIN>]
   #<window> = [#<_laser_beam_z> + #<old> - #<_ini[LASER]THIN_WINDOW>]
   o31 if [#<window> GT #<_laser_lowest>]

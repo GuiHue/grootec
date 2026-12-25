@@ -1,6 +1,5 @@
 ( Laser tool sensor: find the beam with a cylindrical pin of known length and diameter.            )
 ( o<laser_calibrate> call [length from the spindle nose] [diameter 3 to 20]                        )
-( Beside the rack the pin must be longer than SHORT_LENGTH, it is measured from both sides.        )
 ( The end of the pin must be flat. Warm the machine up first and repeat regularly.                 )
 ( Stores #4501 = beam across  , #4502 = Z of the spindle nose at the beam, #4503 = what a diameter )
 ( is measured too large, #4500 = 1 calibrated.                                                     )
@@ -25,7 +24,7 @@ o22 if [#<_ini[LASER]BEAM_ALONG_Y> EQ 1]
   #<ini_beam> = #<_ini[LASER]X>
 o22 endif
 
-o<laser_begin> call [#<d>] [0] [1] [#<d> / 2 + 3] [#<length>]
+o<laser_begin> call [#<d>] [0] [1] [#<d> / 2 + 3]
 o<laser_probe_z> call [#<_laser_beam>] [0] [1]
 #<z> = #<_value>
 o<laser_both_sides> call [#<z>] [5] [#<d> / 2 + 3]

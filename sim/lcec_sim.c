@@ -106,9 +106,8 @@ static int covers(double a, double b, double y) {
 /* Fork light barrier and a turning tool with two edges.
  *   sim.laser.along-y   1: beam along Y, tool crosses in X. 0: the other way round
  *   sim.laser.beam      beam, across      .gap  middle of the gap      .z  nose height at the beam
- * With along-y there is a tool rack at X < 380, Y > 1080: spindle (110 mm) and tool must stay out of it,
- * and with the nose lower than 76 mm above the beam the axis must stay at X 497 or more.
- * The tool itself must stay at X 442 or more there.
+ * With along-y there is a tool rack at X < 460: axis of its tools at Y 1254 (104 mm behind the gap), front of the
+ * closed hood at Y 1208, 72.6 mm higher than the beam. Spindle (110 mm) and tool must stay out of it.
  *   sim.laser.tool-length, .tool-dia                  sim.laser.tool-angle  0 = end mill, else point angle
  *   sim.laser.tool-flat  diameter of the flattened tip   sim.laser.tool-corner  radius of round inserts
  * Returns 1 if the beam is broken. sim.laser.crash latches when the tool touches housing or hood. */
@@ -118,12 +117,8 @@ static int laser(double x, double y, double z, double rpm, double dt) {
   int k;
 
   if (*d->la_along_y) {
-    if (y > 1080 - 81 && x < 380 + 55) *d->la_crash = 1;
-    /* hood of the rack: spindle nose low, axis more than 3 mm past the place of the beam. Fixed: the rack
-       does not move when a test moves the beam */
-    if (y > 1080 - 81 && z - *d->la_z < 76 && x < 500 - 3.1) *d->la_crash = 1;
-    /* front of that hood, 58 mm from the beam, 68 mm higher */
-    if (y > 1080 - 81 && tip < 68 && x - R < 500 - 58) *d->la_crash = 1;
+    if (z - *d->la_z < 72.6 && y + 55 > 1208 && x - 55 < 460) *d->la_crash = 1;
+    if (tip < 72.6 && y + R > 1208 && x - R < 460) *d->la_crash = 1;
     a = x; x = y; y = a;
   }
   dy = *d->la_beam - y;

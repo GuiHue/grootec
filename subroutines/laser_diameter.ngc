@@ -3,9 +3,9 @@
 ( depth: mm above the tip at which the tool has its full diameter, at most MAX_DEPTH. 0 = automatic:  )
 (        half the diameter plus 0.5, at least 2 and at most MAX_DEPTH; 3 for a large tool             )
 ( write: 1 = write to the tool table, 0 = only show                                                   )
-( From both sides where there is room. A short tool brings the spindle nose too close to the hood of  )
-( the rack, then only from the entry side against the calibrated beam. Less accurate: an error of the )
-( beam position counts twice.                                                                         )
+( From both sides. Without room there, or if a large tool is too long to be lifted over the housing,  )
+( only from the entry side against the calibrated beam. Less accurate: an error of the beam position  )
+( counts twice.                                                                                       )
 o<laser_diameter> sub
 o10 if [#<_task> EQ 0]
   o<laser_diameter> return [0]
@@ -41,23 +41,22 @@ o27 if [#<depth> GT #<_ini[LASER]MAX_DEPTH>]
   (abort, Laser: depth is larger than MAX_DEPTH)
 o27 endif
 
-o<laser_begin> call [#<table>] [#<_laser_rim>] [0] [0] [0]
+o<laser_begin> call [#<table>] [#<_laser_rim>] [0] [0]
 o<laser_probe_z> call [#<_laser_at>] [0] [1]
 #<z> = #<_value>
 #<r> = [#<table> / 2]
 #<near> = [#<_laser_beam> + #<_laser_side> * [#<r> + 3]]
 #<far> = [#<_laser_beam> - #<_laser_side> * [#<r> + 3]]
 #<over> = [#<z> + #<_ini[LASER]LIFT>]
-( the length is known now )
-o<laser_past_limit> call [#<z> - #<_laser_beam_z>]
 #<both> = 1
 o30 if [[#<r> + 3] GT #<_laser_past>]
   #<both> = 0
 o30 endif
-( the limit if nothing switches: 1 mm past the beam, for a large tool its rim 2 mm past it )
+( the limit if nothing switches: 1 mm past the beam, for a large tool its rim too. Behind that )
+( is the housing: 1.6 mm of air at 60 mm                                                             )
 #<limit> = -1
 o31 if [#<large> EQ 1]
-  #<limit> = [#<r> - 2]
+  #<limit> = [#<r> - 1]
   o32 if [#<over> GT 0]
     #<both> = 0
   o32 endif

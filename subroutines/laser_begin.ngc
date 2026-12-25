@@ -1,6 +1,6 @@
 ( Laser tool sensor: checks, drive to the sensor, open the hood, clean, start turning, enter         )
-( o<laser_begin> call [diameter] [rim] [calibrating 0/1] [past] [length]                              )
-( past: how far the axis will go past the beam. length: 0 = unknown, see laser_past_limit.ngc         )
+( o<laser_begin> call [diameter] [rim] [calibrating 0/1] [past]                                       )
+( past: how far the axis will go past the beam                                                        )
 ( Sets #<_laser_lowest>: the spindle never goes below it while searching in Z.                       )
 ( Leaves the tool at Z0 above the beam, in the middle or, for a large tool, with [rim] past the beam. )
 ( "Across" is the direction in which the tool crosses the beam: X if the beam runs along Y.           )
@@ -91,9 +91,13 @@ o115 if [[#<_laser_outside> LT #<_ini[LASER]SPACE_MIN>] OR [#<_laser_outside> GT
   (abort, Laser: no room beside the sensor for this tool, see ENTRY_SIDE, SPACE_MIN and SPACE_MAX)
 o115 endif
 
-o<laser_past_limit> call [#5]
+( room past the beam, on the side away from the entry )
+#<_laser_past> = [#<_laser_beam> - #<_ini[LASER]SPACE_MIN>]
+o123 if [#<side> EQ -1]
+  #<_laser_past> = [#<_ini[LASER]SPACE_MAX> - #<_laser_beam>]
+o123 endif
 o118 if [#4 GT #<_laser_past>]
-  (abort, Laser: no room towards the rack, the tool is too short for that. See SPACE_MIN, SPACE_MAX, SHORT_LENGTH)
+  (abort, Laser: no room on the far side of the beam, see SPACE_MIN and SPACE_MAX)
 o118 endif
 
 ( ---- from here on it moves ---- )

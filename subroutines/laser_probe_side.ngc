@@ -7,7 +7,7 @@ o<laser_probe_side> sub
 o100 if [#<limit> LT #<start>]
   #<dir> = -1
 o100 endif
-( towards the rack only as far as laser_past_limit.ngc allows, on the entry side as far as the way in )
+( towards the rack only as far as SPACE_MIN and SPACE_MAX allow, on the entry side as far as the way in )
 #<past> = [[#<_laser_beam> - #<start>] * #<_laser_side>]
 o101 if [[#<past> GT #<_laser_past>] OR [#<past> LT [0 - ABS[#<_laser_outside> - #<_laser_beam>]]]]
   (abort, Laser: no room beside the sensor for this side, see SPACE_MIN and SPACE_MAX)

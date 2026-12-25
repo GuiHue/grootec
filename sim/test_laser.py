@@ -99,9 +99,8 @@ def calibrate():
     if done:
         return
     done = True
-    tool(301, 90, 6)
-    refused("calibration with a short pin", "o<laser_calibrate> call [80] [6]", "too short")
-    measure("calibration", "o<laser_calibrate> call [90] [6]")
+    tool(301, 80, 6)
+    measure("calibration", "o<laser_calibrate> call [80] [6]")
 
 
 def test_refusals():
@@ -111,8 +110,8 @@ def test_refusals():
     calibrate()
     tool(301, 60, 6, table=0)
     refused("no diameter in the table", "o<laser_tool> call", "no diameter")
-    tool(151, 60, 60)
-    refused("diameter 60", "o<laser_tool> call", "does not fit")
+    tool(151, 60, 64)
+    refused("diameter 64", "o<laser_tool> call", "does not fit")
     tool(258, 60, 45)
     refused("locked tool", "o<laser_tool> call", "by hand")
     tool(40, 60, 3.175, 60)
@@ -190,9 +189,11 @@ def test_large():
     calibrate()
     tool(151, 55, 55)
     near("length at the rim, 55 mm", measure("55 mm").zoffset, 55, 0.03)
+    tool(151, 48, 60)
+    near("length at the rim, 60 mm", measure("60 mm").zoffset, 48, 0.03)
     tool(252, 55, 50, corner=5)
     near("length at the rim, 50 mm with round inserts", measure("round inserts").zoffset, 55, 0.06)
-    for diameter, length, sides in ((50.6, 90, "both"), (50.6, 113, "one"), (54.6, 90, "one"), (54.6, 55, "one")):
+    for diameter, length, sides in ((54.6, 90, "both"), (54.6, 113, "one"), (60, 55, "both")):
         tool(151, length, diameter, table=round(diameter))
         ok, said = run("o<laser_diameter> call [0] [1]")
         check(f"{diameter} mm, {length} long: {sides}, nothing touched", ok and not get("sim.laser.crash")
@@ -202,7 +203,7 @@ def test_large():
 
 def test_diameter():
     calibrate()
-    for diameter, length, sides in ((5.93, 60, "one"), (19.9, 92, "both"), (39.7, 92, "both"), (39.7, 50, "one")):
+    for diameter, length, sides in ((5.93, 60, "both"), (19.9, 92, "both"), (39.7, 50, "both")):
         what = f"{diameter} mm, {length} long, {sides}"
         tool(301, length, diameter, table=round(diameter))
         ok, said = run("o<laser_diameter> call [0] [1]")
@@ -335,8 +336,11 @@ def test_way_around():
     run("o<laser_hood> call [0]")
     if ALONG_Y:
         tool(301, 60, 6)
-        run("G53 G0 X430 Y1100")
+        run("G53 G0 X430 Y1160")
+        check("beside the hood of the rack at Z0", not get("sim.laser.crash"))
+        run("G53 G0 Z-60")
         check("the simulation notices the rack", bool(get("sim.laser.crash")))
+        run("G53 G0 Z0")
         run(f"G53 G0 Y{LANE_Y}")
 
 
