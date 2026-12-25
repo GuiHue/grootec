@@ -20,7 +20,7 @@ loadrt  timedelay                           names=timedelay.conecleaning,timedel
 loadrt  mux8                                names=mux8.atcstatusled
 loadrt  not                                 names=not.atcledslow,not.spindleinhibit,not.estop,not.pdntestop,not.pbtime,not.spindleon,not.spindlehold,not.spindlerunning,not.drawbarrequest,not.estopext,not.laserfail
 loadrt  and2                                names=and.atcledslow,and.atcdb,and.tlsactivation,and.3Dprobeactivation,and.spindleatspeed,and.spindlecoast,and.laserfail
-loadrt  or2                                 names=or.program-run,or.program-pause,or.program-pause-mql,or.probe,or.auto,or.program-stop,or.program-resume,or.spindle-auto-drawbar,or.spindle-auto-cone-clean,or.spindlebusy,or.spindlecoast,or.spindleturning,or.feed-hold,or.mdi,or.spindle-start,or.spindle-stop,or.flood-on,or.flood-off,or.mist-on,or.mist-off,or.drawbar-key,or.mql-purge
+loadrt  or2                                 names=or.program-run,or.program-pause,or.program-pause-mql,or.probe,or.auto,or.program-stop,or.program-resume,or.spindle-auto-drawbar,or.spindle-auto-cone-clean,or.spindlebusy,or.spindlecoast,or.spindleturning,or.feed-hold,or.mdi,or.spindle-start,or.spindle-stop,or.flood-on,or.flood-off,or.mist-on,or.mist-off,or.drawbar-key,or.mql-purge,or.laserred
 loadrt  conv_bit_float                      names=conv_bit_float.spindleinhibit,conv_bit_float.atcstatusled-slow,conv_bit_float.spindleinhibitnot
 loadrt  conv_float_u32                      names=conv_flu32.atcstatusledout
 loadrt  conv_s32_float                      names=conv-s32-float.atc-pocket
@@ -141,3 +141,4 @@ addf    timedelay.laserfail                 servo-thread
 addf    not.laserfail                       servo-thread
 addf    flipflop.laserfail                  servo-thread
 addf    lut5.lasergreen                     servo-thread
+addf    or.laserred                         servo-thread

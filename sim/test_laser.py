@@ -72,7 +72,7 @@ def refused(what, line, text=""):
 
 def light():
     return {(True, True): "yellow", (True, False): "red", (False, True): "green", (False, False): "off"}[
-        get("lcec.0.DO1.dout-9"), get("lcec.0.DO1.dout-10")]
+        get("or.laserred.out"), get("lut5.lasergreen.out")]
 
 
 def idle_state(what):
@@ -264,6 +264,12 @@ def test_light():
     time.sleep(0.1)
     check("beam broken: off", light() == "off", light())
     put("sim.laser.dirty", 0)
+    # with the spindle still coasting the E-stop would lock the drawbar for COAST_TIME, machine_on() waits for it
+    check("spindle has stopped", wait(lambda: not get("or.spindleturning.out"), 15))
+    put("sim.DI2.din-2", 0)
+    check("E-stop without a measurement: red", wait(lambda: light() == "red", 3), light())
+    machine_on()
+    check("E-stop released: green again", wait(lambda: light() == "green", 3), light())
     ends = (("abort by the user", cmd.abort), ("E-stop", lambda: put("sim.DI2.din-2", 0)),
             ("machine off", lambda: cmd.state(linuxcnc.STATE_OFF)))
     for what, end in ends:

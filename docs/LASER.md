@@ -99,13 +99,30 @@ and not the work offset. The old `tool_touch_off.ngc` had the same problem. Fixe
 |---|---|
 | Green | beam free, the last measurement was good |
 | Yellow (red + green) | measuring |
-| Red | the last measurement failed: refused, aborted by the macro, by you, by the E-stop or by an error |
+| Red | the last measurement failed: refused, aborted by the macro, by you, by the E-stop or by an error. Also always while the E-stop chain is open |
 | Off | beam broken while nothing is measured: tool, dirt, cable, or no supply |
 
 `lib/laser.hal` decides about red, not the macro, because an aborted macro cannot switch anything. A macro sets
 "measuring" as its first and clears it as its last step. If it is still set while nothing runs, the strip turns red
 after 0.5 s and stays red until the next good measurement or `o<laser_ack> call`. If LinuxCNC itself stops, the
 outputs drop and the strip is off. Red is a message, not a lock.
+
+The strip is an RGB strip with common plus on a Beckhoff EL2088, which switches to minus. It is **not connected yet**:
+
+1. Hang the EK1100 for it behind the last device, the EasyCAT board of the panel, on its free EtherCAT port. The
+   existing devices then keep their `idx`. Add after the EasyCAT block in `lib/ethercat-conf.xml`:
+
+       <slave idx="16" type="EK1100" name="EK1100-2"/>
+       <slave idx="17" type="EL2088" name="DO2"/>
+
+   More terminals on that coupler follow with 18, 19 and so on.
+2. Raise `groot-error.ec-slaves` from 16 to 18 in `lib/estop.hal` and `lib/axes-only/axes-only.hal` (both use this file).
+3. Remove the `#` at the end of `lib/laser.hal`. Terminal name and channels are only changed there.
+
+Do all of this only when the terminals are fitted: a device that is configured but missing keeps the E-stop active.
+From then on a dead cable or supply at this coupler also stops the mill.
+
+The 24 V of coupler, terminal and strip must stay on during an E-stop, otherwise the strip goes dark instead of red.
 
 ## Signals
 
@@ -114,7 +131,7 @@ outputs drop and the strip is off. Red is a message, not a lock.
 | Beam broken | DI3 input 1 (`DI-CNC-tls`), light-on wiring: broken cable = beam broken | the present tool setter uses this input, the laser replaces it |
 | Hood open | DI4 input 3 (`DI-LASER-hood-open`) | **proposed, not wired** |
 | Hood valve | DO1 output 7, `M64 P6` | valve not fitted |
-| Light red, green | DO1 output 10 and 11 | **proposed, not wired**. EL2809: 24 V, 0.5 A per output |
+| Light red, green, blue | EL2088, channel 1 to 3 (blue unused) | **terminal not in the EtherCAT configuration yet**, end of `lib/laser.hal` |
 | Air | DO1 output 6, `M64 P0` | as before |
 
 ## Taking it into operation
