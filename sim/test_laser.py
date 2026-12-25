@@ -17,7 +17,7 @@ import linuxcnc
 from test_config import cmd, get, halcmd, machine_on, messages, poll, put, wait
 
 failed = 0
-BEAM_Z = -120.0
+BEAM_Z = -174.0
 ini = linuxcnc.ini(poll().ini_filename)
 ALONG_Y = int(ini.find("LASER", "BEAM_ALONG_Y"))
 SIDE = int(ini.find("LASER", "ENTRY_SIDE"))
@@ -139,7 +139,7 @@ def test_faults():
         check(what + ": aborted at Z0, spindle off, length unchanged", not ok and abs(poll().position[2]) < 1e-3
               and not poll().spindle[0]["enabled"] and entry().zoffset == 0, said[-1:])
         put(pin, 0)
-    tool(301, 125, 6)
+    tool(301, 179, 6)
     ok, said = run("o<laser_tool> call")
     check("tool longer than the way to the beam: stopped by the beam, nothing touched",
           not ok and not get("sim.laser.crash") and any("too long" in m for m in said), said[-1:])
@@ -193,7 +193,7 @@ def test_large():
     near("length at the rim, 60 mm", measure("60 mm").zoffset, 48, 0.03)
     tool(252, 55, 50, corner=5)
     near("length at the rim, 50 mm with round inserts", measure("round inserts").zoffset, 55, 0.06)
-    for diameter, length, sides in ((54.6, 90, "both"), (54.6, 113, "one"), (60, 55, "both")):
+    for diameter, length, sides in ((54.6, 110, "both"), (54.6, 167, "one"), (60, 55, "both")):
         tool(151, length, diameter, table=round(diameter))
         ok, said = run("o<laser_diameter> call [0] [1]")
         check(f"{diameter} mm, {length} long: {sides}, nothing touched", ok and not get("sim.laser.crash")
@@ -332,7 +332,7 @@ def test_way_around():
         run(f"G53 G0 Y{y}")
         near(f"from X{x} Y{y}", measure(f"from X{x} Y{y}").zoffset, 60, 0.03)
         check("ends on the lane", abs(poll().position[1] - LANE_Y) < 1e-3)
-    tool(301, 125, 6)
+    tool(301, 179, 6)
     ok, _ = run("o<laser_tool> call")
     check("too long: stopped in the fork", not ok)
     ok, _ = run("o<laser_tool> call")
@@ -344,7 +344,7 @@ def test_way_around():
         tool(301, 60, 6)
         run("G53 G0 X430 Y1180")
         check("beside the hood of the rack at Z0", not get("sim.laser.crash"))
-        run("G53 G0 Z-60")
+        run("G53 G0 Z-114")
         check("the simulation notices the rack", bool(get("sim.laser.crash")))
         run("G53 G0 Z0")
         run(f"G53 G0 Y{LANE_Y}")

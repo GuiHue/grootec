@@ -373,7 +373,7 @@ int rtapi_app_main(void) {
   r |= bit(&d->la_along_y, HAL_IN, 1, L "along-y", "", 0);
   r |= flt(&d->la_gap, HAL_IN, 1150, L "gap", "", 0);
   r |= flt(&d->la_beam, HAL_IN, 500, L "beam", "", 0);
-  r |= flt(&d->la_z, HAL_IN, -120, L "z", "", 0);
+  r |= flt(&d->la_z, HAL_IN, -174, L "z", "", 0);
   r |= flt(&d->la_length, HAL_IN, 60, L "tool-length", "", 0);
   r |= flt(&d->la_dia, HAL_IN, 10, L "tool-dia", "", 0);
   r |= flt(&d->la_angle, HAL_IN, 0, L "tool-angle", "", 0);

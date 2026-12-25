@@ -34,7 +34,7 @@ sed -i -E 's#^PROGRAM_PREFIX = .*#PROGRAM_PREFIX = ./#' grootec.ini
 if [ "${LASER:-0}" != 0 ]; then
     set_laser() { sed -i -E "/^\\[LASER\\]/,/^\\[MTC_POS\\]/s/^$1 .*/$1 = $2/" grootec.ini; }
     set_laser RELEASED 1
-    set_laser Z -119.2
+    set_laser Z -173.2
     if [ "$LASER" = 1 ]; then # the 0.6 and 0.8 mm: the INI only knows the rough position
         set_laser X 500.6; set_laser Y 1150; set_laser ENTRY_SIDE 1; set_laser LANE_Y 990
         set_laser SPACE_MIN 440; set_laser SPACE_MAX 600
