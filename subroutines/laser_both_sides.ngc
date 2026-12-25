@@ -1,0 +1,23 @@
+( Laser tool sensor: touch from both sides in Y. Only for tools that fit between the arms.        )
+( o<laser_both_sides> call [Z of the spindle at the tip contact] [depth below the tip]            )
+( Sets #<_laser_center> = Y at which the tool axis is in the beam, #<_laser_width> = width there. )
+o<laser_both_sides> sub
+#<z_tip> = #1
+#<z> = [#1 - #2]
+#<away> = [#<_laser_d> / 2 + 3]
+#<up> = [#<z_tip> + 2]
+o100 if [#<up> GT 0]
+  #<up> = 0
+o100 endif
+( the limit is 1 mm past the calibrated beam, so a tool narrower than its table value is still found )
+G53 G0 Z#<up>
+o<laser_probe_y> call [#<_laser_beam_y> + #<_laser_side> * #<away>] [#<_laser_beam_y> - #<_laser_side> * 1] [#<z>]
+#<y1> = #<_value>
+( between the arms to the other side, the input is disarmed )
+o<laser_probe_y> call [#<_laser_beam_y> - #<_laser_side> * #<away>] [#<_laser_beam_y> + #<_laser_side> * 1] [#<z>]
+#<y2> = #<_value>
+G53 G0 Z#<up>
+#<_laser_center> = [[#<y1> + #<y2>] / 2]
+#<_laser_width> = ABS[#<y1> - #<y2>]
+o<laser_both_sides> endsub
+M2

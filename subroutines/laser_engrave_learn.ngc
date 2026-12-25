@@ -1,0 +1,42 @@
+( Laser tool sensor: learn the tip correction of the pointed tool in the spindle.                     )
+( 1. Set Z zero of the work on a flat surface with a normal tool that was measured with the laser.    )
+( 2. Change to the pointed tool, it is measured with laser_engrave.                                   )
+( 3. Jog until the tip just touches the same surface.                                                 )
+( 4. o<laser_engrave_learn> call [0]     or [thickness] of a gauge or paper between tip and surface   )
+( Position display above the thickness = the tool is longer than measured, that difference is stored. )
+( After regrinding: MDI  #[4100+T]=0  with the tool number for T, measure, learn again.               )
+( This macro does not move anything.                                                                  )
+o<laser_engrave_learn> sub
+o10 if [#<_task> EQ 0]
+  o<laser_engrave_learn> return [0]
+o10 endif
+#<tool> = #5400
+o20 if [#4100 NE 1]
+  (abort, Laser: parameters missing. Run scripts/laser-parameters.py while LinuxCNC is stopped)
+o20 endif
+o21 if [EXISTS[#<_laser_tip_tool>] EQ 0]
+  (abort, Laser: measure this tool with laser_engrave first)
+o21 endif
+o22 if [[#<_laser_tip_tool> NE #<tool>] OR [#<tool> LE 0]]
+  (abort, Laser: measure this tool with laser_engrave first)
+o22 endif
+o23 if [[#<_metric> EQ 0] OR [#<_tool_offset> EQ 0]]
+  (abort, Laser: needs G21 and an active tool length, G43)
+o23 endif
+#<missing> = [#<_z> - #1]
+#<correction> = [#<_laser_tip_correction> + #<missing>]
+o30 if [[#<correction> LT -0.05] OR [#<correction> GT #<_ini[LASER]TIP_CORRECTION_MAX>]]
+  (abort, Laser: correction would be %.3f#<correction>, not plausible. Is the tip on the surface, is Z zero right?)
+o30 endif
+( 0 means "not known" )
+o31 if [#<correction> EQ 0]
+  #<correction> = 0.0001
+o31 endif
+#[4100 + #<tool>] = #<correction>
+#<_laser_tip_correction> = #<correction>
+#<length> = [#5403 + #<missing>]
+G10 L1 P#<tool> Z#<length>
+G43 H#<tool>
+(DEBUG, Laser: T%d#<tool>%.3f tip correction #<correction> stored, length #<length>)
+o<laser_engrave_learn> endsub [#<correction>]
+M2

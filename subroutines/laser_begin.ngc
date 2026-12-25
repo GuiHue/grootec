@@ -1,0 +1,144 @@
+( Laser tool sensor: checks, drive to the sensor, open the hood, clean, start turning, enter along Y  )
+( o<laser_begin> call [diameter] [rim] [calibrating 0/1]                                              )
+( Sets #<_laser_lowest>: the spindle never goes below it while searching in Z.                       )
+( Leaves the tool at Z0 above the beam, in the middle or, for a large tool, with [rim] past the beam. )
+( Sets #<_laser_beam_y>, #<_laser_beam_z> = nose height at the beam, #<_laser_y> = Y of the spindle,  )
+( #<_laser_side>, #<_laser_d>. Every macro that calls this must end with o<laser_finish> call.        )
+o<laser_begin> sub
+#<d> = #1
+#<rim> = #2
+#<calibrating> = #3
+#<r> = [#<d> / 2]
+#<side> = #<_ini[LASER]ENTRY_SIDE>
+
+( ---- checks, nothing has moved yet ---- )
+o100 if [#<_ini[LASER]RELEASED> NE 1]
+  (abort, Laser: locked. Enter the position in the INI section LASER and set RELEASED = 1)
+o100 endif
+o101 if [[#<_ini[LASER]X> LE 0] OR [#<_ini[LASER]Y> LE 0] OR [#<_ini[LASER]X_CLEAR> LE 0] OR [#<_ini[LASER]Z> GE 0]]
+  (abort, Laser: X, Y, Z or X_CLEAR missing in the INI section LASER)
+o101 endif
+o102 if [[#<side> NE 1] AND [#<side> NE -1]]
+  (abort, Laser: ENTRY_SIDE must be 1 or -1)
+o102 endif
+o103 if [#4100 NE 1]
+  (abort, Laser: parameters missing. Run scripts/laser-parameters.py while LinuxCNC is stopped)
+o103 endif
+o104 if [[#<calibrating> EQ 0] AND [#4500 NE 1]]
+  (abort, Laser: not calibrated. Run o<laser_calibrate> with a pin first)
+o104 endif
+o105 if [#<_metric> EQ 0]
+  (abort, Laser: only works in mm, G21)
+o105 endif
+o106 if [[#5400 LE 0] OR [#5400 GT 399]]
+  (abort, Laser: no tool loaded, or its number is above 399)
+o106 endif
+o107 if [#5400 EQ #<_ini[TOOLSENSOR]PROBE_NO>]
+  (abort, Laser: this is the 3D probe)
+o107 endif
+o108 if [#<d> LE 0]
+  (abort, Laser: tool %d#5400 has no diameter in the tool table)
+o108 endif
+o109 if [#<d> GT #<_ini[LASER]DIAMETER_MAX>]
+  (abort, Laser: tool diameter %.3f#<d> does not fit)
+o109 endif
+M66 P#<_ini[ATC]SENSOR_TOOL> L0
+o110 if [#5399 EQ 0]
+  (abort, Laser: the sensor in the spindle sees no tool)
+o110 endif
+
+( calibrated position, or the rough one for the calibration itself )
+#<_laser_beam_y> = #<_ini[LASER]Y>
+#<_laser_beam_z> = #<_ini[LASER]Z>
+o111 if [#<calibrating> EQ 0]
+  #<_laser_beam_y> = #4501
+  #<_laser_beam_z> = #4502
+o111 endif
+o112 if [[ABS[#<_laser_beam_y> - #<_ini[LASER]Y>] GT 3] OR [ABS[#<_laser_beam_z> - #<_ini[LASER]Z>] GT 3]]
+  (abort, Laser: calibration and INI position differ by more than 3 mm. Calibrate again)
+o112 endif
+
+( where the axis of the tool goes )
+#<offset> = 0
+o113 if [#<d> GT #<_ini[LASER]CENTER_MAX>]
+  #<offset> = [#<r> - #<rim>]
+  ( half width of the tool where it passes the housing face, against half the gap less 1 mm )
+  #<at_face> = [#<offset> - #<_ini[LASER]FACE>]
+  o114 if [SQRT[#<r> * #<r> - #<at_face> * #<at_face>] GT [#<_ini[LASER]GAP> / 2 - 1]]
+    (abort, Laser: tool diameter %.3f#<d> with rim #<rim> would touch the housing)
+  o114 endif
+o113 endif
+#<_laser_d> = #<d>
+#<_laser_lowest> = [#<_laser_beam_z> + #<_ini[LASER]MIN_LENGTH>]
+o117 if [#<_laser_lowest> LT [#<_ini[AXIS_Z]MIN_LIMIT> + 0.1]]
+  #<_laser_lowest> = [#<_ini[AXIS_Z]MIN_LIMIT> + 0.1]
+o117 endif
+#<_laser_side> = #<side>
+#<_laser_y> = [#<_laser_beam_y> + #<side> * #<offset>]
+#<outside> = [#<r> + #<_ini[LASER]FACE> + 10]
+#<y_outside> = [#<_laser_beam_y> + #<side> * #<outside>]
+o115 if [[#<y_outside> LT #<_ini[AXIS_Y]MIN_LIMIT>] OR [#<y_outside> GT #<_ini[AXIS_Y]MAX_LIMIT>]]
+  (abort, Laser: not enough travel in Y in front of the sensor for this tool)
+o115 endif
+
+( ---- from here on it moves ---- )
+#<_laser_old_rpm> = #<_rpm>
+#<_laser_old_feed> = #<_feed>
+M65 P#<_ini[ATC]TLS_PIN>
+M5
+M9
+G90 G94 G40 G49 G92.1
+M50 P0
+M51 P0
+( G59.3 is zeroed so that probe results are machine coordinates. #5209: on_abort.ngc switches back. )
+o116 if [#5220 NE 9]
+  #5209 = #5220
+o116 endif
+G10 L2 P9 X0 Y0 Z0 R0
+G59.3
+
+G53 G0 Z0
+( Never cross the sensor at Z0: a tool that is too long would hit it. Already in front of it: straight )
+( over. Otherwise around it through X_CLEAR.                                                          )
+o120 if [[[#<_abs_y> - #<_laser_beam_y>] * #<side>] LT #<outside>]
+  #<x_clear> = #<_ini[LASER]X_CLEAR>
+  o121 if [[[#<_abs_x> - #<_ini[LASER]X>] * [#<x_clear> - #<_ini[LASER]X>] LT 0] AND [ABS[#<_abs_y> - #<_laser_beam_y>] LT 100]]
+    (abort, Laser: the sensor is between here and X_CLEAR. Jog away from it first)
+  o121 endif
+  G53 G0 X#<x_clear>
+  G53 G0 Y#<y_outside>
+o120 endif
+G53 G0 X#<_ini[LASER]X>
+G53 G0 Y#<y_outside>
+
+M64 P#<_ini[LASER]HOOD_DOUT>
+M66 P#<_ini[LASER]HOOD_DIN> L3 Q5
+o130 if [#5399 LT 0]
+  (abort, Laser: the hood does not report open)
+o130 endif
+M64 P#<_ini[ATC]CLEAN_TLS>
+G4 P#<_ini[LASER]BLOW_TIME>
+M65 P#<_ini[ATC]CLEAN_TLS>
+G4 P0.5
+
+S#<_ini[LASER]RPM> M3
+G4 P0.5
+M66 P#<_ini[LASER]SPEED_DIN> L3 Q5
+o131 if [#5399 LT 0]
+  (abort, Laser: spindle does not reach the measuring speed)
+o131 endif
+o<laser_beam_free> call
+o132 if [#<_value> EQ 0]
+  (abort, Laser: beam is broken without a tool in it. Dirt, cable or supply)
+o132 endif
+
+( Enter along Y with the probe input armed. A tool that is too long breaks the beam before it can touch. )
+M64 P#<_ini[ATC]TLS_PIN>
+F#<_ini[LASER]FEED_ENTRY>
+G38.3 Y#<_laser_y>
+M65 P#<_ini[ATC]TLS_PIN>
+o133 if [#5070 EQ 1]
+  (abort, Laser: tool is too long, it reaches the beam at Z0)
+o133 endif
+o<laser_begin> endsub
+M2

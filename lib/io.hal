@@ -83,6 +83,10 @@ net     DI-SPINDLE-man-button               <= lcec.0.DI4.din-0
 # Note: High when OK
 net     DI-CNC-pressure-alarm           <= lcec.0.DI4.din-1
 
+# --- DI LASER-HOOD-OPEN --- D4 I3
+# Note: High when the hood of the laser tool sensor is fully open. PROPOSED input, nothing is wired yet
+net     DI-LASER-hood-open              <= lcec.0.DI4.din-2
+
 # --- DI ATC-tool presence--- D4 PIN7 I6
 net     DI-ATC-toolpresence             <= lcec.0.DI4.din-5
 
@@ -152,12 +156,12 @@ net     carousel_ready          motion.digital-in-01
 net     DI-ATC-toolpresence     motion.digital-in-02
 net     DI-SPINDLE-tool-sensor      motion.digital-in-03
 net     DI-SPINDLE-drawbar-sensor   motion.digital-in-04
-# Unused
-net     motion-digitial-in-05          motion.digital-in-05
-# Unused
-net     motion-digitial-in-06          motion.digital-in-06
-# Unused
-net     motion-digitial-in-07          motion.digital-in-07
+# Laser tool sensor: beam broken, readable while the probe input is disarmed
+net     DI-CNC-tls                  motion.digital-in-05
+# Laser tool sensor: hood open
+net     DI-LASER-hood-open          motion.digital-in-06
+# Spindle at speed, checked before measuring
+net     spindle-at-speed            motion.digital-in-07
 
 
 # -------- Outputs
@@ -173,8 +177,8 @@ net     probe-active-signal             motion.digital-out-03
 net     motion-digitial-out-04          motion.digital-out-04
 # Unused
 net     motion-digitial-out-05          motion.digital-out-05
-# Unused
-net     motion-digitial-out-06          motion.digital-out-06
+# Hood of the laser tool sensor, high = open
+net     DO-CNC-probe-cover-actuator     motion.digital-out-06
 # Unused
 net     motion-digitial-out-07          motion.digital-out-07
 

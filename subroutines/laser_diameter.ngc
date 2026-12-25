@@ -1,0 +1,62 @@
+( Laser tool sensor: measure the diameter of the tool in the spindle.                                 )
+( o<laser_diameter> call [depth] [write]                                                              )
+( depth: mm above the tip at which the tool has its full diameter, at most MAX_DEPTH. 0 = automatic:  )
+(        half the diameter plus 0.5, at least 2 and at most MAX_DEPTH; 3 for a large tool             )
+( write: 1 = write to the tool table, 0 = only show                                                   )
+( Up to CENTER_MAX from both sides. Larger tools only from the entry side against the calibrated beam )
+o<laser_diameter> sub
+o10 if [#<_task> EQ 0]
+  o<laser_diameter> return [0]
+o10 endif
+#<tool> = #5400
+#<table> = #5410
+#<depth> = #1
+#<large> = 0
+o20 if [#<table> GT #<_ini[LASER]CENTER_MAX>]
+  #<large> = 1
+o20 endif
+o<laser_tool_type> call [#<tool>]
+o21 if [[#<_value> EQ 1] OR [#<_value> EQ 9]]
+  (abort, Laser: the diameter of tool %d#<tool> cannot be measured, see laser_tool_type.ngc)
+o21 endif
+o22 if [#<table> LT #<_ini[LASER]THIN>]
+  (abort, Laser: too thin for a diameter, use the value of the tool table)
+o22 endif
+o23 if [#<depth> LE 0]
+  #<depth> = [#<table> / 2 + 0.5]
+  o24 if [#<large> EQ 1]
+    #<depth> = 3
+  o24 endif
+  o25 if [#<depth> LT 2]
+    #<depth> = 2
+  o25 endif
+  o26 if [#<depth> GT #<_ini[LASER]MAX_DEPTH>]
+    #<depth> = #<_ini[LASER]MAX_DEPTH>
+  o26 endif
+o23 endif
+o27 if [#<depth> GT #<_ini[LASER]MAX_DEPTH>]
+  (abort, Laser: depth is larger than MAX_DEPTH)
+o27 endif
+
+o<laser_begin> call [#<table>] [#<_laser_rim>] [0]
+o<laser_probe_z> call [#<_laser_y>] [0] [1]
+#<z> = #<_value>
+o30 if [#<large> EQ 1]
+  G53 G0 Z[#<z> + 2]
+  #<r> = [#<table> / 2]
+  ( The rim goes at most 4 mm past the beam, or as far as for the length, then it must have switched )
+  o<laser_probe_y> call [#<_laser_beam_y> + #<_laser_side> * [#<r> + 3]] [#<_laser_beam_y> + #<_laser_side> * [#<r> - 4]] [#<z> - #<depth>]
+  #<diameter> = [2 * ABS[#<_value> - #<_laser_beam_y>] - #4503]
+o30 else
+  o<laser_both_sides> call [#<z>] [#<depth>]
+  #<diameter> = [#<_laser_width> - #4503]
+o30 endif
+o<laser_finish> call
+T#<tool> G43 H#<tool>
+#<_laser_diameter> = #<diameter>
+o40 if [#2 EQ 1]
+  G10 L1 P#<tool> R[#<diameter> / 2]
+o40 endif
+(DEBUG, Laser: T%d#<tool>%.3f diameter #<diameter>, tool table #<table>)
+o<laser_diameter> endsub [#<diameter>]
+M2

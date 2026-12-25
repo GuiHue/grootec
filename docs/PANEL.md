@@ -69,7 +69,7 @@ The meanings are from the Siemens
 
 | Pin | Label | What exists in the config |
 |---|---|---|
-| in-17 | MEASURE TOOL | `tool_touch_off.ngc` |
+| in-17 | MEASURE TOOL | `tool_touch_off.ngc`, with `[LASER]RELEASED = 1` the laser, docs/LASER.md |
 | in-18 | RELEASE TOOL | drawbar, only through the lock in `lib/atc.hal`. Has to be held for 1 s, so a tool does not drop by accident |
 | in-19 | M6 | shows a message: it would need a tool number from somewhere |
 | in-20, in-21, in-22 | STORE TOOL, GET TOOL, OPEN TC | belonged to the carousel. **No function, shows a message** (4.6) |

@@ -1,0 +1,12 @@
+( Laser tool sensor: 1 = beam free for a whole turn of the tool, 0 = something is in it )
+( The probe input must be disarmed, this reads the sensor directly.                     )
+o<laser_beam_free> sub
+#<free> = 0
+M66 P#<_ini[LASER]BEAM_DIN> L3 Q[72 / #<_ini[LASER]RPM>]   (1.2 turns)
+o100 if [#5399 LT 0]
+  #<free> = 1
+o100 endif
+( After a timeout LinuxCNC 2.9.10 keeps watching the input, and the next G4 would end early with it )
+M66 P#<_ini[LASER]BEAM_DIN> L0
+o<laser_beam_free> endsub [#<free>]
+M2
