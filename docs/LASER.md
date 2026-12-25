@@ -20,11 +20,13 @@ it in X and is lowered in Z. `BEAM_ALONG_Y = 0` turns this by 90 degrees (beam a
 * `SPACE_MIN`, `SPACE_MAX`: the spindle axis stays between these X beside the sensor. The macros cannot see the
   rack, they only keep to these two numbers. Allow for the largest width of the spindle, not only for the tool.
 * Needed from the beam to the spindle axis: entry side half the diameter + 17 mm, other side half the diameter
-  + 3 mm. For 55 mm that is 45 and 31 mm.
+  + 3 mm. For 55 mm the entry side needs 45 mm.
 * `SHORT_LENGTH`, `SHORT_PAST`: a tool that sticks out less than 84 mm brings the spindle nose down to the hood of
   the rack. The axis then goes at most 3 mm past the beam towards the rack, so the diameter is measured on one
   edge only. If a macro would need more, it refuses before it moves. The length counts as short until it is
   measured. Both numbers come from the 3D models of rack and sensor, not from the machine.
+* `RACK_CLEAR`: the edge of the tool stays within 55 mm of the beam on the rack side, because the closed hood of
+  the rack is 58 mm away. Tools over 52 mm are therefore measured from the entry side only, however long they are.
 * The way back is the same, it ends on `LANE_Y`.
 
 ## Macros
@@ -45,7 +47,7 @@ it in X and is lowered in Z. `BEAM_ALONG_Y = 0` turns this by 90 degrees (beam a
 |---|---|---|
 | 1 to 40 mm | in the middle, turning | from both sides, shorter than `SHORT_LENGTH` from the entry side only |
 | 0.3 to 1 mm | finds the axis from both sides first, then the tip. **Needs its length in the tool table, to about 3 mm** | not measured, tool table |
-| over 40 to 56 mm | only the rim, 2 mm past the beam (`RIM`) | from both sides, lifted over the housing in between. If the tool is too long for that or `SPACE_*` has no room: from the entry side only, with a message |
+| over 40 to 56 mm | only the rim, 2 mm past the beam (`RIM`) | up to 52 mm from both sides, lifted over the housing in between. Over 52 mm, shorter than `SHORT_LENGTH`, too long to lift or without room in `SPACE_*`: from the entry side only, with a message |
 | pointed, listed in `subroutines/laser_tool_type.ngc` | as thin tools, plus a correction | not measured |
 | over 56 mm, or no diameter in the tool table | refused | refused |
 

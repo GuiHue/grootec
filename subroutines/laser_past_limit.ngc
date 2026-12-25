@@ -1,11 +1,15 @@
 ( Laser tool sensor: how far the spindle axis may go past the beam, away from the entry side.           )
 ( o<laser_past_limit> call [tool length, 0 = unknown]        Sets #<_laser_past>                        )
+( The edge of a large tool must stay away from the closed hood of the rack, #<_laser_d> is its diameter. )
 ( A short tool brings the wide spindle nose down to the hood of the rack. Unknown counts as short.      )
 o<laser_past_limit> sub
 #<space> = [#<_laser_beam> - #<_ini[LASER]SPACE_MIN>]
 o100 if [#<_ini[LASER]ENTRY_SIDE> EQ -1]
   #<space> = [#<_ini[LASER]SPACE_MAX> - #<_laser_beam>]
 o100 endif
+o105 if [#<space> GT [#<_ini[LASER]RACK_CLEAR> - #<_laser_d> / 2]]
+  #<space> = [#<_ini[LASER]RACK_CLEAR> - #<_laser_d> / 2]
+o105 endif
 o110 if [[#1 LT #<_ini[LASER]SHORT_LENGTH>] AND [#<space> GT #<_ini[LASER]SHORT_PAST>]]
   #<space> = #<_ini[LASER]SHORT_PAST>
 o110 endif
