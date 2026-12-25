@@ -39,7 +39,7 @@
 
 
 ## EasyCAT HMI
-- All the things
+- Key map and concept for panel + pendant: docs/PANEL.md
 
 ## General
 - Clean INI
