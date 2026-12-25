@@ -7,6 +7,7 @@ o<laser_tool> sub
 o10 if [#<_task> EQ 0]
   o<laser_tool> return [0]
 o10 endif
+o<laser_start> call
 #<tool> = #5400
 #<old> = #5403
 o<laser_tool_type> call [#<tool>]
@@ -31,7 +32,7 @@ o30 if [#<_laser_d> LT #<_ini[LASER]THIN>]
   o31 endif
   o<laser_touch_tip> call
 o30 else
-  o<laser_probe_z> call [#<_laser_y>] [0] [1]
+  o<laser_probe_z> call [#<_laser_at>] [0] [1]
 o30 endif
 #<length> = [#<_value> - #<_laser_beam_z>]
 o<laser_finish> call
@@ -39,5 +40,6 @@ o<laser_finish> call
 G10 L1 P#<tool> Z#<length>
 T#<tool> G43 H#<tool>
 (DEBUG, Laser: T%d#<tool>%.3f length #<length>, before #<old>)
+o<laser_done> call
 o<laser_tool> endsub [1]
 M2

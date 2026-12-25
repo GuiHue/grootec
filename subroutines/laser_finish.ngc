@@ -1,12 +1,13 @@
-( Laser tool sensor: up, out along Y, stop, close the hood, restore. Counterpart of laser_begin.ngc )
+( Laser tool sensor: up, out, stop, close the hood, back to the lane. Counterpart of laser_begin.ngc )
 o<laser_finish> sub
 M65 P#<_ini[ATC]TLS_PIN>
 M65 P#<_ini[ATC]CLEAN_TLS>
 G90
 G53 G0 Z0
-G53 G0 Y[#<_laser_beam_y> + #<_laser_side> * [#<_laser_d> / 2 + #<_ini[LASER]FACE> + 10]]
+o<laser_go_across> call [#<_laser_outside>]
 M5
 M65 P#<_ini[LASER]HOOD_DOUT>
+G53 G0 Y#<_ini[LASER]LANE_Y>
 S#<_laser_old_rpm>
 F#<_laser_old_feed>
 o160 if [#5209 EQ 1]

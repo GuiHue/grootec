@@ -67,8 +67,8 @@ typedef struct {
   hal_float_t *mql_velocity, *sim_mql_turns;
 
   /* laser tool sensor, see laser() */
-  hal_bit_t *la_on, *la_hood_stuck, *la_crash, *la_dirty;
-  hal_float_t *la_x, *la_y, *la_z, *la_length, *la_dia, *la_angle, *la_flat, *la_corner, *la_pos[3];
+  hal_bit_t *la_along_y, *la_on, *la_hood_stuck, *la_crash, *la_dirty;
+  hal_float_t *la_gap, *la_beam, *la_z, *la_length, *la_dia, *la_angle, *la_flat, *la_corner, *la_pos[3];
 } data_t;
 
 static drive_t *drv;
@@ -103,15 +103,24 @@ static int covers(double a, double b, double y) {
   return fmin(hi, y + 0.15) - fmax(lo, y - 0.15) >= 0.1;
 }
 
-/* Fork light barrier with the beam along X and a turning tool with two edges.
- *   sim.laser.x, .y     middle of the gap, beam       sim.laser.z   nose height at the beam
+/* Fork light barrier and a turning tool with two edges.
+ *   sim.laser.along-y   1: beam along Y, tool crosses in X. 0: the other way round
+ *   sim.laser.beam      beam, across      .gap  middle of the gap      .z  nose height at the beam
+ * With along-y there is a tool rack at X < 380, Y > 1080: spindle (110 mm) and tool must stay out of it.
  *   sim.laser.tool-length, .tool-dia                  sim.laser.tool-angle  0 = end mill, else point angle
  *   sim.laser.tool-flat  diameter of the flattened tip   sim.laser.tool-corner  radius of round inserts
  * Returns 1 if the beam is broken. sim.laser.crash latches when the tool touches housing or hood. */
 static int laser(double x, double y, double z, double rpm, double dt) {
   double R = *d->la_dia / 2, tip = z - *d->la_length - *d->la_z; /* tip above the beam */
-  double h = -tip, dy = *d->la_y - y, dx = fabs(x - *d->la_x), half, a, b, s, c;
+  double h = -tip, dy, dx, half, a, b, s, c;
   int k;
+
+  if (*d->la_along_y) {
+    if (y > 1080 - 81 && x < 380 + 55) *d->la_crash = 1;
+    a = x; x = y; y = a;
+  }
+  dy = *d->la_beam - y;
+  dx = fabs(x - *d->la_gap);
 
   tool_angle = fmod(tool_angle + rpm / 60.0 * 2 * M_PI * dt, 2 * M_PI);
   hood += (*d->dout[6] && !*d->la_hood_stuck ? dt : -dt) / 0.5; /* 0.5 s of travel */
@@ -359,8 +368,9 @@ int rtapi_app_main(void) {
   r |= bit(&d->la_hood_stuck, HAL_IN, 0, L "hood-stuck", "", 0);
   r |= bit(&d->la_dirty, HAL_IN, 0, L "dirty", "", 0);
   r |= bit(&d->la_crash, HAL_IO, 0, L "crash", "", 0);
-  r |= flt(&d->la_x, HAL_IN, 336, L "x", "", 0);
-  r |= flt(&d->la_y, HAL_IN, 600, L "y", "", 0);
+  r |= bit(&d->la_along_y, HAL_IN, 1, L "along-y", "", 0);
+  r |= flt(&d->la_gap, HAL_IN, 1150, L "gap", "", 0);
+  r |= flt(&d->la_beam, HAL_IN, 500, L "beam", "", 0);
   r |= flt(&d->la_z, HAL_IN, -120, L "z", "", 0);
   r |= flt(&d->la_length, HAL_IN, 60, L "tool-length", "", 0);
   r |= flt(&d->la_dia, HAL_IN, 10, L "tool-dia", "", 0);

@@ -1,11 +1,11 @@
 ( Laser tool sensor: touch the beam from above. Returns the machine Z of the spindle at contact.  )
-( o<laser_probe_z> call [Y of the spindle] [Z to start from] [clean the tool 0/1]                 )
+( o<laser_probe_z> call [spindle across]  [Z to start from] [clean the tool 0/1]                 )
 o<laser_probe_z> sub
-#<y> = #1
+#<across> = #1
 #<z_start> = #2
 G90
 G53 G0 Z#<z_start>
-G53 G0 Y#<y>
+o<laser_go_across> call [#<across>]
 o<laser_beam_free> call
 o110 if [#<_value> EQ 0]
   (abort, Laser: tool still breaks the beam above its tip. Clean it and measure again)

@@ -5,7 +5,7 @@ o<laser_touch_tip> sub
 #<z> = 1000
 #<last> = -1000
 #<start> = 0
-#<_laser_center> = #<_laser_beam_y>
+#<_laser_center> = #<_laser_beam>
 #<n> = 0
 o100 while [ABS[#<z> - #<last>] GT #<_ini[LASER]SPREAD_MAX>]
   o110 if [#<n> GE 4]

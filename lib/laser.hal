@@ -1,0 +1,29 @@
+# ---------- LASER TOOL SENSOR: light strip ----------
+# docs/LASER.md. The macros set motion.digital-out-04 when a measurement starts and clear it only as their very
+# last step. Everything else is decided here, because a macro that was aborted cannot switch anything any more:
+# output still set while no program and no MDI line is running = the measurement failed.
+#
+#   green    beam free, last measurement fine          off    beam broken (tool, dirt, cable) or no supply
+#   yellow   measuring (red + green)                   red    failed, until the next good one or o<laser_ack>
+
+net     laser-measuring         motion.digital-out-04           => and.laserfail.in0
+net     idle-on                 => and.laserfail.in1
+# the idle state arrives a little late when a macro starts
+net     laser-stopped           and.laserfail.out               => timedelay.laserfail.in
+setp    timedelay.laserfail.on-delay    0.5
+setp    timedelay.laserfail.off-delay   0
+net     laser-fail-set          timedelay.laserfail.out         => flipflop.laserfail.set
+net     laser-measuring         => not.laserfail.in
+net     laser-fail-reset        not.laserfail.out               => flipflop.laserfail.reset
+net     laser-failed            flipflop.laserfail.out
+
+# green = measuring and not failed, or not measuring and beam free. Bits 0, 1, 2, 5 = 0x27
+# in0 = measuring, in1 = failed, in2 = beam broken: 1 (001), 5 (101), 0 (000), 2 (010)
+setp    lut5.lasergreen.function        0x27
+net     laser-measuring         => lut5.lasergreen.in-0
+net     laser-failed            => lut5.lasergreen.in-1
+net     DI-CNC-tls              => lut5.lasergreen.in-2
+
+# --- DO LASER-LIGHT-RED --- DO1 O10, --- DO LASER-LIGHT-GREEN --- DO1 O11. PROPOSED outputs, nothing is wired yet
+net     laser-measuring         => lcec.0.DO1.dout-9
+net     DO-LASER-light-green    lut5.lasergreen.out             => lcec.0.DO1.dout-10

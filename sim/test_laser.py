@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks the macros of the laser tool sensor against the running simulation. See docs/LASER.md.
 
-    LASER=1 sim/run.sh          first terminal (add HEADLESS=1 without a screen)
+    LASER=1 sim/run.sh          first terminal (add HEADLESS=1 without a screen). LASER=2: beam along X
     sim/test_laser.py           second terminal, about 15 min. Without calibration it starts with one
     sim/test_laser.py tip       only checks with "tip" in the name
 
@@ -18,6 +18,11 @@ from test_config import cmd, get, halcmd, machine_on, messages, poll, put, wait
 
 failed = 0
 BEAM_Z = -120.0
+ini = linuxcnc.ini(poll().ini_filename)
+ALONG_Y = int(ini.find("LASER", "BEAM_ALONG_Y"))
+SIDE = int(ini.find("LASER", "ENTRY_SIDE"))
+LANE_Y = float(ini.find("LASER", "LANE_Y"))
+BEAM, GAP = (500.0, 1150.0) if ALONG_Y else (600.0, 336.0)
 
 
 def check(what, ok, detail=""):
@@ -63,6 +68,11 @@ def refused(what, line, text=""):
     ok, said = run(line)
     moved = max(abs(a - b) for a, b in zip(before[:3], poll().position[:3])) > 1e-6
     check(what, not ok and not moved and any(text in m for m in said), said[-1:] if said else "no message")
+
+
+def light():
+    return {(True, True): "yellow", (True, False): "red", (False, True): "green", (False, False): "off"}[
+        get("lcec.0.DO1.dout-9"), get("lcec.0.DO1.dout-10")]
 
 
 def idle_state(what):
@@ -183,6 +193,11 @@ def test_large():
     near("length at the rim, 50 mm with round inserts", measure("round inserts").zoffset, 55, 0.06)
     tool(151, 55, 54.6, table=55)
     measure("diameter 55 mm", "o<laser_diameter> call [0] [1]")
+    near("diameter from both sides", entry().diameter, 54.6, 0.04)
+    tool(151, 113, 54.6, table=55)
+    ok, said = run("o<laser_diameter> call [0] [1]")
+    check("long tool cannot be lifted over the housing: one side", ok and not get("sim.laser.crash")
+          and any("one side" in m for m in said), said)
     near("diameter from one side", entry().diameter, 54.6, 0.06)
 
 
@@ -220,7 +235,7 @@ def test_tip():
 def test_tip_missed():
     """The beam has moved by 0.4 mm since the calibration: a thin tool misses it with the tip."""
     calibrate()
-    put("sim.laser.y", 600.4)
+    put("sim.laser.beam", BEAM + 0.4)
     tool(40, 62, 6, 30)
     run("#4140=0.2")
     near("beam 0.4 mm off, 30 degree", measure("beam off").zoffset, 62, 0.05)
@@ -229,7 +244,53 @@ def test_tip_missed():
     check("beam 0.4 mm off, 0.3 mm tool: right length or an abort, never a wrong length",
           abs(entry().zoffset - 47.8) < 0.03 or (not ok and entry().zoffset == 46), f"{entry().zoffset:.3f} {said[-1:]}")
     check("beam off: nothing touched", not get("sim.laser.crash"))
-    put("sim.laser.y", 600.0)
+    put("sim.laser.beam", BEAM)
+
+
+def start(line):
+    cmd.mode(linuxcnc.MODE_MDI)
+    cmd.wait_complete()
+    cmd.mdi(line)
+
+
+def test_light():
+    calibrate()
+    run("o<laser_ack> call")
+    check("ready: green", light() == "green", light())
+    put("sim.laser.dirty", 1)
+    time.sleep(0.1)
+    check("beam broken: off", light() == "off", light())
+    put("sim.laser.dirty", 0)
+    ends = (("abort by the user", cmd.abort), ("E-stop", lambda: put("sim.DI2.din-2", 0)),
+            ("machine off", lambda: cmd.state(linuxcnc.STATE_OFF)))
+    for what, end in ends:
+        tool(301, 60, 6)
+        start("o<laser_tool> call")
+        seen = set()
+        for _ in range(40):
+            time.sleep(0.1)
+            seen.add(light())
+        check(what + ": yellow while measuring", light() == "yellow" and "red" not in seen, seen)
+        end()
+        check(what + ": red", wait(lambda: light() == "red", 3), light())
+        machine_on()
+        run("G53 G0 Z0")
+        start("G4 P2")
+        time.sleep(1)
+        check(what + ": still red during another command", light() == "red", light())
+        time.sleep(1.5)
+        run("o<laser_ack> call")
+        check(what + ": green after laser_ack", light() == "green", light())
+    tool(301, 60, 6, table=0)
+    run("o<laser_tool> call")
+    check("refused by a check: red", light() == "red", light())
+    tool(301, 60, 6)
+    start("o<laser_tool> call")
+    time.sleep(1.5)
+    check("next measurement: yellow", light() == "yellow", light())
+    cmd.wait_complete(200)
+    time.sleep(1)
+    check("next measurement good: green", light() == "green" and abs(entry().zoffset - 60) < 0.03, light())
 
 
 def test_key_and_restore():
@@ -252,18 +313,29 @@ def test_key_and_restore():
 
 
 def test_way_around():
-    """Starts from behind and beside the sensor."""
+    """Starts in front of and behind the lane, and with a long tool still in the fork after an abort."""
     calibrate()
-    for x, y in ((336, 900), (336, 560), (100, 600), (600, 900)):
+    starts = ((50, 1200 if not ALONG_Y else 990), (650, 1200), (650, 300), (50, 50))
+    for x, y in starts:
         tool(301, 60, 6)
-        run(f"G53 G0 X200 Y{y}")
+        run(f"G53 G0 Y{LANE_Y}")
         run(f"G53 G0 X{x}")
+        run(f"G53 G0 Y{y}")
         near(f"from X{x} Y{y}", measure(f"from X{x} Y{y}").zoffset, 60, 0.03)
-    run("G53 G0 X200 Y900")
-    run("G53 G0 X600")
-    run("G53 G0 Y610")
-    refused_side, said = run("o<laser_tool> call")
-    check("beside the sensor, X_CLEAR on the other side: refused", not refused_side, said[-1:])
+        check("ends on the lane", abs(poll().position[1] - LANE_Y) < 1e-3)
+    tool(301, 125, 6)
+    ok, _ = run("o<laser_tool> call")
+    check("too long: stopped in the fork", not ok)
+    ok, _ = run("o<laser_tool> call")
+    check("again from there: out the way it came in, nothing touched", not ok and not get("sim.laser.crash"))
+    run(f"G53 G0 {'X' if ALONG_Y else 'Y'}{BEAM + SIDE * 45}")
+    run(f"G53 G0 Y{LANE_Y}")
+    run("o<laser_hood> call [0]")
+    if ALONG_Y:
+        tool(301, 60, 6)
+        run("G53 G0 X430 Y1100")
+        check("the simulation notices the rack", bool(get("sim.laser.crash")))
+        run(f"G53 G0 Y{LANE_Y}")
 
 
 def main():
@@ -272,6 +344,9 @@ def main():
     for i, joint in enumerate((0, 1, 3)):
         halcmd("net", f"sim-laser-pos-{i}", f"joint.{joint}.pos-fb", f"sim.laser.pos-{i}")
     machine_on()
+    put("sim.laser.along-y", ALONG_Y)
+    put("sim.laser.beam", BEAM)
+    put("sim.laser.gap", GAP)
     put("sim.laser.crash", 0)
     put("sim.laser.on", 1)
     wanted = sys.argv[1] if len(sys.argv) > 1 else ""

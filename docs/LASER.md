@@ -4,7 +4,24 @@ Written 2026-12-25 for the Balluff BGL001M fork light barrier. **The sensor does
 only in the simulation (`sim/test_laser.py`), which plays a simple model of beam, tool and housing. As long as
 `[LASER]RELEASED = 0` they refuse to move and M6 keeps using `tool_touch_off.ngc` as before.
 
-The fork stands upright, open at the top. The beam runs along X, the tool enters along Y and is lowered in Z.
+The fork stands upright at the Y+ end beside the tool rack, open at the top. The beam runs along Y, the tool crosses
+it in X and is lowered in Z. `BEAM_ALONG_Y = 0` turns this by 90 degrees (beam along X, tool crosses it in Y).
+
+## Way to the sensor
+
+    LANE_Y  ----------------------------->  travel in X only here or further in front, at Z0
+                                    |
+      rack (Y+)                     |  up in Y beside the sensor, on the ENTRY_SIDE
+      [ ][ ][ ][ ]      sensor  <---+  into the fork in X, sensor armed
+
+* `LANE_Y`: at least 81 mm in front of the rack (concept of the rack) and clear of sensor and hood.
+* `ENTRY_SIDE`: -1 = enters from smaller X and moves towards X+. 1 = enters from larger X. It should be the side
+  away from the rack. It is not set, the macros refuse until it is.
+* `SPACE_MIN`, `SPACE_MAX`: the spindle axis stays between these X beside the sensor. The macros cannot see the
+  rack, they only keep to these two numbers. Allow for the largest width of the spindle, not only for the tool.
+* Needed from the beam to the spindle axis: entry side half the diameter + 17 mm, other side half the diameter
+  + 3 mm. For 55 mm that is 45 and 31 mm.
+* The way back is the same, it ends on `LANE_Y`.
 
 ## Macros
 
@@ -16,6 +33,7 @@ The fork stands upright, open at the top. The beam runs along X, the tool enters
 | `o<laser_engrave> call` | Length of a pointed tool with its correction. `laser_tool` goes here by itself for listed tools |
 | `o<laser_engrave_learn> call [0]` | Learns the correction of the pointed tool after touching off. Value: thickness of a gauge |
 | `o<laser_hood> call [0]` | Up, then close the hood (1 = open). Needed after an aborted measurement |
+| `o<laser_ack> call` | Red light seen, back to green |
 
 ## Which tool is measured how
 
@@ -23,7 +41,7 @@ The fork stands upright, open at the top. The beam runs along X, the tool enters
 |---|---|---|
 | 1 to 40 mm | in the middle, turning | from both sides |
 | 0.3 to 1 mm | finds the axis from both sides first, then the tip. **Needs its length in the tool table, to about 3 mm** | not measured, tool table |
-| over 40 to 56 mm | only the rim, 2 mm past the beam (`RIM`) | from the entry side, needs a good calibration |
+| over 40 to 56 mm | only the rim, 2 mm past the beam (`RIM`) | from both sides, lifted over the housing in between. If the tool is too long for that or `SPACE_*` has no room: from the entry side only, with a message |
 | pointed, listed in `subroutines/laser_tool_type.ngc` | as thin tools, plus a correction | not measured |
 | over 56 mm, or no diameter in the tool table | refused | refused |
 
@@ -48,10 +66,10 @@ long as the tip does. The learned value is as good as the touch-off.
 
 ## Sequence
 
-Checks without moving, Z0, around the sensor to the entry side, hood open, air, 300 rpm, beam free, along Y into
+Checks without moving, Z0, along the lane and beside the sensor, hood open, air, 300 rpm, beam free, sideways into
 the fork **with the sensor armed** (a tool that is too long breaks the beam before it touches anything), down until
-the beam breaks, air at the tool, medium approach, three slow approaches at 0.01 mm per turn, up, out along Y,
-spindle off, hood closed. One length takes about 40 s. A move that finds no contact ends after a fixed distance and aborts. After an abort the
+the beam breaks, air at the tool, medium approach, three slow approaches at 0.01 mm per turn, up, out
+sideways, spindle off, hood closed, back to the lane. One length takes about 40 s. A move that finds no contact ends after a fixed distance and aborts. After an abort the
 hood stays open, because a tool may still be in the fork.
 
 Thin tools are the only ones that can miss the beam: 0.3 mm are gone when the beam has moved by 0.3 mm. In the
@@ -65,6 +83,20 @@ the tool table, and without one the macro refuses.
 After an error in an MDI line `on_abort.ngc` left G59.3 active, so the position display showed machine coordinates
 and not the work offset. The old `tool_touch_off.ngc` had the same problem. Fixed in `on_abort.ngc`.
 
+## Light strip
+
+| Light | Meaning |
+|---|---|
+| Green | beam free, the last measurement was good |
+| Yellow (red + green) | measuring |
+| Red | the last measurement failed: refused, aborted by the macro, by you, by the E-stop or by an error |
+| Off | beam broken while nothing is measured: tool, dirt, cable, or no supply |
+
+`lib/laser.hal` decides about red, not the macro, because an aborted macro cannot switch anything. A macro sets
+"measuring" as its first and clears it as its last step. If it is still set while nothing runs, the strip turns red
+after 0.5 s and stays red until the next good measurement or `o<laser_ack> call`. If LinuxCNC itself stops, the
+outputs drop and the strip is off. Red is a message, not a lock.
+
 ## Signals
 
 | Signal | Where | State |
@@ -72,16 +104,18 @@ and not the work offset. The old `tool_touch_off.ngc` had the same problem. Fixe
 | Beam broken | DI3 input 1 (`DI-CNC-tls`), light-on wiring: broken cable = beam broken | the present tool setter uses this input, the laser replaces it |
 | Hood open | DI4 input 3 (`DI-LASER-hood-open`) | **proposed, not wired** |
 | Hood valve | DO1 output 7, `M64 P6` | valve not fitted |
+| Light red, green | DO1 output 10 and 11 | **proposed, not wired**. EL2809: 24 V, 0.5 A per output |
 | Air | DO1 output 6, `M64 P0` | as before |
 
 ## Taking it into operation
 
 1. Stop LinuxCNC, run `scripts/laser-parameters.py`. LinuxCNC keeps numbered parameters only if they are in
    `linuxcnc.var` already. The script leaves existing values alone.
-2. Enter `X`, `Y`, `Z`, `X_CLEAR` and `ENTRY_SIDE` in `[LASER]`. `Z` is the machine Z at which the spindle nose
+2. Enter `X`, `Y`, `Z`, `ENTRY_SIDE`, `LANE_Y`, `SPACE_MIN` and `SPACE_MAX` in `[LASER]`. `Z` is the machine Z at which the spindle nose
    would be level with the beam.
 3. Check by hand on STATUS and in HAL: finger in the beam, hood open, hood closed, cable pulled off.
 4. Check that the spindle runs smoothly at 300 rpm. If not, change `RPM`; calibrate again after that.
+   Drive the way to the sensor by hand first, without a tool, at Z0 and slowly.
 5. `RELEASED = 1`, a short pin, feed override does not work while measuring, so hand on the E-stop.
    `o<laser_calibrate>`.
 6. Measure the pin ten times, clamped again each time, and compare. Only then trust it in M6.

@@ -173,8 +173,7 @@ net     motion-digitial-out-01          motion.digital-out-01
 net     tls-active-signal               motion.digital-out-02
 # Activate probe from gcode
 net     probe-active-signal             motion.digital-out-03
-# Unused
-net     motion-digitial-out-04          motion.digital-out-04
+# motion.digital-out-04: laser tool sensor "measuring", lib/laser.hal
 # Unused
 net     motion-digitial-out-05          motion.digital-out-05
 # Hood of the laser tool sensor, high = open

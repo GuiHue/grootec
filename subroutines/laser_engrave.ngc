@@ -8,6 +8,7 @@ o<laser_engrave> sub
 o10 if [#<_task> EQ 0]
   o<laser_engrave> return [0]
 o10 endif
+o<laser_start> call
 #<tool> = #5400
 o20 if [#5410 GT #<_ini[LASER]CENTER_MAX>]
   (abort, Laser: pointed tool too large for the middle of the sensor)
@@ -34,5 +35,6 @@ o40 if [#<known> EQ 1]
 o40 else
   (DEBUG, Laser: T%d#<tool>%.3f tip correction NOT KNOWN, #<correction> assumed, cuts too shallow. Touch off and run laser_engrave_learn)
 o40 endif
+o<laser_done> call
 o<laser_engrave> endsub [1]
 M2
