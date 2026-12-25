@@ -19,7 +19,7 @@ o21 if [#<type> EQ 1]
   o<laser_tool> return [1]
 o21 endif
 
-o22 if [[#5410 LT #<_ini[LASER]THIN>] AND [#<old> LE 0]]
+o22 if [[#5410 GT 0] AND [#5410 LT #<_ini[LASER]THIN>] AND [#<old> LE 0]]
   (abort, Laser: thin tool, enter its length in the tool table first, 3 mm accuracy is enough)
 o22 endif
 
