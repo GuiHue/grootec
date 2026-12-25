@@ -99,8 +99,9 @@ def calibrate():
     if done:
         return
     done = True
-    tool(301, 80, 6)
-    measure("calibration", "o<laser_calibrate> call [80] [6]")
+    tool(301, 90, 6)
+    refused("calibration with a short pin", "o<laser_calibrate> call [80] [6]", "too short")
+    measure("calibration", "o<laser_calibrate> call [90] [6]")
 
 
 def test_refusals():
@@ -191,22 +192,23 @@ def test_large():
     near("length at the rim, 55 mm", measure("55 mm").zoffset, 55, 0.03)
     tool(252, 55, 50, corner=5)
     near("length at the rim, 50 mm with round inserts", measure("round inserts").zoffset, 55, 0.06)
-    tool(151, 55, 54.6, table=55)
-    measure("diameter 55 mm", "o<laser_diameter> call [0] [1]")
-    near("diameter from both sides", entry().diameter, 54.6, 0.04)
-    tool(151, 113, 54.6, table=55)
-    ok, said = run("o<laser_diameter> call [0] [1]")
-    check("long tool cannot be lifted over the housing: one side", ok and not get("sim.laser.crash")
-          and any("one side" in m for m in said), said)
-    near("diameter from one side", entry().diameter, 54.6, 0.06)
+    for length, sides in ((90, "both"), (113, "one"), (55, "one")):
+        tool(151, length, 54.6, table=55)
+        ok, said = run("o<laser_diameter> call [0] [1]")
+        check(f"55 mm, {length} long: {sides}, nothing touched", ok and not get("sim.laser.crash")
+              and any("one side" in m for m in said) == (sides == "one"), said)
+        near("diameter", entry().diameter, 54.6, 0.06)
 
 
 def test_diameter():
     calibrate()
-    for diameter in (5.93, 19.9):
-        tool(301, 60, diameter, table=round(diameter))
-        measure(f"{diameter} mm", "o<laser_diameter> call [0] [1]")
-        near(f"diameter {diameter} mm", entry().diameter, diameter, 0.04)
+    for diameter, length, sides in ((5.93, 60, "one"), (19.9, 92, "both"), (39.7, 92, "both"), (39.7, 50, "one")):
+        what = f"{diameter} mm, {length} long, {sides}"
+        tool(301, length, diameter, table=round(diameter))
+        ok, said = run("o<laser_diameter> call [0] [1]")
+        check(what + ": finished, nothing touched", ok and not get("sim.laser.crash"), said)
+        check(what, any("one side" in m for m in said) == (sides == "one"), said)
+        near(what, entry().diameter, diameter, 0.04)
     tool(301, 60, 6, table=8)
     measure("only show", "o<laser_diameter> call [0] [0]")
     check("write = 0 leaves the tool table alone", entry().diameter == 8)

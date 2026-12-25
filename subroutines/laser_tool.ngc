@@ -24,7 +24,11 @@ o22 if [[#5410 GT 0] AND [#5410 LT #<_ini[LASER]THIN>] AND [#<old> LE 0]]
   (abort, Laser: thin tool, enter its length in the tool table first, 3 mm accuracy is enough)
 o22 endif
 
-o<laser_begin> call [#5410] [#<_laser_rim>] [0]
+#<past> = 0
+o23 if [#5410 LT #<_ini[LASER]THIN>]
+  #<past> = #<_ini[LASER]TIP_PAST>
+o23 endif
+o<laser_begin> call [#5410] [#<_laser_rim>] [0] [#<past>] [0]
 o30 if [#<_laser_d> LT #<_ini[LASER]THIN>]
   #<window> = [#<_laser_beam_z> + #<old> - #<_ini[LASER]THIN_WINDOW>]
   o31 if [#<window> GT #<_laser_lowest>]

@@ -15,7 +15,7 @@ o100 while [ABS[#<z> - #<last>] GT #<_ini[LASER]SPREAD_MAX>]
   o<laser_probe_z> call [#<_laser_center>] [#<start>] [0]
   #<z> = #<_value>
   o120 if [ABS[#<z> - #<last>] GT #<_ini[LASER]SPREAD_MAX>]
-    o<laser_both_sides> call [#<z>] [#<_ini[LASER]TIP_DEPTH>]
+    o<laser_both_sides> call [#<z>] [#<_ini[LASER]TIP_DEPTH>] [#<_ini[LASER]TIP_PAST>]
   o120 endif
   ( 15 mm up: if the tip had missed the beam and the shank was touched, the tip is found now )
   #<start> = [#<z> + 15]

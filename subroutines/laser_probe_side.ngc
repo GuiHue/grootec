@@ -7,7 +7,9 @@ o<laser_probe_side> sub
 o100 if [#<limit> LT #<start>]
   #<dir> = -1
 o100 endif
-o101 if [[#<start> LT #<_ini[LASER]SPACE_MIN>] OR [#<start> GT #<_ini[LASER]SPACE_MAX>]]
+( towards the rack only as far as laser_past_limit.ngc allows, on the entry side as far as the way in )
+#<past> = [[#<_laser_beam> - #<start>] * #<_laser_side>]
+o101 if [[#<past> GT #<_laser_past>] OR [#<past> LT [0 - ABS[#<_laser_outside> - #<_laser_beam>]]]]
   (abort, Laser: no room beside the sensor for this side, see SPACE_MIN and SPACE_MAX)
 o101 endif
 G90
@@ -24,7 +26,12 @@ o120 if [#5070 NE 1]
   (abort, Laser: no contact from the side. Check the diameter in the tool table)
 o120 endif
 ( medium: 0.1 mm per turn )
-o<laser_go_across> call [#<at> - #<dir> * 1]
+( not further back than the start, there may be no room )
+#<back> = [#<at> - #<dir> * 1]
+o131 if [[[#<back> - #<start>] * #<dir>] LT 0]
+  #<back> = #<start>
+o131 endif
+o<laser_go_across> call [#<back>]
 o<laser_seek_across> call [#<at> + #<dir> * 0.5] [#<_ini[LASER]RPM> * 0.1]
 #<at> = #<_value>
 o130 if [#5070 NE 1]

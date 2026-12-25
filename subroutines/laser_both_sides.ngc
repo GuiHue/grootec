@@ -1,5 +1,6 @@
 ( Laser tool sensor: touch from both sides.      Only for tools that fit between the arms.        )
-( o<laser_both_sides> call [Z of the spindle at the tip contact] [depth below the tip]            )
+( o<laser_both_sides> call [Z at the tip contact] [depth below the tip] [start on the far side]   )
+( The far side is towards the rack, the start there is given in mm past the beam.               )
 ( Sets #<_laser_center> = where      the tool axis is in the beam, #<_laser_width> = width there. )
 o<laser_both_sides> sub
 #<z_tip> = #1
@@ -14,7 +15,7 @@ G53 G0 Z#<up>
 o<laser_probe_side> call [#<_laser_beam> + #<_laser_side> * #<away>] [#<_laser_beam> - #<_laser_side> * 1] [#<z>]
 #<y1> = #<_value>
 ( between the arms to the other side, the input is disarmed )
-o<laser_probe_side> call [#<_laser_beam> - #<_laser_side> * #<away>] [#<_laser_beam> + #<_laser_side> * 1] [#<z>]
+o<laser_probe_side> call [#<_laser_beam> - #<_laser_side> * #3] [#<_laser_beam> + #<_laser_side> * 1] [#<z>]
 #<y2> = #<_value>
 G53 G0 Z#<up>
 #<_laser_center> = [[#<y1> + #<y2>] / 2]

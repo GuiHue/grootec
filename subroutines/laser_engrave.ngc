@@ -14,7 +14,7 @@ o20 if [#5410 GT #<_ini[LASER]CENTER_MAX>]
   (abort, Laser: pointed tool too large for the middle of the sensor)
 o20 endif
 #<_laser_tip_tool> = 0
-o<laser_begin> call [#5410] [0] [0]
+o<laser_begin> call [#5410] [0] [0] [#<_ini[LASER]TIP_PAST>] [0]
 o<laser_touch_tip> call
 #<measured> = [#<_value> - #<_laser_beam_z>]
 o<laser_finish> call

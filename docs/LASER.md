@@ -15,19 +15,23 @@ it in X and is lowered in Z. `BEAM_ALONG_Y = 0` turns this by 90 degrees (beam a
       [ ][ ][ ][ ]      sensor  <---+  into the fork in X, sensor armed
 
 * `LANE_Y`: at least 81 mm in front of the rack (concept of the rack) and clear of sensor and hood.
-* `ENTRY_SIDE`: -1 = enters from smaller X and moves towards X+. 1 = enters from larger X. It should be the side
-  away from the rack. It is not set, the macros refuse until it is.
+* `ENTRY_SIDE`: -1 = enters from smaller X and moves towards X+. 1 = enters from larger X. It must be the side
+  away from the rack. Set to 1, because the concept has the rack on the X- side.
 * `SPACE_MIN`, `SPACE_MAX`: the spindle axis stays between these X beside the sensor. The macros cannot see the
   rack, they only keep to these two numbers. Allow for the largest width of the spindle, not only for the tool.
 * Needed from the beam to the spindle axis: entry side half the diameter + 17 mm, other side half the diameter
   + 3 mm. For 55 mm that is 45 and 31 mm.
+* `SHORT_LENGTH`, `SHORT_PAST`: a tool that sticks out less than 84 mm brings the spindle nose down to the hood of
+  the rack. The axis then goes at most 3 mm past the beam towards the rack, so the diameter is measured on one
+  edge only. If a macro would need more, it refuses before it moves. The length counts as short until it is
+  measured. Both numbers come from the 3D models of rack and sensor, not from the machine.
 * The way back is the same, it ends on `LANE_Y`.
 
 ## Macros
 
 | Call | What it does |
 |---|---|
-| `o<laser_calibrate> call [80.00] [10.00]` | Finds the beam with a flat pin, length from the spindle nose and diameter known |
+| `o<laser_calibrate> call [90.00] [10.00]` | Finds the beam with a flat pin, length from the spindle nose and diameter known. The pin must be longer than `SHORT_LENGTH`, because it is measured from both sides |
 | `o<laser_tool> call` | Length of the tool in the spindle, writes the tool table. Also used by M6 and the MEASURE TOOL key |
 | `o<laser_diameter> call [0] [0]` | Diameter. First value: depth above the tip, 0 = automatic. Second: 1 = write to the tool table |
 | `o<laser_engrave> call` | Length of a pointed tool with its correction. `laser_tool` goes here by itself for listed tools |
@@ -39,7 +43,7 @@ it in X and is lowered in Z. `BEAM_ALONG_Y = 0` turns this by 90 degrees (beam a
 
 | Tool | Length | Diameter |
 |---|---|---|
-| 1 to 40 mm | in the middle, turning | from both sides |
+| 1 to 40 mm | in the middle, turning | from both sides, shorter than `SHORT_LENGTH` from the entry side only |
 | 0.3 to 1 mm | finds the axis from both sides first, then the tip. **Needs its length in the tool table, to about 3 mm** | not measured, tool table |
 | over 40 to 56 mm | only the rim, 2 mm past the beam (`RIM`) | from both sides, lifted over the housing in between. If the tool is too long for that or `SPACE_*` has no room: from the entry side only, with a message |
 | pointed, listed in `subroutines/laser_tool_type.ngc` | as thin tools, plus a correction | not measured |
@@ -49,6 +53,9 @@ it in X and is lowered in Z. `BEAM_ALONG_Y = 0` turns this by 90 degrees (beam a
 measured like an end mill, reads too short and cuts too deep. Listed now, from the names in `tool.tbl`: T40 to
 T48, T201, T202, T340, T341. T252 has round inserts, its lowest point is 5 mm inside the rim. T258 is locked: its table diameter is
 probably not the largest outside diameter.
+
+**One side is less accurate than two.** It relies on the calibrated beam position, and an error there (temperature,
+bumped sensor) counts twice in the diameter. A message says when only one side was measured.
 
 The table diameter decides whether a tool goes between the arms. It must be the largest outside diameter.
 
@@ -111,12 +118,12 @@ outputs drop and the strip is off. Red is a message, not a lock.
 
 1. Stop LinuxCNC, run `scripts/laser-parameters.py`. LinuxCNC keeps numbered parameters only if they are in
    `linuxcnc.var` already. The script leaves existing values alone.
-2. Enter `X`, `Y`, `Z`, `ENTRY_SIDE`, `LANE_Y`, `SPACE_MIN` and `SPACE_MAX` in `[LASER]`. `Z` is the machine Z at which the spindle nose
+2. Enter `X`, `Y`, `Z`, `LANE_Y`, `SPACE_MIN` and `SPACE_MAX` in `[LASER]` and check `ENTRY_SIDE`. `Z` is the machine Z at which the spindle nose
    would be level with the beam.
 3. Check by hand on STATUS and in HAL: finger in the beam, hood open, hood closed, cable pulled off.
 4. Check that the spindle runs smoothly at 300 rpm. If not, change `RPM`; calibrate again after that.
    Drive the way to the sensor by hand first, without a tool, at Z0 and slowly.
-5. `RELEASED = 1`, a short pin, feed override does not work while measuring, so hand on the E-stop.
+5. `RELEASED = 1`, a flat pin 85 to 95 mm long, feed override does not work while measuring, so hand on the E-stop.
    `o<laser_calibrate>`.
 6. Measure the pin ten times, clamped again each time, and compare. Only then trust it in M6.
 

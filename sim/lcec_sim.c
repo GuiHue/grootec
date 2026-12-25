@@ -106,7 +106,8 @@ static int covers(double a, double b, double y) {
 /* Fork light barrier and a turning tool with two edges.
  *   sim.laser.along-y   1: beam along Y, tool crosses in X. 0: the other way round
  *   sim.laser.beam      beam, across      .gap  middle of the gap      .z  nose height at the beam
- * With along-y there is a tool rack at X < 380, Y > 1080: spindle (110 mm) and tool must stay out of it.
+ * With along-y there is a tool rack at X < 380, Y > 1080: spindle (110 mm) and tool must stay out of it,
+ * and with the nose lower than 76 mm above the beam the axis must stay at beam - 3 mm or more.
  *   sim.laser.tool-length, .tool-dia                  sim.laser.tool-angle  0 = end mill, else point angle
  *   sim.laser.tool-flat  diameter of the flattened tip   sim.laser.tool-corner  radius of round inserts
  * Returns 1 if the beam is broken. sim.laser.crash latches when the tool touches housing or hood. */
@@ -117,6 +118,8 @@ static int laser(double x, double y, double z, double rpm, double dt) {
 
   if (*d->la_along_y) {
     if (y > 1080 - 81 && x < 380 + 55) *d->la_crash = 1;
+    /* hood of the rack: spindle nose low, axis more than 3 mm past the beam */
+    if (y > 1080 - 81 && z - *d->la_z < 76 && x < *d->la_beam - 3.1) *d->la_crash = 1;
     a = x; x = y; y = a;
   }
   dy = *d->la_beam - y;
