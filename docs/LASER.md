@@ -62,6 +62,11 @@ bumped sensor) counts twice in the diameter. A message says when only one side w
 
 The table diameter decides whether a tool goes between the arms. It must be the largest outside diameter.
 
+**The tool table may be out of date.** The macros use only two of its values. The diameter is used for every tool: too
+small a value can send a cutter against the housing. The length is used only below 1 mm: if the tool is really longer
+than the table says and misses the beam, it can reach the bottom of the fork. Check both with a caliper before the
+first measurement of a tool.
+
 ## Pointed tools
 
 The beam switches only when the point is about 0.1 mm wide. The tool reads too short and would cut too deep.
@@ -142,7 +147,7 @@ The 24 V of coupler, terminal and strip must stay on during an E-stop, otherwise
 2. Enter `X`, `Y`, `Z`, `LANE_Y`, `SPACE_MIN` and `SPACE_MAX` in `[LASER]` and check `ENTRY_SIDE`. `Z` is the machine Z
    at which the spindle nose would be level with the beam. It also sets the longest tool, because at Z0 its tip must be
    above the beam. The -174 in the file is rough: nose 275 mm above the table at Z0, beam at 101 mm. The longest
-   tool, 110 mm, then has 64 mm of air. Measure it exactly, calibration refuses more than 3 mm off.
+   tool, 120 mm, then has 54 mm of air. Measure it exactly, calibration refuses more than 3 mm off.
 3. Check by hand on STATUS and in HAL: finger in the beam, hood open, hood closed, cable pulled off.
 4. Check that the spindle runs smoothly at 300 rpm. If not, change `RPM`; calibrate again after that.
    Drive the way to the sensor by hand first, without a tool, at Z0 and slowly.

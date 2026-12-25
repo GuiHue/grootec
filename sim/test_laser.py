@@ -193,7 +193,7 @@ def test_large():
     near("length at the rim, 60 mm", measure("60 mm").zoffset, 48, 0.03)
     tool(252, 55, 50, corner=5)
     near("length at the rim, 50 mm with round inserts", measure("round inserts").zoffset, 55, 0.06)
-    for diameter, length, sides in ((54.6, 110, "both"), (54.6, 167, "one"), (60, 55, "both")):
+    for diameter, length, sides in ((54.6, 120, "both"), (54.6, 167, "one"), (60, 55, "both")):
         tool(151, length, diameter, table=round(diameter))
         ok, said = run("o<laser_diameter> call [0] [1]")
         check(f"{diameter} mm, {length} long: {sides}, nothing touched", ok and not get("sim.laser.crash")
