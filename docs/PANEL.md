@@ -57,9 +57,9 @@ The meanings are from the Siemens
 | in-20, in-21, in-22 | STORE TOOL, GET TOOL, OPEN TC | belonged to the carousel. **No function, shows a message** (4.6) |
 | in-23, in-24 | AIR, MQL | mist / flood, `mql.comp` (PR 24) |
 | in-25 | VAC | M171 / M172 |
-| in-26, in-28 | PRE - / PRE + | pre-flow, nothing yet |
+| in-26, in-28 | PRE - / PRE + | base value of the pre-flow (4.7), `prime-time` in PR 24 |
 | in-27 | blank | |
-| in-29, in-31 | VOL - / VOL + | MQL volume, PR 24 |
+| in-29, in-31 | VOL - / VOL + | base value of the volume (4.7), `volume-manual` in PR 24 |
 | in-30 | FAST PUMP | priming the pump, PR 24 |
 
 ### Right block
@@ -90,7 +90,7 @@ The meanings are from the Siemens
 | in-59 to in-63 | feed override switch |
 | in-64 | terminal for the E-stop button of the original panel. Not a safety input |
 | enc1 | wheel. Counts per click and direction must be measured (expected: 2 per click) |
-| analog1 / analog2 | probably the MQL potentiometers Volume / PreFlow, 0 to 1 |
+| analog1 / analog2 | MQL potentiometers Volume and PreFlow, 0 to 1. Which is which must be measured |
 
 `out-57` to `out-64` are commented out in the XML (pin limit of lcec). They are the free outputs on terminal block 2.
 That may be why the lights in `TODO.md` do not work, if they are wired there.
@@ -210,6 +210,42 @@ It uses the stock realtime component `message`: its text goes to the LinuxCNC er
 Probe Basic polls every 200 ms. No change to the GUI is needed, and unlike an MDI command it does not touch a running
 program. Read in the source, not tried. It comes as an error message, the component has no other level.
 
+### 4.7 MQL: potentiometers and keys
+
+Decided by Guido: **the potentiometers are overrides, the keys set the base values.** So a knob and a key never set the same
+number, and no takeover logic is needed.
+
+| Control | Sets | Range (proposal) |
+|---|---|---|
+| VOL - / + | manual volume | 0 to 800 ml/h, 10 ml/h per press, repeats while held |
+| Volume knob | override of the volume that counts at the moment, manual or program | 0 to 200 % |
+| PRE - / + | pre-flow time | 0 to 10 s, 0.5 s per press |
+| PreFlow knob | override of the pre-flow time | 0 to 200 % |
+
+Proposed, not confirmed yet:
+
+- The middle of a knob is 100 %, with a dead zone of 5 % of the travel to each side, so 100 % can be found without looking.
+- VOL -/+ changes only the manual volume. The volume in the program (`M88 P`, `M67 E3`) is corrected with the knob.
+- The amount during pre-flow stays fixed (`VOLUME_PRIME`). The time is taken when the fluid starts, turning the knob during
+  the pre-flow changes the next one only.
+- FILL HOSE and the calibration run ignore both knobs.
+- The keys change the values on the MQL page, which also stores them. There is only one value, the page and the keys both
+  show and change it.
+- The override on the MQL page becomes a display. Until the panel has reported once it is 100 %, after a loss of the panel
+  the last value stays.
+
+Changes needed in PR 24 (`components/mql.comp`, MQL page), after its merge:
+
+- `override-factor` acts on the program volume only today, it has to act on the manual volume too.
+- There is no override for `prime-time` yet.
+- **0 % on the Volume knob must not go unnoticed.** Volume 0 means "no fluid wanted" to `mql.comp`, so there is no pump fault
+  and no pause, and the tool cuts dry. If fluid is requested and the knob alone makes it 0, show a message.
+- Today each return from volume 0 counts as a new start and triggers the pre-flow. Start it on the request (M8, M88)
+  instead, otherwise turning the knob through 0 squirts fluid at every pass.
+
+The knobs are filtered (100 ms) and small changes under 1 % are ignored, so the pump speed does not flutter. A broken wire at a
+potentiometer cannot be told from a real position.
+
 ## 5. Faults that must not move anything
 
 | Fault | Effect without protection | Protection |
@@ -241,6 +277,7 @@ and `lib/atc.hal` stay as they are.
 2. STORE TOOL, GET TOOL and OPEN TC have no function and show a message.
 3. The key switch locks nothing.
 4. The blank key below X is the A axis.
+5. MQL potentiometers are overrides, VOL -/+ and PRE -/+ set the base values.
 
 ## 8. First check on the panel
 
@@ -253,11 +290,13 @@ No motion needed, the machine stays off.
 3. Feed switch at 0 %: in-59 to in-63 read `T F F T F`. At 100 %: `T T T F T`.
 4. Spindle switch at 100 %: in-55 to in-58 read `F F F T`.
 5. Turn the wheel ten clicks clockwise: note `lcec.0.EasyCAT.enc1` before and after.
+6. Turn Volume, then PreFlow, to the left stop, the middle and the right stop: note `lcec.0.EasyCAT.analog1` and `analog2`.
 
 ## 9. Order of work
 
 1. Check on the panel (section 8).
-2. Merge PR 23 and PR 24 first: both change the program gates, the feed hold and the MQL keys this needs.
+2. Merge PR 23 and PR 24 first: both change the program gates, the feed hold and the MQL keys this needs. PR 24 also
+   needs the changes from 4.7.
 3. `panel_mux` with tests: random turns and presses on both devices, step size changes, bus loss, panel restart.
 4. Wire wheel, axis keys, program keys and overrides. Test in the simulation, then on the mill.
 5. Macro keys, messages, MQL keys and LEDs.
