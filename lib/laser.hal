@@ -1,0 +1,40 @@
+# ---------- LASER TOOL SENSOR: light strip ----------
+# docs/LASER.md. The macros set motion.digital-out-04 when a measurement starts and clear it only as their very
+# last step. Everything else is decided here, because a macro that was aborted cannot switch anything any more:
+# output still set while no program and no MDI line is running = the measurement failed.
+#
+#   green    beam free, last measurement fine          off    beam broken (tool, dirt, cable) or no supply
+#   yellow   measuring (red + green)                   red    failed, until the next good one or o<laser_ack>,
+#                                                             and always while the E-stop chain is open
+
+net     laser-measuring         motion.digital-out-04           => and.laserfail.in0
+net     idle-on                 => and.laserfail.in1
+# the idle state arrives a little late when a macro starts
+net     laser-stopped           and.laserfail.out               => timedelay.laserfail.in
+setp    timedelay.laserfail.on-delay    0.5
+setp    timedelay.laserfail.off-delay   0
+net     laser-fail-set          timedelay.laserfail.out         => flipflop.laserfail.set
+net     laser-measuring         => not.laserfail.in
+net     laser-fail-reset        not.laserfail.out               => flipflop.laserfail.reset
+net     laser-failed            flipflop.laserfail.out
+
+# green = measuring and not failed, or not measuring and beam free; never with the E-stop open (in3). Bits 0, 1, 2, 5 = 0x27
+# in0 = measuring, in1 = failed, in2 = beam broken: 1 (001), 5 (101), 0 (000), 2 (010)
+setp    lut5.lasergreen.function        0x27
+net     laser-measuring         => lut5.lasergreen.in-0
+net     laser-failed            => lut5.lasergreen.in-1
+net     DI-CNC-tls              => lut5.lasergreen.in-2
+
+# red = measuring or failed (the macro's output is still set then), or the E-stop chain is open. No macro needed.
+net     laser-measuring         => or.laserred.in0
+net     DO-HMI-light-red        => or.laserred.in1 lut5.lasergreen.in-3
+net     DO-LASER-light-red      or.laserred.out
+net     DO-LASER-light-green    lut5.lasergreen.out
+
+# ----- OUTPUTS: change the terminal and the channels only here -----
+# RGB strip, common plus, on an EL2088 (8 channels, switches to minus). Not connected: the terminal is not in
+# lib/ethercat-conf.xml yet. LinuxCNC does not start with pins of a terminal that is missing there, so remove the
+# "#" only together with that entry (docs/LASER.md, "Light strip"). Blue is free.
+#net    DO-LASER-light-red      => lcec.0.DO2.dout-0
+#net    DO-LASER-light-green    => lcec.0.DO2.dout-1
+#net    DO-LASER-light-blue     => lcec.0.DO2.dout-2

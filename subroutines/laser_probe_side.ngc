@@ -1,0 +1,48 @@
+( Laser tool sensor: touch the beam from one side. Returns the coordinate across the beam at contact. )
+( o<laser_probe_side> call [start, free of the beam] [limit] [Z]                                      )
+o<laser_probe_side> sub
+#<start> = #1
+#<limit> = #2
+#<dir> = 1
+o100 if [#<limit> LT #<start>]
+  #<dir> = -1
+o100 endif
+( towards the rack only as far as SPACE_MIN and SPACE_MAX allow, on the entry side as far as the way in )
+#<past> = [[#<_laser_beam> - #<start>] * #<_laser_side>]
+o101 if [[#<past> GT #<_laser_past>] OR [#<past> LT [0 - ABS[#<_laser_outside> - #<_laser_beam>]]]]
+  (abort, Laser: no room beside the sensor for this side, see SPACE_MIN and SPACE_MAX)
+o101 endif
+G90
+o<laser_go_across> call [#<start>]
+G53 G0 Z#3
+o<laser_beam_free> call
+o110 if [#<_value> EQ 0]
+  (abort, Laser: tool is wider than expected. Check its diameter in the tool table)
+o110 endif
+
+o<laser_seek_across> call [#<limit>] [#<_ini[LASER]FEED_SIDE>]
+#<at> = #<_value>
+o120 if [#5070 NE 1]
+  (abort, Laser: no contact from the side. Check the diameter in the tool table)
+o120 endif
+( medium: 0.1 mm per turn )
+( not further back than the start, there may be no room )
+#<back> = [#<at> - #<dir> * 1]
+o131 if [[[#<back> - #<start>] * #<dir>] LT 0]
+  #<back> = #<start>
+o131 endif
+o<laser_go_across> call [#<back>]
+o<laser_seek_across> call [#<at> + #<dir> * 0.5] [#<_ini[LASER]RPM> * 0.1]
+#<at> = #<_value>
+o130 if [#5070 NE 1]
+  (abort, Laser: second contact from the side missing. Clean the tool)
+o130 endif
+( slow )
+o<laser_go_across> call [#<at> - #<dir> * 0.3]
+o<laser_seek_across> call [#<at> + #<dir> * 0.3] [#<_ini[LASER]RPM> * #<_ini[LASER]RESOLUTION>]
+#<at> = #<_value>
+o140 if [#5070 NE 1]
+  (abort, Laser: contact from the side missing at the slow approach. Clean the tool)
+o140 endif
+o<laser_probe_side> endsub [#<at>]
+M2

@@ -1,0 +1,34 @@
+( Laser tool sensor: up, out, stop, close the hood, back to the lane. Counterpart of laser_begin.ngc )
+o<laser_finish> sub
+M65 P#<_ini[ATC]TLS_PIN>
+M65 P#<_ini[ATC]CLEAN_TLS>
+G90
+G53 G0 Z0
+o<laser_go_across> call [#<_laser_outside>]
+M5
+M65 P#<_ini[LASER]HOOD_DOUT>
+G53 G0 Y#<_ini[LASER]LANE_Y>
+S#<_laser_old_rpm>
+F#<_laser_old_feed>
+o160 if [#5209 EQ 1]
+  G54
+o160 elseif [#5209 EQ 2]
+  G55
+o160 elseif [#5209 EQ 3]
+  G56
+o160 elseif [#5209 EQ 4]
+  G57
+o160 elseif [#5209 EQ 5]
+  G58
+o160 elseif [#5209 EQ 6]
+  G59
+o160 elseif [#5209 EQ 7]
+  G59.1
+o160 elseif [#5209 EQ 8]
+  G59.2
+o160 endif
+#5209 = 0
+M50 P1
+M51 P1
+o<laser_finish> endsub
+M2

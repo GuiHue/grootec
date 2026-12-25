@@ -7,6 +7,7 @@ o<on_abort> sub
 M5          (spindle stop)
 M9          (coolant off)
 M50 P1      (re-enable feed override, probe macros disable it)
+M51 P1      (re-enable spindle override, the laser tool macros disable it)
 G90         (absolute)
 G40         (cutter comp off)
 G43         (re-apply tool length offset of the tool in the spindle)
@@ -16,10 +17,16 @@ G43         (re-apply tool length offset of the tool in the spindle)
 ; for crash detection.
 M65 P#<_ini[ATC]TLS_PIN>     (tool length sensor input disarmed)
 M65 P#<_ini[ATC]CLEAN_TLS>   (tool length sensor air blast off)
+; The hood of the laser sensor stays as it is: a tool may still be in the fork. o<laser_hood> call [0] closes it.
 
 ; tool_touch_off.ngc switches to G59.3 and stores the previous coordinate system in #5209.
 ; Restore it - DO NOT EVER USE G59.3 for work. #5209 is 0 unless a touch-off was interrupted
 ; (tool_touch_off.ngc clears it when it finishes), so a normal abort keeps the active system.
+; In the second call after an MDI error (see below) the interpreter believes it is back already, while the
+; machine is still in G59.3. G54 alone would then do nothing, so G59.3 is selected once more first.
+o155 if [#5209 GT 0]
+    G59.3
+o155 endif
 o160 if [#5209 EQ 1]
     G54
 o160 else if [#5209 EQ 2]
@@ -37,7 +44,11 @@ o160 else if [#5209 EQ 7]
 o160 else if [#5209 EQ 8]
     G59.2
 o160 endif
-#5209 = 0
+; After an error in an MDI line LinuxCNC 2.9.10 calls this file twice, first with reason 10, then with 1, and
+; throws away what the first call has queued. #5209 must survive the first call, else G59.3 stays active.
+o170 if [#1 NE 10]
+  #5209 = 0
+o170 endif
 
 o<on_abort> endsub
 M2

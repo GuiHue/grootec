@@ -15,12 +15,12 @@ loadrt  offset                              names=offset.ntc
 loadrt  comp                                names=comp.temp,comp.spindlemoving
 loadrt  toggle                              names=toggle.toolchange,toggle.pdntestop
 loadrt  ilowpass                            names=ilowpass.x.enc-smooth,ilowpass.y.enc-smooth,ilowpass.z.enc-smooth,ilowpass.a.enc-smooth		
-loadrt  lut5                                names=lut5.spindleinhibit,lut5.toolchange,lut5.spindlerelease,lut5.spindlehold
-loadrt  timedelay                           names=timedelay.conecleaning,timedelay.atcledslow,timedelay.toolchange,timedelay.spindlestop,timedelay.spindlecoast
+loadrt  lut5                                names=lut5.spindleinhibit,lut5.toolchange,lut5.spindlerelease,lut5.spindlehold,lut5.lasergreen
+loadrt  timedelay                           names=timedelay.conecleaning,timedelay.atcledslow,timedelay.toolchange,timedelay.spindlestop,timedelay.spindlecoast,timedelay.laserfail
 loadrt  mux8                                names=mux8.atcstatusled
-loadrt  not                                 names=not.atcledslow,not.spindleinhibit,not.estop,not.pdntestop,not.pbtime,not.spindleon,not.spindlehold,not.spindlerunning,not.drawbarrequest,not.estopext
-loadrt  and2                                names=and.atcledslow,and.atcdb,and.tlsactivation,and.3Dprobeactivation,and.spindleatspeed,and.spindlecoast
-loadrt  or2                                 names=or.program-run,or.program-pause,or.program-pause-mql,or.probe,or.auto,or.program-stop,or.program-resume,or.spindle-auto-drawbar,or.spindle-auto-cone-clean,or.spindlebusy,or.spindlecoast,or.spindleturning,or.feed-hold,or.mdi,or.spindle-start,or.spindle-stop,or.flood-on,or.flood-off,or.mist-on,or.mist-off,or.drawbar-key,or.mql-purge
+loadrt  not                                 names=not.atcledslow,not.spindleinhibit,not.estop,not.pdntestop,not.pbtime,not.spindleon,not.spindlehold,not.spindlerunning,not.drawbarrequest,not.estopext,not.laserfail
+loadrt  and2                                names=and.atcledslow,and.atcdb,and.tlsactivation,and.3Dprobeactivation,and.spindleatspeed,and.spindlecoast,and.laserfail
+loadrt  or2                                 names=or.program-run,or.program-pause,or.program-pause-mql,or.probe,or.auto,or.program-stop,or.program-resume,or.spindle-auto-drawbar,or.spindle-auto-cone-clean,or.spindlebusy,or.spindlecoast,or.spindleturning,or.feed-hold,or.mdi,or.spindle-start,or.spindle-stop,or.flood-on,or.flood-off,or.mist-on,or.mist-off,or.drawbar-key,or.mql-purge,or.laserred
 loadrt  conv_bit_float                      names=conv_bit_float.spindleinhibit,conv_bit_float.atcstatusled-slow,conv_bit_float.spindleinhibitnot
 loadrt  conv_float_u32                      names=conv_flu32.atcstatusledout
 loadrt  conv_s32_float                      names=conv-s32-float.atc-pocket
@@ -30,7 +30,7 @@ loadrt  limit1                              names=limit1.spindle
 loadrt  time                                names=time.pb
 loadrt  scale                               names=scale.spindleload,scale.refvoltage
 loadrt  oneshot                             names=oneshot.fault
-loadrt  flipflop                            names=flipflop.spindlelock,flipflop.autodrawbar
+loadrt  flipflop                            names=flipflop.spindlelock,flipflop.autodrawbar,flipflop.laserfail
 loadrt  mux2                                names=mux2.spindlerpm
 ###########################################################
 # Functions servo-thread
@@ -135,3 +135,10 @@ addf lcec.write-all servo-thread
 net ec-slaves-responding     <= lcec.slaves-responding
 net ec-link-up              <= lcec.link-up
 net ec-all-op               <= lcec.all-op
+# laser tool sensor, lib/laser.hal
+addf    and.laserfail                       servo-thread
+addf    timedelay.laserfail                 servo-thread
+addf    not.laserfail                       servo-thread
+addf    flipflop.laserfail                  servo-thread
+addf    lut5.lasergreen                     servo-thread
+addf    or.laserred                         servo-thread

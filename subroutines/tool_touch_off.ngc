@@ -2,6 +2,12 @@
 
 o<tool_touch_off> sub
 
+; Laser tool sensor released ([LASER]RELEASED = 1, docs/LASER.md): it replaces the tool setter below.
+O5 if [#<_ini[LASER]RELEASED> EQ 1]
+  o<laser_tool> call
+  o<tool_touch_off> return [1]
+O5 endif
+
 ; The following values used to be transmitted via probe basic interface, for this purpose they are part of the INI
 
 #<fast_probe_fr> = #<_ini[TOOLSENSOR]RAPID_SPEED> ;#1    (set from probe screen fast probe feed rate)

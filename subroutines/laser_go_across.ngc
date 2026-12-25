@@ -1,0 +1,10 @@
+( Laser tool sensor: rapid move of the spindle across the beam, machine coordinate.                )
+( Only this file and laser_seek_across.ngc know whether across is X or Y. The input must be disarmed. )
+o<laser_go_across> sub
+o100 if [#<_ini[LASER]BEAM_ALONG_Y> EQ 1]
+  G53 G0 X#1
+o100 else
+  G53 G0 Y#1
+o100 endif
+o<laser_go_across> endsub
+M2

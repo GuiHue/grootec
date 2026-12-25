@@ -1,0 +1,57 @@
+( Laser tool sensor: find the beam with a cylindrical pin of known length and diameter.            )
+( o<laser_calibrate> call [length from the spindle nose] [diameter 3 to 20]                        )
+( The end of the pin must be flat. Warm the machine up first and repeat regularly.                 )
+( Stores #4501 = beam across  , #4502 = Z of the spindle nose at the beam, #4503 = what a diameter )
+( is measured too large, #4500 = 1 calibrated.                                                     )
+o<laser_calibrate> sub
+o10 if [#<_task> EQ 0]
+  o<laser_calibrate> return [0]
+o10 endif
+o<laser_start> call
+#<length> = #1
+#<d> = #2
+o20 if [#<length> LE #<_ini[LASER]MIN_LENGTH>]
+  (abort, Laser: call with length and diameter of the pin, o<laser_calibrate> call [90.00] [10.00])
+o20 endif
+o21 if [[#<d> LT 3] OR [#<d> GT 20]]
+  (abort, Laser: the pin must have 3 to 20 mm)
+o21 endif
+#<old_beam> = #4501
+#<old_z> = #4502
+#<tool> = #5400
+#<ini_beam> = #<_ini[LASER]Y>
+o22 if [#<_ini[LASER]BEAM_ALONG_Y> EQ 1]
+  #<ini_beam> = #<_ini[LASER]X>
+o22 endif
+
+o<laser_begin> call [#<d>] [0] [1] [#<d> / 2 + 3]
+o<laser_probe_z> call [#<_laser_beam>] [0] [1]
+#<z> = #<_value>
+o<laser_both_sides> call [#<z>] [5] [#<d> / 2 + 3]
+#<beam> = #<_laser_center>
+#<bias> = [#<_laser_width> - #<d>]
+( once more exactly on the axis )
+o<laser_probe_z> call [#<beam>] [#<z> + 2] [0]
+#<beam_z> = [#<_value> - #<length>]
+o<laser_finish> call
+T#<tool> G43 H#<tool>
+o30 if [ABS[#<bias>] GT 0.3]
+  (abort, Laser: diameter is off by %.3f#<bias>. Wrong pin, or it runs out. Nothing stored)
+o30 endif
+o31 if [[ABS[#<beam> - #<ini_beam>] GT 3] OR [ABS[#<beam_z> - #<_ini[LASER]Z>] GT 3]]
+  (abort, Laser: beam is more than 3 mm from the INI position. beam %.3f#<beam> Z #<beam_z>. Nothing stored)
+o31 endif
+#4501 = #<beam>
+#4502 = #<beam_z>
+#4503 = #<bias>
+o40 if [#4500 EQ 1]
+  #<dbeam> = [#<beam> - #<old_beam>]
+  #<dz> = [#<beam_z> - #<old_z>]
+  (DEBUG, Laser: calibrated. Change since last time: beam %.3f#<dbeam>, Z #<dz>)
+o40 else
+  (DEBUG, Laser: calibrated. beam %.3f#<beam>, Z #<beam_z>, diameter #<bias>)
+o40 endif
+#4500 = 1
+o<laser_done> call
+o<laser_calibrate> endsub [1]
+M2

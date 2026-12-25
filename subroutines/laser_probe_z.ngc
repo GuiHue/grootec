@@ -1,0 +1,73 @@
+( Laser tool sensor: touch the beam from above. Returns the machine Z of the spindle at contact.  )
+( o<laser_probe_z> call [spindle across]  [Z to start from] [clean the tool 0/1]                 )
+o<laser_probe_z> sub
+#<across> = #1
+#<z_start> = #2
+G90
+G53 G0 Z#<z_start>
+o<laser_go_across> call [#<across>]
+o<laser_beam_free> call
+o110 if [#<_value> EQ 0]
+  (abort, Laser: tool still breaks the beam above its tip. Clean it and measure again)
+o110 endif
+
+( fast )
+M64 P#<_ini[ATC]TLS_PIN>
+F#<_ini[LASER]FEED_Z>
+G38.3 Z#<_laser_lowest>
+M65 P#<_ini[ATC]TLS_PIN>
+o120 if [#5070 NE 1]
+  (abort, Laser: no contact. Tool too short or too thin, or the sensor does not switch)
+o120 endif
+#<z> = #5063
+#<up> = [#<z> + 2]
+o121 if [#<up> GT 0]
+  #<up> = 0
+o121 endif
+G53 G0 Z#<up>
+o122 if [#3 EQ 1]
+  M64 P#<_ini[ATC]CLEAN_TLS>
+  G4 P#<_ini[LASER]BLOW_TIME>
+  M65 P#<_ini[ATC]CLEAN_TLS>
+  G4 P0.5
+o122 endif
+
+( medium: 0.2 mm per turn )
+M64 P#<_ini[ATC]TLS_PIN>
+F[#<_ini[LASER]RPM> * 0.2]
+G38.3 Z[#<z> - 1]
+M65 P#<_ini[ATC]TLS_PIN>
+o130 if [#5070 NE 1]
+  (abort, Laser: second contact missing. Chip or oil on the tool?)
+o130 endif
+#<z> = #5063
+
+( slow, repeated )
+#<n> = 0
+#<sum> = 0
+#<min> = 1000
+#<max> = -1000
+o200 while [#<n> LT #<_ini[LASER]REPEATS>]
+  G53 G0 Z[#<z> + 0.3]
+  M64 P#<_ini[ATC]TLS_PIN>
+  F[#<_ini[LASER]RPM> * #<_ini[LASER]RESOLUTION>]
+  G38.3 Z[#<z> - 0.3]
+  M65 P#<_ini[ATC]TLS_PIN>
+  o210 if [#5070 NE 1]
+    (abort, Laser: contact missing at the slow approach. Clean the tool)
+  o210 endif
+  #<sum> = [#<sum> + #5063]
+  o211 if [#5063 LT #<min>]
+    #<min> = #5063
+  o211 endif
+  o212 if [#5063 GT #<max>]
+    #<max> = #5063
+  o212 endif
+  #<n> = [#<n> + 1]
+o200 endwhile
+#<spread> = [#<max> - #<min>]
+o220 if [#<spread> GT #<_ini[LASER]SPREAD_MAX>]
+  (abort, Laser: repeats differ by %.3f#<spread> mm. Clean tool and sensor)
+o220 endif
+o<laser_probe_z> endsub [#<sum> / #<n>]
+M2

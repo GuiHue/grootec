@@ -65,6 +65,10 @@ typedef struct {
 
   hal_bit_t *mql_enable, *mql_reset, *mql_ready, *mql_err, *sim_mql_error;
   hal_float_t *mql_velocity, *sim_mql_turns;
+
+  /* laser tool sensor, see laser() */
+  hal_bit_t *la_along_y, *la_on, *la_hood_stuck, *la_crash, *la_dirty;
+  hal_float_t *la_gap, *la_beam, *la_z, *la_length, *la_dia, *la_angle, *la_flat, *la_corner, *la_pos[3];
 } data_t;
 
 static drive_t *drv;
@@ -72,7 +76,6 @@ static din_t *di; /* DI1..DI4 */
 static data_t *d;
 static const int di_channels[4] = {8, 4, 4, 8};
 
-static double sp_speed;
 static double mql_on, mql_turns;
 static int mql_error;
 
@@ -90,6 +93,71 @@ static int u32(hal_u32_t **p, hal_pin_dir_t dir, unsigned init, const char *fmt,
   int r = hal_pin_u32_newf(dir, p, comp_id, fmt, a, n);
   if (r == 0) **p = init;
   return r;
+}
+
+static double sp_speed, tool_angle, hood;
+
+/* does the interval a..b (any order) cover at least 0.1 mm of the 0.3 mm wide beam at y? */
+static int covers(double a, double b, double y) {
+  double lo = fmin(a, b), hi = fmax(a, b);
+  return fmin(hi, y + 0.15) - fmax(lo, y - 0.15) >= 0.1;
+}
+
+/* Fork light barrier and a turning tool with two edges.
+ *   sim.laser.along-y   1: beam along Y, tool crosses in X. 0: the other way round
+ *   sim.laser.beam      beam, across      .gap  middle of the gap      .z  nose height at the beam
+ * With along-y there is a tool rack at X < 460: axis of its tools at Y 1270.5 (120.5 mm behind the gap), front of the
+ * closed hood at Y 1224.5, 72.6 mm higher than the beam. Spindle (110 mm) and tool must stay out of it.
+ *   sim.laser.tool-length, .tool-dia                  sim.laser.tool-angle  0 = end mill, else point angle
+ *   sim.laser.tool-flat  diameter of the flattened tip   sim.laser.tool-corner  radius of round inserts
+ * Returns 1 if the beam is broken. sim.laser.crash latches when the tool touches housing or hood. */
+static int laser(double x, double y, double z, double rpm, double dt) {
+  double R = *d->la_dia / 2, tip = z - *d->la_length - *d->la_z; /* tip above the beam */
+  double h = -tip, dy, dx, half, a, b, s, c;
+  int k;
+
+  if (*d->la_along_y) {
+    if (z - *d->la_z < 72.6 && y + 55 > 1224.5 && x - 55 < 460) *d->la_crash = 1;
+    if (tip < 72.6 && y + R > 1224.5 && x - R < 460) *d->la_crash = 1;
+    a = x; x = y; y = a;
+  }
+  dy = *d->la_beam - y;
+  dx = fabs(x - *d->la_gap);
+
+  tool_angle = fmod(tool_angle + rpm / 60.0 * 2 * M_PI * dt, 2 * M_PI);
+  hood += (*d->dout[6] && !*d->la_hood_stuck ? dt : -dt) / 0.5; /* 0.5 s of travel */
+  hood = hood < 0 ? 0 : hood > 1 ? 1 : hood;
+
+  /* housing: arms from 23 mm on, 7 mm to both sides of the beam, top 6 mm above it, floor 10 mm below */
+  if (tip < 6 && fabs(dy) - 7 < R) {
+    a = fabs(dy) > 7 ? fabs(dy) - 7 : 0;
+    half = sqrt(R * R - a * a);
+    if ((dx + half > 23 && dx - half < 38) || tip < -10) *d->la_crash = 1;
+  }
+  if (tip < 9.5 && hood < 1 && dx < 38 + R && fabs(dy) < 7 + R) *d->la_crash = 1;
+
+  if (*d->la_dirty) return 1;
+  if (h < 0 || dx > 23) return 0;
+  if (*d->la_angle > 0) { /* cone, round */
+    a = *d->la_flat / 2 + h * tan(*d->la_angle * M_PI / 360.0);
+    a = a > R ? R : a;
+    return covers(-a, a, dy);
+  }
+  if (*d->la_dia < 1) return covers(-R, R, dy);
+  if (h > 2 + *d->la_corner && covers(-0.6 * R, 0.6 * R, dy)) return 1; /* core */
+  a = 0.3 * R; b = R; /* edge from a to b, does not reach the middle */
+  if (*d->la_corner > 0 && h < *d->la_corner) {
+    c = *d->la_corner;
+    half = sqrt(c * c - (c - h) * (c - h));
+    a = R - c - half;
+    b = R - c + half;
+  }
+  for (k = 0; k < 2; k++) {
+    s = sin(tool_angle + k * M_PI);
+    c = 0.05 * R * fabs(cos(tool_angle)); /* thickness of the tooth, must not reach beyond R */
+    if (covers(fmax(fmin(a * s, b * s) - c, -b), fmin(fmax(a * s, b * s) + c, b), dy)) return 1;
+  }
+  return 0;
 }
 
 static void read_all(void *arg, long period) {
@@ -130,6 +198,13 @@ static void read_all(void *arg, long period) {
 
   /* drawbar sensor follows the valve */
   *di[1].sim[0] = *d->dout[4];
+
+  /* laser tool sensor: input low = beam broken. The drives count from the switch-on position, so the
+     test links joint.*.pos-fb to sim.laser.pos-0 to -2 (X, Y, Z) */
+  if (*d->la_on) {
+    *di[2].sim[0] = !laser(*d->la_pos[0], *d->la_pos[1], *d->la_pos[2], sp_speed, dt);
+    *di[3].sim[2] = hood >= 1;
+  }
 
   for (i = 0; i < 4; i++)
     for (c = 0; c < di_channels[i]; c++) {
@@ -289,6 +364,22 @@ int rtapi_app_main(void) {
   r |= bit(&d->mql_err, HAL_OUT, 0, M "stm-error", "", 0);
   r |= bit(&d->sim_mql_error, HAL_IN, 0, "sim.mql.error", "", 0);
   r |= flt(&d->sim_mql_turns, HAL_OUT, 0, "sim.mql.turns", "", 0);
+
+#define L "sim.laser."
+  r |= bit(&d->la_on, HAL_IN, 0, L "on", "", 0);
+  r |= bit(&d->la_hood_stuck, HAL_IN, 0, L "hood-stuck", "", 0);
+  r |= bit(&d->la_dirty, HAL_IN, 0, L "dirty", "", 0);
+  r |= bit(&d->la_crash, HAL_IO, 0, L "crash", "", 0);
+  r |= bit(&d->la_along_y, HAL_IN, 1, L "along-y", "", 0);
+  r |= flt(&d->la_gap, HAL_IN, 1150, L "gap", "", 0);
+  r |= flt(&d->la_beam, HAL_IN, 500, L "beam", "", 0);
+  r |= flt(&d->la_z, HAL_IN, -174, L "z", "", 0);
+  r |= flt(&d->la_length, HAL_IN, 60, L "tool-length", "", 0);
+  r |= flt(&d->la_dia, HAL_IN, 10, L "tool-dia", "", 0);
+  r |= flt(&d->la_angle, HAL_IN, 0, L "tool-angle", "", 0);
+  r |= flt(&d->la_flat, HAL_IN, 0, L "tool-flat", "", 0);
+  for (i = 0; i < 3; i++) r |= flt(&d->la_pos[i], HAL_IN, 0, L "%spos-%d", "", i);
+  r |= flt(&d->la_corner, HAL_IN, 0, L "tool-corner", "", 0);
 
   if (r) goto fail;
   if (hal_export_funct("lcec.read-all", read_all, 0, 1, 0, comp_id)) goto fail;

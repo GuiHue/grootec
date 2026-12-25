@@ -1,0 +1,14 @@
+( Laser tool sensor: o<laser_hood> call [1] opens, [0] closes. Lifts to Z0 first.                 )
+( Needed after an aborted measurement: the hood then stays open, a tool may still be in the fork. )
+o<laser_hood> sub
+o10 if [#<_task> EQ 0]
+  o<laser_hood> return [0]
+o10 endif
+G53 G0 Z0
+o20 if [#1 EQ 1]
+  M64 P#<_ini[LASER]HOOD_DOUT>
+o20 else
+  M65 P#<_ini[LASER]HOOD_DOUT>
+o20 endif
+o<laser_hood> endsub [1]
+M2
