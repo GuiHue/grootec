@@ -119,7 +119,8 @@ The strip is an RGB strip with common plus on a Beckhoff EL2088, which switches 
 2. Raise `groot-error.ec-slaves` from 16 to 18 in `lib/estop.hal` and `lib/axes-only/axes-only.hal` (both use this file).
 3. Remove the `#` at the end of `lib/laser.hal`. Terminal name and channels are only changed there.
 
-Do all of this only when the terminals are fitted: a device that is configured but missing keeps the E-stop active.
+Fit the terminals and change the files together: the count must match exactly, one device too few or too many keeps
+the E-stop active.
 From then on a dead cable or supply at this coupler also stops the mill.
 
 The 24 V of coupler, terminal and strip must stay on during an E-stop, otherwise the strip goes dark instead of red.
