@@ -24,8 +24,8 @@ o120 if [#<t> EQ 252]
   #<type> = 2
   #<_laser_rim> = 5
 o120 endif
-( T258: 45 degree face mill. The table says 45 mm, the body is wider than its cutting diameter.      )
-( Enter the largest outside diameter in the tool table and the rim distance here, then allow it.     )
+( T258: 45 degree face mill, 60 mm outside. The table says 45 mm, its cutting diameter. The sensor is )
+( laid out for up to 56 mm, so measure it by hand.                                                  )
 o130 if [#<t> EQ 258]
   #<type> = 9
 o130 endif

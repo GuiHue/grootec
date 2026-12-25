@@ -114,7 +114,7 @@ def test_refusals():
     tool(151, 60, 60)
     refused("diameter 60", "o<laser_tool> call", "does not fit")
     tool(258, 60, 45)
-    refused("locked tool", "o<laser_tool> call", "locked")
+    refused("locked tool", "o<laser_tool> call", "by hand")
     tool(40, 60, 3.175, 60)
     refused("diameter of a pointed tool", "o<laser_diameter> call [0] [0]", "cannot be measured")
     tool(293, 48, 0.3)

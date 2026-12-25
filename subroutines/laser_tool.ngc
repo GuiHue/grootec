@@ -13,7 +13,7 @@ o<laser_start> call
 o<laser_tool_type> call [#<tool>]
 #<type> = #<_value>
 o20 if [#<type> EQ 9]
-  (abort, Laser: tool %d#<tool> is locked in laser_tool_type.ngc)
+  (abort, Laser: tool %d#<tool> must be measured by hand, it is locked in laser_tool_type.ngc)
 o20 endif
 o21 if [#<type> EQ 1]
   o<laser_engrave> call

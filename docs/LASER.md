@@ -53,8 +53,10 @@ it in X and is lowered in Z. `BEAM_ALONG_Y = 0` turns this by 90 degrees (beam a
 
 **`laser_tool_type.ngc` is a list that has to be kept.** A new chamfer mill or engraving bit that is not in it is
 measured like an end mill, reads too short and cuts too deep. Listed now, from the names in `tool.tbl`: T40 to
-T48, T201, T202, T340, T341. T252 has round inserts, its lowest point is 5 mm inside the rim. T258 is locked: its table diameter is
-probably not the largest outside diameter.
+T48, T201, T202, T340, T341. T252 has round inserts, its lowest point is 5 mm inside the rim. T258 is locked
+and has to be measured by hand: it is 60 mm wide outside (the table says 45, its cutting diameter), the sensor is laid
+out for up to 56 mm. M6 stops the program after changing to it. Touch off, enter the length and start with T258 in
+the spindle.
 
 **One side is less accurate than two.** It relies on the calibrated beam position, and an error there (temperature,
 bumped sensor) counts twice in the diameter. A message says when only one side was measured.
@@ -120,8 +122,10 @@ outputs drop and the strip is off. Red is a message, not a lock.
 
 1. Stop LinuxCNC, run `scripts/laser-parameters.py`. LinuxCNC keeps numbered parameters only if they are in
    `linuxcnc.var` already. The script leaves existing values alone.
-2. Enter `X`, `Y`, `Z`, `LANE_Y`, `SPACE_MIN` and `SPACE_MAX` in `[LASER]` and check `ENTRY_SIDE`. `Z` is the machine Z at which the spindle nose
-   would be level with the beam.
+2. Enter `X`, `Y`, `Z`, `LANE_Y`, `SPACE_MIN` and `SPACE_MAX` in `[LASER]` and check `ENTRY_SIDE`. `Z` is the machine Z
+   at which the spindle nose would be level with the beam. It also sets the longest tool, because at Z0 its tip must be
+   above the beam. For about 140 mm and a beam 101 mm above the table, the nose must be more than about 245 mm above
+   the table at Z0. That height is not measured yet, and without `Z` the macros refuse.
 3. Check by hand on STATUS and in HAL: finger in the beam, hood open, hood closed, cable pulled off.
 4. Check that the spindle runs smoothly at 300 rpm. If not, change `RPM`; calibrate again after that.
    Drive the way to the sensor by hand first, without a tool, at Z0 and slowly.
