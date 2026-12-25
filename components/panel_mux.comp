@@ -87,7 +87,7 @@ pin in bit running;
 pin in bit paused;
 pin in bit homed_#[4];
 pin in bit moving_#[4]              "axis.L.wheel-jog-active";
-pin in bit in_position = 1;
+pin in float current_vel             "motion.current-vel. in-position stays off when a program is paused in a move";
 pin in bit spindle_on;
 pin in bit tool_change              "a tool change waits for the operator";
 pin in bit drawbar_open;
@@ -174,7 +174,8 @@ variable int single;
 variable int was_paused;
 variable int paused_spindle;
 variable double stop_wait;
-variable double pulse[20];
+variable double stop_again;
+variable double pulse[30];
 variable double flash[51];
 variable double phase;
 variable int code[2];
@@ -189,6 +190,7 @@ variable double ch_last[3];
 variable double ch_expect[3];
 variable double ch_busy[3];
 variable double ch_pace[3];
+variable double ch_recent[3];
 variable int ch_linked[3];
 variable int ch_prev[3];
 variable int ch_out[3];
@@ -211,10 +213,11 @@ enum {
 
 enum {
   P_MANUAL, P_MDI, P_AUTO, P_RUN, P_STEP, P_RESUME, P_SPSTART, P_SPSTOP, P_ON, P_ESTOP, P_HOME, P_MEASURE, P_POSTC,
-  P_POSHOME, P_SAFEZ, P_ZERO, P_RELEASE = P_ZERO + 4, PULSES
+  P_POSHOME, P_SAFEZ, P_ZERO, P_RELEASE = P_ZERO + 4, P_PAUSE, P_RESET, P_FLOOD_ON, P_FLOOD_OFF, P_MIST_ON, P_MIST_OFF,
+  PULSES
 };
 
-#define PULSE 0.1        /* s, halui looks at its pins only every few 10 ms */
+#define PULSE 0.3        /* s, halui looks at its pins only now and then, 0.1 s was missed in the simulation */
 #define SETTLE 0.2
 #define DEBOUNCE 0.010
 #define CODE_TIME 0.050
@@ -223,6 +226,7 @@ enum {
 #define MAX_COUNTS 40    /* wheel counts per cycle, more is not a hand */
 #define RELEASE_HOLD 1.0
 #define EPS 0.6          /* % */
+#define ECHO 1.5         /* % */
 
 /* override switches: position -> code after inversion, lowest pin first, read as binary. See docs/PANEL.md */
 static const signed char feed_table[32] = {
@@ -266,6 +270,7 @@ static void channel(struct __comp_state *__comp_inst, int c, int sw, double val,
     ch_target[c] = ch_last[c] = val;
     ch_prev[c] = -1;
   }
+  if (ch_recent[c] > 0.0) ch_recent[c] -= dt;
   if (ch_busy[c] > 0.0) {
     ch_busy[c] -= dt;
     if (fabs(val - ch_expect[c]) < EPS) {
@@ -277,7 +282,8 @@ static void channel(struct __comp_state *__comp_inst, int c, int sw, double val,
     }
   } else if (fabs(val - ch_last[c]) >= EPS) { /* changed elsewhere, for example on the screen */
     ch_target[c] = ch_last[c] = val;
-    ch_linked[c] = 0;
+    /* a screen slider in whole % may send our own value back 1 % lower. That is not the operator. */
+    if (ch_recent[c] <= 0.0 || fabs(val - ch_expect[c]) > ECHO) ch_linked[c] = 0;
   }
 
   if (step != 0.0) {
@@ -298,7 +304,7 @@ static void channel(struct __comp_state *__comp_inst, int c, int sw, double val,
         ch_linked[c] = 1;
       }
     }
-    if (off) ch_target[c] = sw;
+    if (off && fabs(val - sw) > ECHO) ch_target[c] = sw;
     if (fabs(ch_target[c] - sw) < EPS) ch_linked[c] = 1;
     ch_prev[c] = sw;
   }
@@ -309,13 +315,14 @@ static void channel(struct __comp_state *__comp_inst, int c, int sw, double val,
     ch_out[c] += d;
     ch_expect[c] = val + d;
     ch_busy[c] = 0.5;
+    ch_recent[c] = 1.0;
     ch_pace[c] = pace;
   }
 }
 
 /* knob 0..1 -> 0..2, middle = 1 with a dead zone, both ends reachable */
 static double knob(double x) {
-  x = limit((x - 0.02) / 0.96, 0.0, 1.0);
+  x = limit((x - 0.03) / 0.94, 0.0, 1.0);
   if (x < 0.45) return x / 0.45;
   if (x > 0.55) return 1.0 + (x - 0.55) / 0.45;
   return 1.0;
@@ -540,8 +547,8 @@ FUNCTION(_) {
     if (w[3] && !whb_old[3]) s -= whb_spindle_scale * 100.0;
     for (i = 0; i < 4; i++) whb_old[i] = w[i];
     /* feed and rapid: at most 100 %/s up, down at once. Spindle: 20 %/s */
-    channel(__comp_inst, 0, feed_switch, feed_value * 100.0, f, 1, 5, 200, 0.05, !machine_on, dt);
-    channel(__comp_inst, 1, feed_switch > 100 ? 100 : feed_switch, rapid_value * 100.0, 0.0, 1, 5, 200, 0.05, !machine_on, dt);
+    channel(__comp_inst, 0, feed_switch, feed_value * 100.0, f, 1, 10, 200, 0.1, !machine_on, dt);
+    channel(__comp_inst, 1, feed_switch > 100 ? 100 : feed_switch, rapid_value * 100.0, 0.0, 1, 10, 200, 0.1, !machine_on, dt);
     channel(__comp_inst, 2, spindle_switch, spindle_value * 100.0, s, 0, 5, 5, 0.25, !machine_on, dt);
     feed_counts = ch_out[0];
     rapid_counts = ch_out[1];
@@ -577,21 +584,29 @@ FUNCTION(_) {
   old_resume = resume_in;
 
   if (rise[K_SP_START] && machine_on && !running) FIRE(P_SPSTART);
+  /* LinuxCNC refuses a spindle stop while a program runs. Stop the axes first, then the spindle. The request is
+     repeated until the spindle is off, because halui and LinuxCNC may drop one that comes at the wrong moment. */
   if (rise[K_SP_STOP]) {
-    /* LinuxCNC refuses a spindle stop while a program runs. Stop the axes first, then the spindle. */
-    if (running && is_auto) stop_wait = 10.0;
-    else FIRE(P_SPSTOP);
+    stop_wait = 10.0;
+    stop_again = 0.0;
   }
+  if (rise[K_SP_START]) stop_wait = 0.0;
   if (stop_wait > 0.0) {
     stop_wait -= dt;
-    if (idle) stop_wait = 0.0;
-    if ((paused && in_position) || idle) {
+    stop_again -= dt;
+    if (stop_again <= 0.0 && (idle || !is_auto || (paused && fabs(current_vel) < 0.01))) {
       FIRE(P_SPSTOP);
-      stop_wait = 0.0;
-    } else if (stop_wait <= 0.0) SAY("the program does not pause, spindle keeps running\n");
+      stop_again = 2.0 * PULSE;
+    }
+    if (!spindle_on) stop_wait = 0.0;
+    else if (stop_wait <= 0.0) SAY("the spindle does not stop, use the E-stop\n");
   }
-  program_pause = (key[K_STOP] || stop_wait > 0.0) && !idle && !paused;
-  program_stop = key[K_RESET];
+  if (rise[K_STOP]) FIRE(P_PAUSE);
+  if (rise[K_RESET]) FIRE(P_RESET);
+  if (rise[K_STOP] || rise[K_RESET]) pulse[P_RUN] = pulse[P_STEP] = pulse[P_RESUME] = 0.0;
+  if (rise[K_SP_STOP]) pulse[P_SPSTART] = 0.0;
+  program_pause = (key[K_STOP] || pulse[P_PAUSE] > 0.0 || (stop_wait > 0.0 && is_auto)) && !idle && !paused;
+  program_stop = key[K_RESET] || pulse[P_RESET] > 0.0;
 
   /* ---------------------------------------------------------------- machine and macros */
   if (rise[K_ON]) {
@@ -623,10 +638,14 @@ FUNCTION(_) {
       flash[i] = 0.5;
     }
 
-  mist_on = rise[K_AIR] ? !mist : (mist_on && held[K_AIR] < PULSE && key[K_AIR]);
-  mist_off = rise[K_AIR] ? mist : (mist_off && held[K_AIR] < PULSE && key[K_AIR]);
-  flood_on = rise[K_MQL] ? !flood : (flood_on && held[K_MQL] < PULSE && key[K_MQL]);
-  flood_off = rise[K_MQL] ? flood : (flood_off && held[K_MQL] < PULSE && key[K_MQL]);
+  if (rise[K_AIR]) {
+    pulse[P_MIST_ON] = mist ? 0.0 : PULSE;
+    pulse[P_MIST_OFF] = mist ? PULSE : 0.0;
+  }
+  if (rise[K_MQL]) {
+    pulse[P_FLOOD_ON] = flood ? 0.0 : PULSE;
+    pulse[P_FLOOD_OFF] = flood ? PULSE : 0.0;
+  }
   if (rise[K_VAC]) vacuum = !vacuum;
 
   /* ---------------------------------------------------------------- MQL keys repeat while held */
@@ -653,6 +672,10 @@ FUNCTION(_) {
   safe_z = pulse[P_SAFEZ] > 0.0;
   for (i = 0; i < 4; i++) zero(i) = pulse[P_ZERO + i] > 0.0;
   release_tool = pulse[P_RELEASE] > 0.0;
+  mist_on = pulse[P_MIST_ON] > 0.0;
+  mist_off = pulse[P_MIST_OFF] > 0.0;
+  flood_on = pulse[P_FLOOD_ON] > 0.0;
+  flood_off = pulse[P_FLOOD_OFF] > 0.0;
   for (i = 0; i < PULSES; i++)
     if (pulse[i] > 0.0) pulse[i] -= dt;
 

@@ -306,10 +306,12 @@ def test_chain_axis_fault():
 
 # ---------------------------------------------------------------- program keys of the pendant
 
-def press(gate):
-    put(gate + ".in0", 1)
-    time.sleep(0.15)
-    put(gate + ".in0", 0)
+def press(key):
+    """Press and release a key of the Siemens panel, number as in docs/PANEL.md"""
+    put("sim.EasyCAT.in-%d" % key, 0)
+    time.sleep(0.1)
+    put("sim.EasyCAT.in-%d" % key, 1)
+    time.sleep(0.1)
 
 
 def test_program_keys():
@@ -319,14 +321,14 @@ def test_program_keys():
     cmd.wait_complete()
     cmd.program_open("/tmp/groot-sim-test.ngc")
     cmd.wait_complete()
-    press("or.program-run")
+    press(16)  # NC START
     assert wait(lambda: poll().interp_state == linuxcnc.INTERP_READING or poll().interp_state == linuxcnc.INTERP_WAITING, 2)
     time.sleep(0.5)
-    press("or.program-pause")
+    press(15)  # NC STOP
     assert wait(lambda: poll().paused, 1), "pause does nothing"
-    press("or.program-resume")
+    press(16)  # NC START
     assert wait(lambda: not poll().paused, 1), "resume does nothing"
-    press("or.program-stop")
+    press(13)  # RESET
     assert wait(lambda: poll().interp_state == linuxcnc.INTERP_IDLE, 1), "stop does nothing"
 
 

@@ -29,13 +29,17 @@ the program. FILL HOSE now also opens the fluid valve.
 
 1. FILL HOSE held: `VOLUME_MAX`, also without a running program.
 2. USE MANUAL VOLUME on the page: manual volume, even if the program says otherwise.
-3. Program volume from `M88 P` or `M67 E3`, times the override (0 to 200 %).
-4. Otherwise the manual volume, without override.
+3. Program volume from `M88 P` or `M67 E3`.
+4. Otherwise the manual volume.
+
+3 and 4 are multiplied with the override (0 to 200 %). It comes from the Volume knob of the Siemens panel, or from the slider on
+the page as long as the panel has not reported. The PreFlow knob does the same with the priming time. VOL -/+ and PRE -/+ on the
+panel change the manual volume and the priming time of the page (docs/PANEL.md, 4.7).
 
 Pump speed = ml/h / 3600 / `ML_PER_REV`. The first version had numbers without a unit, 0 to 175, at 0.01 rev/s
 each. At the assumed 0.127 ml/rev one old unit is 4.57 ml/h: flood 75 is 340, mist 25 is 115, the limit 175 is 800.
 
-The result is limited to `VOLUME_MAX`. At each start of the fluid the pump runs for the priming time of the page
+The result is limited to `VOLUME_MAX`. When fluid is requested the pump runs for the priming time of the page
 at `VOLUME_PRIME` at least, 0 s switches that off. AIR ONLY keeps the pump and fluid off while the program runs unchanged.
 All of this is in `components/mql.comp`; the page only sets requests, and M88 works without a GUI.
 

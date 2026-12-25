@@ -37,7 +37,7 @@
 
 
 ## EasyCAT HMI
-- Key map and concept for panel + pendant: docs/PANEL.md
+- Panel + pendant are wired, see docs/PANEL.md. Open: the check at the panel (section 8)
 
 ## General
 - Clean INI

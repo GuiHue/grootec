@@ -22,7 +22,9 @@ setp    timedelay.toolchange.off-delay              [ATC]CLAMP_DELAY
 
 setp    lut5.toolchange.function                    0x4
 net     spindle-is-running                          lut5.toolchange.in-0
-net     DI-SPINDLE-man-button                       lut5.toolchange.in-1
+# in0 = RELEASE TOOL of the panel (lib/panel.hal)
+net     DI-SPINDLE-man-button                       or.drawbar-key.in1
+net     drawbar-key                                 or.drawbar-key.out              lut5.toolchange.in-1
 
 net     toolchange-signal                           lut5.toolchange.out             toggle.toolchange.in        and.atcdb.in1
 net     DI-SPINDLE-drawbar-sensor-not               and.atcdb.in0

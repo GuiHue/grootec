@@ -3,12 +3,21 @@
 # Only operator settings and displays. Valves and pump are controlled in lib/mql.hal.
 
 # ---------- operator settings ----------
-net     mql-override            qtpyvcp.mql-override.out-f          => mql.override-factor
+# the slider acts until the panel was seen once, then the knobs of the panel do (lib/panel.hal)
+net     mql-override            qtpyvcp.mql-override.out-f          => panel-mux.page-factor
+net     mql-knobs-active        panel-mux.knobs-active              => qtpyvcp.mql-knobs-active
+net     mql-volume-factor       => qtpyvcp.mql-volume-factor
+net     mql-preflow-factor      => qtpyvcp.mql-preflow-factor
+# VOL and PRE keys of the panel change the two base values on the page
+net     mql-volume-steps        panel-mux.volume-steps              => qtpyvcp.mql-volume-steps
+net     mql-preflow-steps       panel-mux.preflow-steps             => qtpyvcp.mql-preflow-steps
 net     mql-volume-manual       qtpyvcp.mql-volume-manual           => mql.volume-manual
 net     mql-prime-time          qtpyvcp.mql-prime-time              => mql.prime-time
 net     mql-force-manual        qtpyvcp.mql-force-manual.checked    => mql.force-manual
 net     mql-air-only            qtpyvcp.mql-air-only.checked        => mql.air-only
-net     mql-purge               qtpyvcp.mql-purge.out               => mql.purge
+net     mql-purge-page          qtpyvcp.mql-purge.out               => or.mql-purge.in1
+net     mql-purge-panel         panel-mux.fast-pump                 => or.mql-purge.in0
+net     mql-purge               or.mql-purge.out                    => mql.purge
 # calibration: the page replaces [MQL]ML_PER_REV by the saved value
 net     mql-ml-per-rev          qtpyvcp.mql-ml-per-rev              => mql.ml-per-rev
 net     mql-calibrate           qtpyvcp.mql-cal-start.checked       => mql.calibrate

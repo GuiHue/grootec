@@ -29,6 +29,7 @@ class UserTab(QWidget):
         uic.loadUi(os.path.join(os.path.dirname(__file__), ui_file), self)
 
         self._setup_calibration()
+        self._setup_panel()
 
         # The override starts at 100 % every time. The manual volume and the priming time are kept
         # (settings in lib/custom_config.yml). HalSlider only has an integer pin and one divided by 100,
@@ -47,10 +48,47 @@ class UserTab(QWidget):
         for button, value in ((self.override_50, 50), (self.override_100, 100), (self.override_150, 150)):
             button.clicked.connect(lambda _=False, v=value: self.mql_override.setValue(v))
         for button, step in ((self.prime_minus, -0.5), (self.prime_zero, None), (self.prime_plus, 0.5)):
-            button.clicked.connect(lambda _=False, s=step: self._change_prime_time(s))
+            button.clicked.connect(lambda _=False, s=step: self._change('mql.prime-time', s))
 
         released = INI_FILE.find('MQL', 'PUMP_RELEASED') == '1'
         self.locked_label.setVisible(not released)
+
+    # ---------- Siemens panel: knobs = overrides, VOL and PRE keys = base values ----------
+    VOLUME_STEP = 10    # ml/h per press
+    PRIME_STEP = 0.5    # s per press
+
+    def _setup_panel(self):
+        comp = hal.getComponent()
+        self.knobs_active = comp.addPin('mql-knobs-active', 'bit', 'in')
+        self.volume_factor = comp.addPin('mql-volume-factor', 'float', 'in')
+        self.preflow_factor = comp.addPin('mql-preflow-factor', 'float', 'in')
+        for pin in (self.knobs_active, self.volume_factor, self.preflow_factor):
+            pin.valueChanged.connect(lambda _: self._show_knobs())
+        self._key_pins = []
+        for name, setting, step in (('mql-volume-steps', 'mql.volume-manual', self.VOLUME_STEP),
+                                    ('mql-preflow-steps', 'mql.prime-time', self.PRIME_STEP)):
+            pin = comp.addPin(name, 's32', 'in')
+            pin.valueChanged.connect(self._key_steps(setting, step))
+            self._key_pins.append(pin)
+
+    def _key_steps(self, setting, step):
+        """panel-mux counts the presses, so none is lost when the page is slow"""
+        seen = [0]
+
+        def update(count):
+            self._change(setting, (count - seen[0]) * step)
+            seen[0] = count
+        return update
+
+    def _show_knobs(self):
+        """Once the panel is there its knob sets the override and the slider only shows it"""
+        active = self.knobs_active.value
+        for widget in (self.mql_override, self.override_50, self.override_100, self.override_150):
+            widget.setEnabled(not active)
+        if active:
+            self.mql_override.setValue(int(round(self.volume_factor.value * 100)))
+            self.label_override.setText('OVERRIDE (KNOB ON THE PANEL)')
+            self.label_prime.setText(f'PRIMING TIME (KNOB {self.preflow_factor.value * 100:.0f} %)')
 
     # ---------- calibration: weigh what a counted number of revolutions delivers ----------
     MIN_TURNS = 20  # a shorter run is too inaccurate
@@ -137,8 +175,8 @@ class UserTab(QWidget):
         getPlugin('persistent_data_manager').terminate()
 
     @staticmethod
-    def _change_prime_time(step):
-        setting = getSetting('mql.prime-time')
+    def _change(name, step):
+        setting = getSetting(name)
         if setting is not None:
             setting.setValue(0.0 if step is None else setting.clampValue(setting.getValue() + step))
 
