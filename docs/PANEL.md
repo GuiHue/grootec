@@ -1,6 +1,6 @@
 # Siemens panel next to the WHB pendant
 
-State: Dec 25, 2026. Key map and concept only. Nothing is wired in HAL yet and nothing was tried on the panel.
+State: Dec 25, 2026. Key map and concept, with Guido's decisions of Dec 25. Nothing is wired in HAL yet and nothing was tried on the panel.
 
 Panel: Siemens 6FC5103-0AD03-0AA0 (machine control panel of a SINUMERIK 840C), connected through the
 [EtherCAT-CNC-HMI](https://github.com/GuiHue/EtherCAT-CNC-HMI) boards. In `lib/ethercat-conf.xml` it is slave 15,
@@ -27,9 +27,9 @@ Position is row / column within the block, from the top left.
 | Pos | Pin | Symbol | Siemens name | Meaning at Siemens | Proposal for groot |
 |---|---|---|---|---|---|
 | 1/1 | in-1 | zigzag above a wave | JOG | manual mode | manual mode, +/- keys move while held |
-| 1/2 | in-2 | arrow back onto a contour | REPOS | return to the contour after an interruption | **no equivalent in LinuxCNC 2.9**, free |
-| 1/3 | in-3 | arrow onto a reference mark | REF POINT | approach the reference point | free, homing is on HOME (in-41) |
-| 2/1 | in-4 | diamond with a dot in the program frame | TEACH IN | store positions as a program | no equivalent, free |
+| 1/2 | in-2 | arrow back onto a contour | REPOS | return to the contour after an interruption | no equivalent in LinuxCNC 2.9, shows a message (4.6) |
+| 1/3 | in-3 | arrow onto a reference mark | REF POINT | approach the reference point | no function, shows a message (4.6). Homing is on HOME (in-41) |
+| 2/1 | in-4 | diamond with a dot in the program frame | TEACH IN | store positions as a program | no function, shows a message (4.6) |
 | 2/2 | in-5 | arrow to a stop, `[.]` | INC VAR | increment of any size | increment from the INI, for example 0.05 mm |
 | 2/3 | in-6 | arrow to a stop, 1 | INC 1 | 1 increment | 0.001 mm |
 | 3/1 | in-7 | hand in the program frame | MDA | run single typed blocks | MDI mode |
@@ -54,7 +54,7 @@ The meanings are from the Siemens
 | in-17 | MEASURE TOOL | `tool_touch_off.ngc` |
 | in-18 | RELEASE TOOL | drawbar, only through the lock in `lib/atc.hal` |
 | in-19 | M6 | remapped M6, needs a tool number from somewhere |
-| in-20, in-21, in-22 | STORE TOOL, GET TOOL, OPEN TC | **belong to the carousel, which is off.** Free until decided |
+| in-20, in-21, in-22 | STORE TOOL, GET TOOL, OPEN TC | belonged to the carousel. **No function, shows a message** (4.6) |
 | in-23, in-24 | AIR, MQL | mist / flood, `mql.comp` (PR 24) |
 | in-25 | VAC | M171 / M172 |
 | in-26, in-28 | PRE - / PRE + | pre-flow, nothing yet |
@@ -67,7 +67,7 @@ The meanings are from the Siemens
 | Pin | Label | What exists in the config |
 |---|---|---|
 | in-32, in-33, in-34 | X, Y, Z | axis for the panel wheel and the +/- keys |
-| in-35 | blank, below X | proposal: axis A, otherwise A cannot be jogged from the panel |
+| in-35 | blank, below X | axis A |
 | in-36 | ZERO | `G10 L20 P0` for the selected axis |
 | in-37 | PROBE Z | macro missing, also on the pendant |
 | in-38 | POS TC | `go_to_mtc.ngc` |
@@ -85,7 +85,7 @@ The meanings are from the Siemens
 |---|---|
 | in-47 / in-48 | spindle stop / start |
 | in-49 / in-50 | feed stop / start |
-| in-51, in-52, in-53, in-54 | key switch: left (1), top (2), right (3), bottom (0) |
+| in-51, in-52, in-53, in-54 | key switch: left (1), top (2), right (3), bottom (0). Locks nothing |
 | in-55 to in-58 | spindle override switch |
 | in-59 to in-63 | feed override switch |
 | in-64 | terminal for the E-stop button of the original panel. Not a safety input |
@@ -187,6 +187,10 @@ stands at 100 %. One notch up must not turn 60 into 105 %.
 | Feed switch at 0 % | acts at once |
 | Spindle | takes over only at the current value, in both directions, because a sudden drop in speed can break a tool |
 | Start, machine off | value follows the switch |
+| Rapids | the feed switch also limits rapids, at most 100 %, with the same rules as for feed |
+
+- Feed and rapid are followed separately. If the rapid slider in Probe Basic stands at 25 %, turning the feed switch up
+  does not raise it before the switch has reached 25 %.
 
 - The value can thus never rise by more than one notch at a time.
 - Changes are ramped (feed 100 %/s up, spindle 20 %/s; feed down without a ramp).
@@ -197,6 +201,15 @@ stands at 100 %. One notch up must not turn 60 into 105 %.
   works relative to `halui.*-override.value` and checks the result, instead of `direct-value` as in the linked example.
 - The pendant's +/- keys go through the component too: `halui.feed-override.scale` is one pin for both.
 
+### 4.6 Message for keys without a function
+
+Keys without a function must not be silent. Pressing one shows a message such as "GET TOOL: no function on this machine",
+in Probe Basic and in AXIS. This applies to STORE TOOL, GET TOOL, OPEN TC, and also to REPOS, TEACH IN and REF POINT.
+
+It uses the stock realtime component `message`: its text goes to the LinuxCNC error channel (`emc/motion/motion.c`), which
+Probe Basic polls every 200 ms. No change to the GUI is needed, and unlike an MDI command it does not touch a running
+program. Read in the source, not tried. It comes as an error message, the component has no other level.
+
 ## 5. Faults that must not move anything
 
 | Fault | Effect without protection | Protection |
@@ -204,7 +217,7 @@ stands at 100 %. One notch up must not turn 60 into 105 %.
 | Bus not up yet | all inputs 0 = all keys pressed, START too | keys count only with `slave-oper`, after 200 ms, and only after each key was seen released |
 | Bus lost while a direction key is held | last value stays, axis keeps moving | `slave-oper` low releases all keys at once |
 | Panel restarts | firmware counts the wheel from 0 again: one large jump | take a new reference after every loss, drop implausible steps |
-| Ribbon cable off | no key works, feed reads 85 % | the key switch must show exactly one position, otherwise hold the override |
+| Ribbon cable off | no key works, feed reads 85 % | the key switch must show exactly one position, otherwise hold the override. The switch has no other use |
 | Several keys at once | unclear request | more than 3 keys: ignore all except RESET and STOP |
 
 Neither the panel nor the pendant replaces the wired E-stop. The spindle keys only request, the locks in `lib/spindle.hal`
@@ -218,16 +231,16 @@ and `lib/atc.hal` stay as they are.
 - **The pendant wheel can abort a running macro.** Each click in STEP or CONT requests manual mode. During a program
   LinuxCNC refuses that. During an MDI command (tool measurement, POS TC, SAFE Z) it accepts it and aborts the command.
   Read in the source, not tried. Fix in the same step: pass the mode request on only while the interpreter is idle.
-- **Feed override does not act on rapids.** At 0 % on the switch a G0 still runs. At Siemens the switch also limits rapids (to
-  100 % at most).
+- **Feed override does not act on rapids.** Without the link from 4.5 a G0 still runs at 0 % on the switch.
+  The switch therefore drives both overrides, as at Siemens.
 
-## 7. Open decisions
+## 7. Decided by Guido (Dec 25, 2026)
 
-1. Should the feed switch also limit rapids? Proposal: yes. In November 2022 the link was removed on purpose
-   (`archive/lib/post_console.hal`), the reason is not noted.
-2. What do STORE TOOL, GET TOOL and OPEN TC do without the carousel?
-3. What does the key switch lock? Proposal: position 0 locks everything except STOP and RESET.
-4. Is the blank key below X the A axis?
+1. The feed switch also limits rapids. The link was removed in November 2022 (`archive/lib/post_console.hal`), the reason is
+   not known.
+2. STORE TOOL, GET TOOL and OPEN TC have no function and show a message.
+3. The key switch locks nothing.
+4. The blank key below X is the A axis.
 
 ## 8. First check on the panel
 
@@ -247,4 +260,4 @@ No motion needed, the machine stays off.
 2. Merge PR 23 and PR 24 first: both change the program gates, the feed hold and the MQL keys this needs.
 3. `panel_mux` with tests: random turns and presses on both devices, step size changes, bus loss, panel restart.
 4. Wire wheel, axis keys, program keys and overrides. Test in the simulation, then on the mill.
-5. Macro keys, MQL keys and LEDs.
+5. Macro keys, messages, MQL keys and LEDs.
