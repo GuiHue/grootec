@@ -240,6 +240,7 @@ Changes needed in PR 24 (`components/mql.comp`, MQL page), after its merge:
 - There is no override for `prime-time` yet.
 - **0 % on the Volume knob must not go unnoticed.** Volume 0 means "no fluid wanted" to `mql.comp`, so there is no pump fault
   and no pause, and the tool cuts dry. If fluid is requested and the knob alone makes it 0, show a message.
+  Proposal, not confirmed by Guido: message only, the knob still goes down to 0 so the fluid can be switched off on purpose.
 - Today each return from volume 0 counts as a new start and triggers the pre-flow. Start it on the request (M8, M88)
   instead, otherwise turning the knob through 0 squirts fluid at every pass.
 
