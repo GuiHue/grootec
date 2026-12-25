@@ -336,7 +336,7 @@ def test_way_around():
     run("o<laser_hood> call [0]")
     if ALONG_Y:
         tool(301, 60, 6)
-        run("G53 G0 X430 Y1160")
+        run("G53 G0 X430 Y1180")
         check("beside the hood of the rack at Z0", not get("sim.laser.crash"))
         run("G53 G0 Z-60")
         check("the simulation notices the rack", bool(get("sim.laser.crash")))

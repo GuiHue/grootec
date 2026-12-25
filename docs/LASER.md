@@ -21,7 +21,7 @@ it in X and is lowered in Z. `BEAM_ALONG_Y = 0` turns this by 90 degrees (beam a
   rack, they only keep to these two numbers. Allow for the largest width of the spindle, not only for the tool.
 * Needed from the beam to the spindle axis: entry side half the diameter + 17 mm, other side half the diameter
   + 3 mm. For 60 mm that is 47 and 33 mm.
-* The middle of the gap is 104 mm in front of the tools in the rack. The spindle (110 mm) then has 3 mm to the closed
+* The middle of the gap is 120.5 mm in front of the tools in the rack. The spindle (110 mm) then has 19.5 mm to the closed
   hood of the rack, at any height, so tools of any length can be measured from both sides. The macros move in Y only
   at Z0. **The hood of the rack must not swing while a tool is measured** (`laser-measuring` in `lib/laser.hal`). There is no
   interlock yet, because the rack has no outputs yet.
