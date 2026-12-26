@@ -50,7 +50,7 @@ QtPyVCP loads exactly one `POSTGUI_HALFILE`; further files must be sourced from 
 | Position display, timer, probe light, spindle speed, manual tool change dialog | connected, dialog not tested |
 | Spindle load bar | back, 100 % = 7.5 A (was 5.5 A in the old file, the motor is rated 7.5 A) |
 | Status page with E-stop, temperatures, sensors, drive alarms | back, extended |
-| MQL page and dosing | separate pull request |
+| MQL page and dosing | prepared, not commissioned, see docs/MQL.md |
 | Siemens panel: start, stop, pause, feed and rapid knobs, lights | **open**, keys not mapped |
 | Tower lights | **open**, no output assigned |
 | Pendant probe-Z | **open**, macro never existed |
