@@ -70,9 +70,13 @@ known. Needed once, and again after a new tube or another fluid.
 1. FILL HOSE until fluid leaves the nozzle without bubbles. Air and MQL off.
 2. Empty, weighed cup under the nozzle. START: the pump turns `CALIBRATE_TURNS` (200) times, 2 min 15 s, and
    stops. STOP ends it early, at least 20 turns are needed. The turns are counted in HAL, up to standstill.
-3. Enter the weight of the fluid and its density. 0.92 g/ml is an assumption for oil, see the data sheet.
+3. Enter the weight of the fluid and its density. 1.0 g/ml is set, for SAMNOS AL
+   ([data sheet](https://www.upload.sorotec.de/doku/manuals/TDB-SAMNOS%20AL-DE.pdf): about 1 g/cm3 at 20 C).
 4. SAVE. `ml per revolution = weight / density / turns` is active at once and stored in
    `.vcp_persistent_data.pickle`. From then on `[MQL]ML_PER_REV` no longer counts, it is only the start value.
+
+SAMNOS AL must not get cold: store above 10 C, below 3 C it flocculates for good (data sheet). That includes what
+is left in tank and hose in an unheated workshop.
 
 It does not start while M7, M8 or a program is on, and stops when one of them starts. The turns are commanded
 ones: a pump that loses steps gives a wrong result.
