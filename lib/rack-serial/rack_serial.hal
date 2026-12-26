@@ -1,0 +1,88 @@
+# Tool rack on the EL6001. Loaded by no ini file yet, see docs/RACK-SERIAL.md.
+# Needs the slave of lib/rack-serial/el6001.xml in ethercat-conf.xml and once:
+#   sudo halcompile --install components/rack_link.comp
+
+loadrt  rack_link
+# Belongs between lcec.read-all and lcec.write-all. Position 2 is right after read-all if that is the first function.
+addf    rack-link               servo-thread    2
+
+# --- terminal ---
+net     rack-ser-slave-oper           lcec.0.rack.slave-oper           => rack-link.slave-oper
+net     rack-ser-transmit-accepted    lcec.0.rack.transmit-accepted    => rack-link.transmit-accepted
+net     rack-ser-receive-request      lcec.0.rack.receive-request      => rack-link.receive-request
+net     rack-ser-init-accepted        lcec.0.rack.init-accepted        => rack-link.init-accepted
+net     rack-ser-parity-error         lcec.0.rack.parity-error         => rack-link.parity-error
+net     rack-ser-framing-error        lcec.0.rack.framing-error        => rack-link.framing-error
+net     rack-ser-overrun-error        lcec.0.rack.overrun-error        => rack-link.overrun-error
+net     rack-ser-in-length            lcec.0.rack.in-length            => rack-link.in-length
+net     rack-ser-in-data-00           lcec.0.rack.in-data-00           => rack-link.in-data-00
+net     rack-ser-in-data-01           lcec.0.rack.in-data-01           => rack-link.in-data-01
+net     rack-ser-in-data-02           lcec.0.rack.in-data-02           => rack-link.in-data-02
+net     rack-ser-in-data-03           lcec.0.rack.in-data-03           => rack-link.in-data-03
+net     rack-ser-in-data-04           lcec.0.rack.in-data-04           => rack-link.in-data-04
+net     rack-ser-in-data-05           lcec.0.rack.in-data-05           => rack-link.in-data-05
+net     rack-ser-in-data-06           lcec.0.rack.in-data-06           => rack-link.in-data-06
+net     rack-ser-in-data-07           lcec.0.rack.in-data-07           => rack-link.in-data-07
+net     rack-ser-in-data-08           lcec.0.rack.in-data-08           => rack-link.in-data-08
+net     rack-ser-in-data-09           lcec.0.rack.in-data-09           => rack-link.in-data-09
+net     rack-ser-in-data-10           lcec.0.rack.in-data-10           => rack-link.in-data-10
+net     rack-ser-in-data-11           lcec.0.rack.in-data-11           => rack-link.in-data-11
+net     rack-ser-in-data-12           lcec.0.rack.in-data-12           => rack-link.in-data-12
+net     rack-ser-in-data-13           lcec.0.rack.in-data-13           => rack-link.in-data-13
+net     rack-ser-in-data-14           lcec.0.rack.in-data-14           => rack-link.in-data-14
+net     rack-ser-in-data-15           lcec.0.rack.in-data-15           => rack-link.in-data-15
+net     rack-ser-in-data-16           lcec.0.rack.in-data-16           => rack-link.in-data-16
+net     rack-ser-in-data-17           lcec.0.rack.in-data-17           => rack-link.in-data-17
+net     rack-ser-in-data-18           lcec.0.rack.in-data-18           => rack-link.in-data-18
+net     rack-ser-in-data-19           lcec.0.rack.in-data-19           => rack-link.in-data-19
+net     rack-ser-in-data-20           lcec.0.rack.in-data-20           => rack-link.in-data-20
+net     rack-ser-in-data-21           lcec.0.rack.in-data-21           => rack-link.in-data-21
+net     rack-ser-transmit-request     rack-link.transmit-request       => lcec.0.rack.transmit-request
+net     rack-ser-receive-accepted     rack-link.receive-accepted       => lcec.0.rack.receive-accepted
+net     rack-ser-init-request         rack-link.init-request           => lcec.0.rack.init-request
+net     rack-ser-out-length           rack-link.out-length             => lcec.0.rack.out-length
+net     rack-ser-out-data-00          rack-link.out-data-00            => lcec.0.rack.out-data-00
+net     rack-ser-out-data-01          rack-link.out-data-01            => lcec.0.rack.out-data-01
+net     rack-ser-out-data-02          rack-link.out-data-02            => lcec.0.rack.out-data-02
+net     rack-ser-out-data-03          rack-link.out-data-03            => lcec.0.rack.out-data-03
+net     rack-ser-out-data-04          rack-link.out-data-04            => lcec.0.rack.out-data-04
+net     rack-ser-out-data-05          rack-link.out-data-05            => lcec.0.rack.out-data-05
+net     rack-ser-out-data-06          rack-link.out-data-06            => lcec.0.rack.out-data-06
+
+# --- places ---
+# Without a link occupied AND empty are FALSE. Always ask for the one that is needed.
+net     DI-RACK-link-ok         <= rack-link.link-ok
+net     DI-RACK-occupied-1      <= rack-link.occupied-0
+net     DI-RACK-empty-1         <= rack-link.empty-0
+net     DI-RACK-occupied-2      <= rack-link.occupied-1
+net     DI-RACK-empty-2         <= rack-link.empty-1
+net     DI-RACK-occupied-3      <= rack-link.occupied-2
+net     DI-RACK-empty-3         <= rack-link.empty-2
+net     DI-RACK-occupied-4      <= rack-link.occupied-3
+net     DI-RACK-empty-4         <= rack-link.empty-3
+net     DI-RACK-occupied-5      <= rack-link.occupied-4
+net     DI-RACK-empty-5         <= rack-link.empty-4
+net     DI-RACK-occupied-6      <= rack-link.occupied-5
+net     DI-RACK-empty-6         <= rack-link.empty-5
+net     DI-RACK-occupied-7      <= rack-link.occupied-6
+net     DI-RACK-empty-7         <= rack-link.empty-6
+net     DI-RACK-occupied-8      <= rack-link.occupied-7
+net     DI-RACK-empty-8         <= rack-link.empty-7
+
+# --- LEDs: green = tool there, red = place empty. The macros may use other signals later. ---
+net     DI-RACK-occupied-1      => rack-link.green-0
+net     DI-RACK-empty-1         => rack-link.red-0
+net     DI-RACK-occupied-2      => rack-link.green-1
+net     DI-RACK-empty-2         => rack-link.red-1
+net     DI-RACK-occupied-3      => rack-link.green-2
+net     DI-RACK-empty-3         => rack-link.red-2
+net     DI-RACK-occupied-4      => rack-link.green-3
+net     DI-RACK-empty-4         => rack-link.red-3
+net     DI-RACK-occupied-5      => rack-link.green-4
+net     DI-RACK-empty-5         => rack-link.red-4
+net     DI-RACK-occupied-6      => rack-link.green-5
+net     DI-RACK-empty-6         => rack-link.red-5
+net     DI-RACK-occupied-7      => rack-link.green-6
+net     DI-RACK-empty-7         => rack-link.red-6
+net     DI-RACK-occupied-8      => rack-link.green-7
+net     DI-RACK-empty-8         => rack-link.red-7

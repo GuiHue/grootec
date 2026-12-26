@@ -1,0 +1,77 @@
+<!-- Beckhoff EL6001 (RS232) for the tool rack. NOT part of ethercat-conf.xml yet: copy it there as a slave of the new
+     EK1100, with the right idx, once the terminal is fitted. Pins are used by lib/rack-serial/rack_serial.hal.
+     Generic instead of type="EL6001": that driver hands the bytes to a /dev file, so a program outside of realtime would
+     have to read the sensors. Here components/rack_link.comp does it in the servo thread.
+     The terminal comes from the factory with RTS/CTS on. Without those wires it would never send. -->
+<slave idx="99" type="generic" vid="00000002" pid="17713052" configPdos="true" name="rack">
+  <sdoConfig idx="8000" subIdx="1"><sdoDataRaw data="00"/></sdoConfig>    <!-- RTS/CTS off -->
+  <sdoConfig idx="8000" subIdx="11"><sdoDataRaw data="08"/></sdoConfig>   <!-- 38400 baud, BAUD in firmware/rack_link -->
+  <sdoConfig idx="8000" subIdx="15"><sdoDataRaw data="03"/></sdoConfig>   <!-- 8N1 -->
+  <syncManager idx="2" dir="out">
+    <pdo idx="1604">
+      <pdoEntry idx="7000" subIdx="01" bitLen="1" halPin="transmit-request" halType="bit"/>
+      <pdoEntry idx="7000" subIdx="02" bitLen="1" halPin="receive-accepted" halType="bit"/>
+      <pdoEntry idx="7000" subIdx="03" bitLen="1" halPin="init-request" halType="bit"/>
+      <pdoEntry idx="7000" subIdx="04" bitLen="1"/>   <!-- send continuous, unused -->
+      <pdoEntry idx="0000" subIdx="00" bitLen="4"/>
+      <pdoEntry idx="7000" subIdx="09" bitLen="8" halPin="out-length" halType="u32"/>
+      <pdoEntry idx="7000" subIdx="11" bitLen="8" halPin="out-data-00" halType="u32"/>
+      <pdoEntry idx="7000" subIdx="12" bitLen="8" halPin="out-data-01" halType="u32"/>
+      <pdoEntry idx="7000" subIdx="13" bitLen="8" halPin="out-data-02" halType="u32"/>
+      <pdoEntry idx="7000" subIdx="14" bitLen="8" halPin="out-data-03" halType="u32"/>
+      <pdoEntry idx="7000" subIdx="15" bitLen="8" halPin="out-data-04" halType="u32"/>
+      <pdoEntry idx="7000" subIdx="16" bitLen="8" halPin="out-data-05" halType="u32"/>
+      <pdoEntry idx="7000" subIdx="17" bitLen="8" halPin="out-data-06" halType="u32"/>
+      <pdoEntry idx="7000" subIdx="18" bitLen="8"/>
+      <pdoEntry idx="7000" subIdx="19" bitLen="8"/>
+      <pdoEntry idx="7000" subIdx="1a" bitLen="8"/>
+      <pdoEntry idx="7000" subIdx="1b" bitLen="8"/>
+      <pdoEntry idx="7000" subIdx="1c" bitLen="8"/>
+      <pdoEntry idx="7000" subIdx="1d" bitLen="8"/>
+      <pdoEntry idx="7000" subIdx="1e" bitLen="8"/>
+      <pdoEntry idx="7000" subIdx="1f" bitLen="8"/>
+      <pdoEntry idx="7000" subIdx="20" bitLen="8"/>
+      <pdoEntry idx="7000" subIdx="21" bitLen="8"/>
+      <pdoEntry idx="7000" subIdx="22" bitLen="8"/>
+      <pdoEntry idx="7000" subIdx="23" bitLen="8"/>
+      <pdoEntry idx="7000" subIdx="24" bitLen="8"/>
+      <pdoEntry idx="7000" subIdx="25" bitLen="8"/>
+      <pdoEntry idx="7000" subIdx="26" bitLen="8"/>
+    </pdo>
+  </syncManager>
+  <syncManager idx="3" dir="in">
+    <pdo idx="1a04">
+      <pdoEntry idx="6000" subIdx="01" bitLen="1" halPin="transmit-accepted" halType="bit"/>
+      <pdoEntry idx="6000" subIdx="02" bitLen="1" halPin="receive-request" halType="bit"/>
+      <pdoEntry idx="6000" subIdx="03" bitLen="1" halPin="init-accepted" halType="bit"/>
+      <pdoEntry idx="6000" subIdx="04" bitLen="1"/>   <!-- buffer full -->
+      <pdoEntry idx="6000" subIdx="05" bitLen="1" halPin="parity-error" halType="bit"/>
+      <pdoEntry idx="6000" subIdx="06" bitLen="1" halPin="framing-error" halType="bit"/>
+      <pdoEntry idx="6000" subIdx="07" bitLen="1" halPin="overrun-error" halType="bit"/>
+      <pdoEntry idx="0000" subIdx="00" bitLen="1"/>
+      <pdoEntry idx="6000" subIdx="09" bitLen="8" halPin="in-length" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="11" bitLen="8" halPin="in-data-00" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="12" bitLen="8" halPin="in-data-01" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="13" bitLen="8" halPin="in-data-02" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="14" bitLen="8" halPin="in-data-03" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="15" bitLen="8" halPin="in-data-04" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="16" bitLen="8" halPin="in-data-05" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="17" bitLen="8" halPin="in-data-06" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="18" bitLen="8" halPin="in-data-07" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="19" bitLen="8" halPin="in-data-08" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="1a" bitLen="8" halPin="in-data-09" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="1b" bitLen="8" halPin="in-data-10" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="1c" bitLen="8" halPin="in-data-11" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="1d" bitLen="8" halPin="in-data-12" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="1e" bitLen="8" halPin="in-data-13" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="1f" bitLen="8" halPin="in-data-14" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="20" bitLen="8" halPin="in-data-15" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="21" bitLen="8" halPin="in-data-16" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="22" bitLen="8" halPin="in-data-17" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="23" bitLen="8" halPin="in-data-18" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="24" bitLen="8" halPin="in-data-19" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="25" bitLen="8" halPin="in-data-20" halType="u32"/>
+      <pdoEntry idx="6000" subIdx="26" bitLen="8" halPin="in-data-21" halType="u32"/>
+    </pdo>
+  </syncManager>
+</slave>
