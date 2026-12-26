@@ -21,7 +21,7 @@ const uint32_t BAUD = 38400;          // same value in the EL6001: 0x8000:11 = 8
 const uint8_t PLACE_PIN[8] = {9, 8, 7, 6, 5, 4, 3, 2};   // sensor of place 1 to 8, HIGH = tool there
 const uint8_t LED_ENABLE = A0;        // 74HC595 OE, LOW = LEDs on, pulled up on the board
 const uint8_t LED_LATCH = 10;         // 74HC595 RCLK
-const uint8_t LED_DATA = 11;          // 74HC595 SER of the first chip (red)
+const uint8_t LED_DATA = 11;          // 74HC595 SER of U1
 const uint8_t LED_CLOCK = 12;         // 74HC595 SRCLK
 
 const uint8_t DEBOUNCE_MS = 5;
@@ -46,10 +46,21 @@ uint8_t crc8(const uint8_t *data, uint8_t len) {
   return crc;
 }
 
+// One 74HC595 drives four places, U1 places 1 to 4, U2 places 5 to 8. The highest place is on QA (red) and QB (green),
+// the lowest on QG and QH, as the terminals sit on the board.
+uint8_t fourPlaces(uint8_t r, uint8_t g) {
+  uint8_t out = 0;
+  for (uint8_t i = 0; i < 4; i++) {
+    if (r & (1 << i)) out |= 1 << (6 - 2 * i);
+    if (g & (1 << i)) out |= 1 << (7 - 2 * i);
+  }
+  return out;
+}
+
 void showLeds(uint8_t r, uint8_t g) {
   digitalWrite(LED_LATCH, LOW);
-  shiftOut(LED_DATA, LED_CLOCK, MSBFIRST, g);   // passes through into the second chip
-  shiftOut(LED_DATA, LED_CLOCK, MSBFIRST, r);
+  shiftOut(LED_DATA, LED_CLOCK, MSBFIRST, fourPlaces(r >> 4, g >> 4));   // passes through into U2
+  shiftOut(LED_DATA, LED_CLOCK, MSBFIRST, fourPlaces(r, g));             // stays in U1
   digitalWrite(LED_LATCH, HIGH);
 }
 

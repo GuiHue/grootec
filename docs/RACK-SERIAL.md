@@ -52,8 +52,9 @@ The EL6001 comes **with RTS/CTS switched on** and then waits for wires that do n
 | 1 | rack sends | EL6001 contact 5 (RxD) |
 | 2 | rack receives | EL6001 contact 1 (TxD) |
 | 3 | signal ground | EL6001 contact 3 (GND) |
-| 4, 5 | Z1, Z2 cylinder | EL1008 |
-| 6, 7 | HL, HR hood arms | EL1008 |
+| 4 | HR hood arm right | EL1008 |
+| 5, 6 | Z1, Z2 cylinder | EL1008 |
+| 7 | HL hood arm left | EL1008 |
 | 9, 10, 11 | 0 V | 0 V |
 | 14, 15 | +24 V | +24 V, fused |
 | 8, 12, 13 | free | |

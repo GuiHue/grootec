@@ -24,7 +24,12 @@ static void show(void) {
     int now = oe ? 0 : latched;
     if (now == shown) return;
     shown = now;
-    printf("L %02x %02x\n", now & 0xFF, now >> 8);
+    /* LEDs on U1 QA..QH, then U2 QA..QH, as in the net list of the board */
+    static const char *net[16] = {"R4", "G4", "R3", "G3", "R2", "G2", "R1", "G1", "R8", "G8", "R7", "G7", "R6", "G6", "R5", "G5"};
+    int red = 0, green = 0;
+    for (int i = 0; i < 16; i++)
+        if (now >> i & 1) *(net[i][0] == 'R' ? &red : &green) |= 1 << (net[i][1] - '1');
+    printf("L %02x %02x\n", red, green);
     fflush(stdout);
 }
 static void on_oe(struct avr_irq_t *i, uint32_t v, void *p) { oe = v; show(); }
