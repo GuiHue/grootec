@@ -1,0 +1,151 @@
+component rack_chain "Tool rack on four digital channels: shift registers on the rack's board, clocked by HAL";
+
+description """
+Three outputs (clock, data, latch) and one input (back) carry 8 place sensors and 8 red LEDs.
+
+On the board: data -> 74HC595 (red LEDs) -> 74HC165 (sensors) -> back. All signals 24 V, HIGH = 1.
+One frame is a LOW pulse on 'latch' and 24 clocks. The pulse loads the sensors and shows the LED bits of the last frame.
+
+    sent:      marker (8)     filler (8)         red LEDs (8), place 8 first
+    received:  sensors (8),   red LEDs of the    marker of this frame (8)
+               place 8 first  last frame (8)
+
+A frame counts only if the LED bits and the marker come back. The marker changes in every frame, so a broken wire, a
+stuck chip, a lost or extra clock and missing 24 V are all noticed. A latch that does not load shows as the filler
+in the place of the sensors, and the filler is inverted from frame to frame.
+
+Without a link 'occupied-N' and 'empty-N' are BOTH FALSE. Never conclude 'empty' from 'not occupied'.
+A broken wire between a sensor and the board reads as 'empty', as with direct wiring.
+See docs/RACK-CHAIN.md.
+""";
+
+author "groot mill";
+license "GPL";
+option singleton yes;
+
+pin in bit enable = 1 "FALSE: outputs off, no link. Connect to the slave-oper pins of the terminals";
+pin in bit back "input terminal";
+pin out bit clock;
+pin out bit data;
+pin out bit latch;
+
+pin in s32 active "place with the red LED, 1 to 8, 0 = none";
+pin out bit occupied_#[8] "link up and the sensor of place #+1 sees a tool";
+pin out bit empty_#[8] "link up and the sensor of place #+1 sees no tool";
+pin out bit link_ok = 0;
+
+pin out u32 frames "good frames";
+pin out u32 bad_frames;
+pin out u32 link_losses "how often link-ok went from TRUE to FALSE";
+
+param rw u32 low_ms = 4 "clock LOW, also both halves of the latch pulse";
+param rw u32 high_ms = 4 "clock HIGH. low-ms + high-ms must exceed input filter (EL1008: 3 ms) plus 3 servo cycles";
+param rw u32 max_bad = 2 "link-ok goes FALSE after this many bad frames in a row";
+
+variable int step = -1;
+variable int wait_ns;
+variable rtapi_u32 out;
+variable rtapi_u32 in;
+variable int red_now;
+variable int red_before = -1;
+variable int count;
+variable int filler_before = -1;
+variable int filler_hits;
+variable int bad_row;
+variable int last_places = -1;
+
+function _ fp;
+;;
+
+#define BITS 24
+
+FUNCTION(_) {
+    int i, places, red, marker, ok;
+
+    if (!enable) {
+        clock = 0;
+        data = 0;
+        latch = 0;
+        step = -1;
+        wait_ns = 0;
+        red_before = filler_before = last_places = -1;
+        filler_hits = 0;
+        if (link_ok) link_losses++;
+        link_ok = 0;
+        for (i = 0; i < 8; i++) occupied(i) = empty(i) = 0;
+        return;
+    }
+
+    wait_ns -= period;
+    if (wait_ns > 0) return;
+
+    // step -1: latch LOW. 0: latch HIGH. Then per bit: odd = data out, clock LOW; even = read, clock HIGH.
+    if (step == -1) {
+        clock = 0;
+        latch = 0;
+        wait_ns = (low_ms + high_ms) * 1000000;
+        step = 0;
+        return;
+    }
+    if (step == 0) {
+        latch = 1;
+        count = (count + 1) & 0x0F;
+        red_now = active >= 1 && active <= 8 ? 1 << (active - 1) : 0;
+        marker = count << 4 | (~count & 0x0F);
+        out = marker << 16 | (count & 1 ? 0x5A : 0xA5) << 8 | red_now;
+        in = 0;
+        wait_ns = high_ms * 1000000;
+        step = 1;
+        return;
+    }
+    if (step & 1) {
+        if (step < 2 * BITS) {
+            clock = 0;
+            data = (out >> (BITS - 1 - step / 2)) & 1;
+            wait_ns = low_ms * 1000000;
+            step++;
+            return;
+        }
+    } else {
+        in = in << 1 | (back ? 1 : 0);
+        clock = 1;
+        wait_ns = high_ms * 1000000;
+        step++;
+        return;
+    }
+
+    // ---- frame complete ----
+    places = in >> 16 & 0xFF;
+    red = in >> 8 & 0xFF;
+    ok = (in & 0xFF) == (out >> 16 & 0xFF) && (red_before < 0 || red == red_before);
+    filler_hits = places == filler_before ? filler_hits + 1 : 0;
+    if (filler_hits >= 2) ok = 0;
+    filler_before = out >> 8 & 0xFF;
+    red_before = red_now;
+
+    if (ok) {
+        frames++;
+        bad_row = 0;
+        if (last_places >= 0) {
+            // a place changes only when two frames in a row agree on it
+            for (i = 0; i < 8; i++) {
+                if (((places ^ last_places) >> i) & 1) continue;
+                occupied(i) = (places >> i) & 1;
+                empty(i) = !occupied(i);
+            }
+            link_ok = 1;
+        }
+        last_places = places;
+    } else {
+        bad_frames++;
+        bad_row++;
+        last_places = -1;
+        if (bad_row >= (int)max_bad || filler_hits >= 2) {
+            if (link_ok) link_losses++;
+            link_ok = 0;
+            for (i = 0; i < 8; i++) occupied(i) = empty(i) = 0;
+        }
+    }
+    step = -1;
+    wait_ns = 0;
+}
