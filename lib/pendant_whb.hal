@@ -61,8 +61,9 @@ net pdnt.program.stop whb.halui.program.stop or.program-stop.in1
 # machine mode related signals
 # changed to allow multiple paths to request auto
 net pdnt.mode.auto whb.halui.mode.auto or.auto.in1
-net pdnt.mode.manual whb.halui.mode.manual halui.mode.manual
-net pdnt.mode.mdi whb.halui.mode.mdi halui.mode.mdi
+# every wheel click asks for manual mode. LinuxCNC would abort a running MDI command, panel-mux waits for its end.
+net pdnt.mode.manual whb.halui.mode.manual panel-mux.whb-manual
+net pdnt.mode.mdi whb.halui.mode.mdi or.mdi.in1
 net pdnt.mode.joint whb.halui.mode.joint halui.mode.joint
 #net pdnt.mode.teleop whb.halui.mode.teleop halui.mode.teleop
 net pdnt.mode.is-auto halui.mode.is-auto whb.halui.mode.is-auto
@@ -93,56 +94,29 @@ net axis-select-z whb.halui.axis.z.select
 net axis-select-a whb.halui.axis.a.select 
 
 
-#net pdnt.axis.x.jog-scale whb.axis.x.jog-scale axis.x.jog-scale
-#net pdnt.axis.y.jog-scale whb.axis.y.jog-scale axis.y.jog-scale
-#net pdnt.axis.z.jog-scale whb.axis.z.jog-scale axis.z.jog-scale
-#net pdnt.axis.a.jog-scale whb.axis.a.jog-scale axis.a.jog-scale
+# whb-wheel drops the clicks the pendant saved up in MPG mode, see components/whb_wheel.comp
+# panel-mux joins them with the wheel and the direction keys of the panel. The way to the axes is in lib/panel.hal.
+net pdnt.mpg-mode whb.halui.feed.selected-mpg-feed whb-wheel.mpg
 
-# Using an additonal ilowpass makes this substantially smoother! - recommended addition over original setup
-setp ilowpass.x.enc-smooth.scale 2000
-setp ilowpass.x.enc-smooth.gain  0.05
-setp ilowpass.y.enc-smooth.scale 2000
-setp ilowpass.y.enc-smooth.gain  0.05
-setp ilowpass.z.enc-smooth.scale 2000
-setp ilowpass.z.enc-smooth.gain  0.05
-setp ilowpass.a.enc-smooth.scale 2000
-setp ilowpass.a.enc-smooth.gain  0.05
-setp scale.xjog.gain               0.0005
-setp scale.yjog.gain               0.0005
-setp scale.zjog.gain               0.0005
-setp scale.ajog.gain               0.0005
+net pdnt.axis.x.jog-counts-raw  whb.axis.x.jog-counts  whb-wheel.counts-in-0
+net pdnt.axis.x.jog-counts  whb-wheel.counts-0  panel-mux.whb-counts-0
+net pdnt.axis.x.jog-scale  whb.axis.x.jog-scale  panel-mux.whb-scale-0
+net pdnt.axis.x.jog-enable  whb.axis.x.jog-enable  panel-mux.whb-enable-0
 
-net pdnt.axis.x.jog-counts  ilowpass.x.enc-smooth.in    whb.axis.x.jog-counts 
-net ilowpass-enc-x ilowpass.x.enc-smooth.out axis.x.jog-counts
-net pdnt.axis.y.jog-counts  ilowpass.y.enc-smooth.in    whb.axis.y.jog-counts 
-net ilowpass-enc-y ilowpass.y.enc-smooth.out axis.y.jog-counts
-net pdnt.axis.z.jog-counts  ilowpass.z.enc-smooth.in    whb.axis.z.jog-counts 
-net ilowpass-enc-z ilowpass.z.enc-smooth.out axis.z.jog-counts
-net pdnt.axis.a.jog-counts  ilowpass.a.enc-smooth.in    whb.axis.a.jog-counts 
-net ilowpass-enc-a ilowpass.a.enc-smooth.out axis.a.jog-counts
+net pdnt.axis.y.jog-counts-raw  whb.axis.y.jog-counts  whb-wheel.counts-in-1
+net pdnt.axis.y.jog-counts  whb-wheel.counts-1  panel-mux.whb-counts-1
+net pdnt.axis.y.jog-scale  whb.axis.y.jog-scale  panel-mux.whb-scale-1
+net pdnt.axis.y.jog-enable  whb.axis.y.jog-enable  panel-mux.whb-enable-1
 
+net pdnt.axis.z.jog-counts-raw  whb.axis.z.jog-counts  whb-wheel.counts-in-2
+net pdnt.axis.z.jog-counts  whb-wheel.counts-2  panel-mux.whb-counts-2
+net pdnt.axis.z.jog-scale  whb.axis.z.jog-scale  panel-mux.whb-scale-2
+net pdnt.axis.z.jog-enable  whb.axis.z.jog-enable  panel-mux.whb-enable-2
 
-net pdnt.axis.x.jog-enable whb.axis.x.jog-enable axis.x.jog-enable
-net pdnt.axis.y.jog-enable whb.axis.y.jog-enable axis.y.jog-enable
-net pdnt.axis.z.jog-enable whb.axis.z.jog-enable axis.z.jog-enable
-net pdnt.axis.a.jog-enable whb.axis.a.jog-enable axis.a.jog-enable
-
-net pdnt.axis.x.jog-vel-mode whb.axis.x.jog-vel-mode axis.x.jog-vel-mode
-net pdnt.axis.y.jog-vel-mode whb.axis.y.jog-vel-mode axis.y.jog-vel-mode
-net pdnt.axis.z.jog-vel-mode whb.axis.z.jog-vel-mode axis.z.jog-vel-mode
-net pdnt.axis.a.jog-vel-mode whb.axis.a.jog-vel-mode axis.a.jog-vel-mode
-
-net pdnt.axis.x.jog-scale whb.axis.x.jog-scale scale.xjog.in
-net pdnt.axis.x.jog-scale-scale scale.xjog.out axis.x.jog-scale
-
-net pdnt.axis.y.jog-scale whb.axis.y.jog-scale scale.yjog.in
-net pdnt.axis.y.jog-scale-scale scale.yjog.out axis.y.jog-scale
-
-net pdnt.axis.z.jog-scale whb.axis.z.jog-scale scale.zjog.in
-net pdnt.axis.z.jog-scale-scale scale.zjog.out axis.z.jog-scale
-
-net pdnt.axis.a.jog-scale whb.axis.a.jog-scale scale.ajog.in
-net pdnt.axis.a.jog-scale-scale scale.ajog.out axis.a.jog-scale
+net pdnt.axis.a.jog-counts-raw  whb.axis.a.jog-counts  whb-wheel.counts-in-3
+net pdnt.axis.a.jog-counts  whb-wheel.counts-3  panel-mux.whb-counts-3
+net pdnt.axis.a.jog-scale  whb.axis.a.jog-scale  panel-mux.whb-scale-3
+net pdnt.axis.a.jog-enable  whb.axis.a.jog-enable  panel-mux.whb-enable-3
 
 
 ##############################################################################
@@ -171,12 +145,12 @@ net pdnt.macro-7 whb.button.macro-7 halui.mdi-command-07 # use MDI command from 
 
 # flood and mist toggle signals
 net pdnt.flood.is-on whb.halui.flood.is-on halui.flood.is-on #return signal is on or off
-net pdnt.flood.off whb.halui.flood.off halui.flood.off #reserved whb.button.macro-15
-net pdnt.flood.on whb.halui.flood.on halui.flood.on #reserved whb.button.macro-15
+net pdnt.flood.off whb.halui.flood.off or.flood-off.in1 #reserved whb.button.macro-15
+net pdnt.flood.on whb.halui.flood.on or.flood-on.in1 #reserved whb.button.macro-15
 
 net pdnt.mist.is-on whb.halui.mist.is-on halui.mist.is-on #return signal is on or off
-net pdnt.mist.off whb.halui.mist.off halui.mist.off #reserved whb.button.macro-16
-net pdnt.mist.on whb.halui.mist.on halui.mist.on #reserved whb.button.macro-16
+net pdnt.mist.off whb.halui.mist.off or.mist-off.in1 #reserved whb.button.macro-16
+net pdnt.mist.on whb.halui.mist.on or.mist-on.in1 #reserved whb.button.macro-16
 
 # default function button signals
 net pdnt.button.m-home whb.button.m-home halui.mdi-command-14 #halui.home-all # Homeing use built-in halui home all
@@ -190,8 +164,8 @@ net pdnt.button.probe-z whb.button.probe-z halui.mdi-command-08 # Probe-Z use MD
 #changed to consider signal train
 #net pdnt.spindle.is-on whb.halui.spindle.is-on spindle.0.on
 net spindle-enable whb.halui.spindle.is-on 
-net pdnt.spindle.start whb.halui.spindle.start halui.spindle.0.start    # toggled through s on/off button
-net pdnt.spindle.stop whb.halui.spindle.stop halui.spindle.0.stop       # toggled through s on/off button
+net pdnt.spindle.start whb.halui.spindle.start or.spindle-start.in1    # toggled through s on/off button
+net pdnt.spindle.stop whb.halui.spindle.stop or.spindle-stop.in1       # toggled through s on/off button
 net pdnt.spindle.forward whb.halui.spindle.forward halui.spindle.0.forward  # toggled through macro8! hardwired
 net pdnt.spindle.reverse whb.halui.spindle.reverse halui.spindle.0.reverse  # toggled through macro8! hardwired
 net pdnt.spindle.increase whb.halui.spindle.increase halui.spindle.0.increase # apparently this is on macro3
@@ -202,23 +176,23 @@ net pdnt.spindle-speed-abs whb.halui.spindle-speed-cmd spindle.0.speed-out-abs #
 ##############################################################################
 ##########  Feed/Spindle  Override                                  ##########
 ##############################################################################
-# changed: not poverwriting scale from postgui for poti
-# BE AWARE: Using the feed +- und spindle +- buttons will overwrite the feedrate, poti only governs when used again. this can lead to jumps!
-#net pdnt.spindle-override.scale whb.halui.spindle-override.scale halui.spindle.0.override.scale # needed for both spindle+/- and spindleoverride+/- button
+# The scale comes from the pendant again. It was left open for the panel poti, but that is not connected
+# (archive/lib/post_console.hal), so the scale was 0 and the four override keys did nothing.
+# The keys go through panel-mux: it releases the switch of the panel, so neither device makes a jump.
+net pdnt.spindle-override.scale whb.halui.spindle-override.scale panel-mux.whb-spindle-scale # needed for both spindle+/- and spindleoverride+/- button
 net pdnt.spindle.override.value halui.spindle.0.override.value whb.halui.spindle-override.value # GUI feed rate related signals
-net pdnt.spindle.override.increase whb.halui.spindle-override.increase halui.spindle.0.override.increase
-net pdnt.spindle.override.decrease whb.halui.spindle-override.decrease halui.spindle.0.override.decrease
+net pdnt.spindle.override.increase whb.halui.spindle-override.increase panel-mux.whb-spindle-up
+net pdnt.spindle.override.decrease whb.halui.spindle-override.decrease panel-mux.whb-spindle-down
 
 # GUI feed rate related signals can be used when program is running moving GUI slider
-# changed: Not using the scale override
-#net pdnt.feed-override.scale whb.halui.feed-override.scale halui.feed-override.scale # needed for both FeedOverride+/- and rotary knob button
+net pdnt.feed-override.scale whb.halui.feed-override.scale panel-mux.whb-feed-scale # needed for both FeedOverride+/- and rotary knob button
 # this pin must be connected so that mpg continuous mode has a multiplier
 net pdnt.max-velocity.value whb.halui.max-velocity.value halui.max-velocity.value # needed for Mpg mode : button feed position% * max-velocity = Mpg feedrate
 
 # take feed override min/max values from/to the GUI
 net pdnt.feed-override.value halui.feed-override.value whb.halui.feed-override.value # GUI feed rate related signals
-net pdnt.feed-override.increase whb.halui.feed-override.increase halui.feed-override.increase
-net pdnt.feed-override.decrease whb.halui.feed-override.decrease halui.feed-override.decrease
+net pdnt.feed-override.increase whb.halui.feed-override.increase panel-mux.whb-feed-up
+net pdnt.feed-override.decrease whb.halui.feed-override.decrease panel-mux.whb-feed-down
 
 # axis position related signals feedback
 net pdnt.axis.x.pos-feedback halui.axis.x.pos-feedback whb.halui.axis.x.pos-feedback

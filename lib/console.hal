@@ -1,12 +1,13 @@
 # ---------- PROGRAM CONTROL FROM PENDANT AND OPERATOR PANEL ----------
 # The or.program-* gates collect start/pause/resume/stop from the pendant (in1, lib/pendant_whb.hal).
-# in0 is free for the Siemens panel (EasyCAT). Its keys are not mapped yet, see docs/PROBE-BASIC.md.
+# and from the Siemens panel (in0, lib/panel.hal).
 # Before Dec 2026 the outputs were wired in archive/lib/post_console.hal only, so the pendant keys did nothing.
 
 net     program-start               or.program-run.out          halui.program.run
 net     program-pause-key           or.program-pause.out
 # or.program-pause-mql adds the pump fault (lib/mql.hal)
 net     program-pause               or.program-pause-mql.out    halui.program.pause
-net     program-resume              or.program-resume.out       halui.program.resume
+# goes on through panel-mux, see lib/panel.hal
+net     program-resume-key          or.program-resume.out
 net     program-stop                or.program-stop.out         halui.program.stop
 net     program-auto                or.auto.out                 halui.mode.auto

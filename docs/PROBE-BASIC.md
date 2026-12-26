@@ -51,14 +51,10 @@ QtPyVCP loads exactly one `POSTGUI_HALFILE`; further files must be sourced from 
 | Spindle load bar | back, 100 % = 7.5 A (was 5.5 A in the old file, the motor is rated 7.5 A) |
 | Status page with E-stop, temperatures, sensors, drive alarms | back, extended |
 | MQL page and dosing | prepared, not commissioned, see docs/MQL.md |
-| Siemens panel: start, stop, pause, feed and rapid knobs, lights | **open**, keys not mapped |
+| Siemens panel: keys, feed and spindle switches, lights, wheel | wired through `panel_mux`, own PANEL page, see docs/PANEL.md. Not tried on the panel |
 | Tower lights | **open**, no output assigned |
 | Pendant probe-Z | **open**, macro never existed |
 | Carousel | left out on purpose |
-
-Panel: the public drawing of the 840C panel numbers keys from 0 and puts the two rotary switches on 54-57
-and 58-62. `EasyCAT.in-*` counts from 1, so they are probably `in-55` to `in-58` and `in-59` to `in-63`,
-active low. Check with `halcmd show pin lcec.0.EasyCAT` while pressing.
 
 ## Drawbar lock after the spindle stops
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Change tuning parameters of the A3 drives over EtherCAT, after a human has approved it.
+"""Change tuning parameters of the servo drives over EtherCAT, after a human has approved it.
 
     ./write_params.py x:P2.004=226:271                        check and show the plan, writes nothing
     ./write_params.py x:P2.004=226:271 --write                write it
@@ -15,7 +15,9 @@ Approval: in a terminal you type "yes". Claude Code has no terminal; there the p
 command is the approval, enforced by .claude/hooks/guard_params.py. Without that hook it refuses.
 For a plan file the approval holds for exactly this content and is given once, together with the test run.
 
-Writes only with LinuxCNC closed and all A3 servos off, only the parameters in LIMITS and only within
+The drive of A is an ASDA-A2: fewer parameters, manual mode only, never together with another axis. Writing to it was never tried on the real drive.
+
+Writes only with LinuxCNC closed and all servos off, only the parameters in LIMITS and only within
 them. Reads back every value; if that fails, it puts the old values back.
 
 Changes are temporary: P2.030 = 5 keeps them out of the EEPROM (Delta requires this for repeated writes),
@@ -72,15 +74,25 @@ for _freq, _depth in (("023", "024"), ("043", "044"), ("045", "046"), ("098", "0
     LIMITS[f"P2.{_freq}"] = (150, 5000, None)
     LIMITS[f"P2.{_depth}"] = (0, 40, None)
 
+LIMITS_A2 = {p: v for p, v in LIMITS.items() if p not in rp.NOT_A2} | {"P2.032": ({0x0}, 0xFFFF)}   # there 1 and 2 are automatic modes
+for _p in ("P2.023", "P2.043", "P2.045"):
+    LIMITS_A2[_p] = (150, 2000, None)
+for _p in ("P2.024", "P2.044", "P2.046"):
+    LIMITS_A2[_p] = (0, 32, None)
+
 # In mode 3 the drive calculates these itself (A3-EP manual, table 7.2.15)
 AUTO_IN_MODE_3 = {"P2.000", "P2.004", "P2.006", "P2.025", "P2.049"} | {
     p for p in LIMITS if re.fullmatch(r"P2\.(02[34]|04[3-6]|09[89]|10[12])", p)}
 
-CHANGE = re.compile(r"(x|y1|y2|z):(P\d\.\d{3})=([0-9.]+|0x[0-9A-Fa-f]+):([0-9.]+|0x[0-9A-Fa-f]+)")
+CHANGE = re.compile(r"(x|y1|y2|z|a):(P\d\.\d{3})=([0-9.]+|0x[0-9A-Fa-f]+):([0-9.]+|0x[0-9A-Fa-f]+)")
 
 
 # With one of these at 0 an axis doesn't hold its position
 NEVER_ZERO = ("P2.000", "P2.004", "P2.089")
+
+
+def limits(axis):
+    return LIMITS_A2 if axis == rp.A2 else LIMITS
 
 
 class Refused(Exception):
@@ -173,7 +185,7 @@ def snapshot(pos, axes):
     values = {}
     for axis in axes:
         values[axis] = {}
-        for param in rp.PARAMS:
+        for param in rp.params(axis):
             try:
                 values[axis][param] = rp.read(pos[axis], param)
             except RuntimeError:
@@ -191,10 +203,12 @@ def parse(texts):
         if not m:
             raise Refused(f"can't read {text!r}, expected e.g. x:P2.004=226:271")
         axis, param, old, new = m.groups()
-        if param not in LIMITS:
+        if param not in limits(axis):
             raise Refused(f"{param} is not a parameter this script may change")
         changes.append((axis, param, number(param, old), number(param, new)))
     new = {(axis, param): n for axis, param, _, n in changes}
+    if len({a == rp.A2 for a, _ in new}) > 1:
+        raise Refused("change a by itself")
     if len(new) != len(changes):
         raise Refused("a parameter is named twice for one drive")
     for (axis, param), value in new.items():
@@ -239,23 +253,23 @@ def check_steps(changes, plan):
         if (axis, param) in zeros:
             if (axis, param) not in known:
                 raise Refused(f"{axis} {param} is 0 and the session knows no earlier value of this drive")
-            check_limits(param, max(old, new), new)  # the absolute range still holds
+            check_limits(param, max(old, new), new, axis=axis)  # the absolute range still holds
             if new > known[axis, param]:
                 raise Refused(f"{axis} {param} is 0, it may only go back to at most {shown(param, known[axis, param])}, "
                               "the last value read before")
         else:
-            check_limits(param, old, new)
+            check_limits(param, old, new, axis=axis)
 
 
-def check_limits(param, old, new, step=True):
+def check_limits(param, old, new, step=True, axis="x"):
     if rp.PARAMS[param][0] == "hex":
-        allowed, mask = LIMITS[param]
+        allowed, mask = limits(axis)[param]
         if (old ^ new) & ~mask:
             raise Refused(f"{param}: only the bits 0x{mask:X} may change")
         if new & mask not in allowed:
             raise Refused(f"{param}: allowed for these bits: {', '.join(f'0x{v:X}' for v in sorted(allowed))}")
         return
-    low, high, factor = LIMITS[param]
+    low, high, factor = limits(axis)[param]
     fmt = rp.PARAMS[param][0]
     if not low <= round(new * fmt, 3) <= high:
         raise Refused(f"{param} = {shown(param, new)} is outside {low} to {high}")
@@ -279,7 +293,7 @@ def check_drives(changes, pos):
         if mode != 0 and AUTO_IN_MODE_3 & set(new):
             raise Refused(f"{axis}: the drive calculates {', '.join(sorted(AUTO_IN_MODE_3 & set(new)))} itself in "
                           f"mode {mode}, switch P2.032 to 0x0000 first")
-        special = new["P2.094"] if "P2.094" in new else get(pos[axis], "P2.094")[0]
+        special = 0 if axis == rp.A2 else new["P2.094"] if "P2.094" in new else get(pos[axis], "P2.094")[0]
         if {"P2.000", "P2.089", "P2.094"} & set(new) and special & 0x1000:       # without 2DOF P2.089 has no effect
             kpp, response = (new[p] if p in new else get(pos[axis], p)[0] for p in ("P2.000", "P2.089"))
             if response > 2 * kpp:
@@ -383,7 +397,7 @@ def carry_out(changes, args, pos):
     print("Written and read back. Temporary until `save`: a power cycle restores the saved values.")
     asked = {(a, p) for a, p, _, _ in changes}
     for axis in axes:
-        for p in rp.PARAMS:
+        for p in rp.params(axis):
             if (axis, p) not in asked and p != "P2.030" and before[axis][p] != after[axis][p]:
                 print(f"  {axis}: the drive also changed {p} from {before[axis][p]} to {after[axis][p]}")
     report(args, axes, after)
@@ -392,11 +406,11 @@ def carry_out(changes, args, pos):
 
 def save(args, pos):
     axes = args.what[1:]
-    if set(axes) not in ({"x"}, {"z"}, {"y1", "y2"}) or len(axes) != len(set(axes)):
-        raise Refused("save x, save z or save y1 y2")
+    if set(axes) not in ({"x"}, {"z"}, {"a"}, {"y1", "y2"}) or len(axes) != len(set(axes)):
+        raise Refused("save x, save z, save a or save y1 y2")
     print(f"Save the present values of {' and '.join(axes)} permanently (P2.030 = 8)")
     before = snapshot(pos, axes)
-    zero = [f"{a} {p}" for a in axes for p in (*NEVER_ZERO, "P1.037", "P2.006") if not before[a][p]]
+    zero = [f"{a} {p}" for a in axes for p in (*NEVER_ZERO, "P1.037", "P2.006") if p in limits(a) and not before[a][p]]
     if zero:
         raise Refused(f"{', '.join(zero)} is 0 or can't be read. Saving would make that permanent")
     if len(axes) == 2:
@@ -415,7 +429,7 @@ def save(args, pos):
             raise Failed(f"{axis}: {run.stderr.strip()}. Not saved on this drive")
     time.sleep(3)
     after = snapshot(pos, axes)
-    changed = [f"{a} {p}" for a in axes for p in LIMITS if before[a][p] != after[a][p]]
+    changed = [f"{a} {p}" for a in axes for p in limits(a) if before[a][p] != after[a][p]]
     if changed:
         raise Failed(f"values changed while saving: {', '.join(changed)}")
     print("The drives accepted the save command. Proof is a power cycle followed by ./read_params.py")
@@ -424,7 +438,7 @@ def save(args, pos):
 
 def report(args, axes, after):
     for axis in axes:
-        zero = [p for p in NEVER_ZERO if after[axis][p] == 0]
+        zero = [p for p in NEVER_ZERO if after[axis].get(p) == 0]
         if zero:
             print(f"WARNING: {axis} still has {', '.join(zero)} = 0 and can't hold its position. Leave the machine off")
     if {"y1", "y2"} <= set(axes):
@@ -438,7 +452,7 @@ def report(args, axes, after):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("what", nargs="*", metavar="drive:Pn.nnn=old:new", help="or: save x | save z | save y1 y2 | set NAME")
+    ap.add_argument("what", nargs="*", metavar="drive:Pn.nnn=old:new", help="or: save x | save z | save a | save y1 y2 | set NAME")
     ap.add_argument("--plan", metavar="FILE", help="take the changes from this JSON file")
     ap.add_argument("--write", action="store_true", help="write after approval; without it only check")
     ap.add_argument("--json", metavar="FILE", help="save the values read back")
@@ -453,7 +467,12 @@ def main():
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
         pos = rp.positions()
-        if set(pos) != set(rp.AXES):
+        if args.what == ["save", rp.A2] or any(str(w).startswith(f"{rp.A2}:") for w in args.what):
+            if rp.A2 not in pos:
+                raise Refused(f"no drive '{rp.A2}' in {rp.CONF.name}")
+        else:
+            pos.pop(rp.A2, None)             # has nothing to do with the others and may be missing
+        if not set(rp.AXES) <= set(pos):
             raise Refused(f"expected the drives {', '.join(rp.AXES)} in {rp.CONF.name}")
         rp.check_identity(pos, list(pos))
         check_standstill(pos)

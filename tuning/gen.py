@@ -2,8 +2,8 @@
 """Generate the servo tuning config from the main config.
 
 Reads ../grootec.ini (joint scaling, limits, homing) and ../lib/ethercat-conf.xml (bus layout),
-writes ethercat-tuning.xml, tune-{x,y,z,a,xy}.ini and run-*.sh next to this script.
-tune-xy.ini is the one for the guided XY tuning (guide/, record.sh, nc/guide_*.ngc).
+writes ethercat-tuning.xml, tune-{x,y,z,a,xy}.ini and run-{x,y}.sh next to this script.
+tune-xy.ini, tune-z.ini and tune-a.ini are the ones for the guided tuning (guide/, record.sh, nc/guide_*.ngc).
 Re-run after changing scaling/homing in grootec.ini:   python3 tuning/gen.py
 """
 import re
@@ -153,12 +153,16 @@ for ax, tuned in TUNE.items():
     out = HEAD.format(AX=AX, COUNTS="\n".join(f"COUNTS_J{j} = {counts[j]:.6f}" for j in JOINTS))
     if ax == "xy":
         out = HEAD_XY + out[out.index("[EMC]"):].replace("HALFILE = tuning.hal\n", "HALFILE = tuning.hal\nHALFILE = guard.hal\n")
+    if ax in ("z", "a"):
+        out = out.replace("HALFILE = tuning.hal\n", f"HALFILE = tuning.hal\nHALFILE = guard-{ax}.hal\n")
     out += "[KINS]\n" + sections["KINS"] + "\n"
     out += "[TRAJ]\n" + setkey(sections["TRAJ"], "POSITION_FILE", "tune-position.txt") + "\n"
     for letter, joints in (("X", [0]), ("Y", [1, 2]), ("Z", [3]), ("A", [4])):
         abody = sections[f"AXIS_{letter}"]
         if ax == "xy" and letter == "Z":     # homed at the top on its own switch, then held there
             abody = setkey(setkey(abody, "MIN_LIMIT", "-0.01"), "MAX_LIMIT", "0.01")
+        elif ax == letter.lower() == "a":    # turns endlessly in the main config; here the guided tuning needs an end
+            abody = setkey(setkey(abody, "MIN_LIMIT", "-40"), "MAX_LIMIT", "760")
         elif not set(joints) & set(tuned):
             abody = setkey(setkey(abody, "MIN_LIMIT", "-0.001"), "MAX_LIMIT", "0.001")
         out += f"[AXIS_{letter}]\n" + abody + "\n"
@@ -172,6 +176,11 @@ for ax, tuned in TUNE.items():
                     jb = setkey(setkey(jb, "FERROR", "12.0"), "MIN_FERROR", "2.0" if j == 0 else "4.0")
             elif j in tuned:
                 jb = setkey(jb, "HOME_SEQUENCE", "-1" if len(tuned) > 1 else "1")
+                if ax == "z":                # as above: the guard stops first and can say why
+                    jb = setkey(setkey(jb, "FERROR", "12.0"), "MIN_FERROR", "2.0")
+                if ax == "a":                # degrees. Untuned, A lags about 30 ms: after braking from 200 deg/s at 5000 deg/s2 it is still 5 deg behind
+                    jb = setkey(setkey(jb, "FERROR", "40.0"), "MIN_FERROR", "10.0")
+                    jb = setkey(setkey(jb, "MIN_LIMIT", "-40"), "MAX_LIMIT", "760")
             else:
                 for k, v in (("HOME", "0"), ("HOME_OFFSET", "0"), ("HOME_SEARCH_VEL", "0"), ("HOME_LATCH_VEL", "0"),
                              ("HOME_SEQUENCE", "0"), ("MIN_LIMIT", "-0.001"), ("MAX_LIMIT", "0.001")):
@@ -179,7 +188,7 @@ for ax, tuned in TUNE.items():
                 jb = "# NOT tuned in this config: homes in place, pinned by soft limits\n" + jb
             out += f"[JOINT_{j}]\n" + jb + "\n"
     (HERE / f"tune-{ax}.ini").write_text(out)
-    if ax != "xy":                           # run-xy.sh is written by hand: it also loads the program of the waiting step
+    if ax not in ("xy", "z", "a"):           # those are written by hand: they also load the program of the waiting step
         sh = HERE / f"run-{ax}.sh"
         sh.write_text(f'#!/bin/sh\n# Servo tuning, axis {AX}\ncd "$(dirname "$0")" && exec linuxcnc tune-{ax}.ini "$@"\n')
         sh.chmod(0o755)

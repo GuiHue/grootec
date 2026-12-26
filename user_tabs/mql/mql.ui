@@ -480,7 +480,7 @@
     <string notr="true">color: white; font: 16pt "Bebas Kai";</string>
    </property>
    <property name="text">
-    <string>OVERRIDE OF THE PROGRAM VOLUME</string>
+    <string>OVERRIDE</string>
    </property>
    <property name="alignment">
     <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>

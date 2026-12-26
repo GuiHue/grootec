@@ -10,7 +10,9 @@ Where the volume comes from while fluid is requested:
 
  purge                       volume-max
  program (M88 P)             volume-program * override-factor
- otherwise, or force-manual  volume-manual
+ otherwise, or force-manual  volume-manual * override-factor
+
+The pump primes when fluid is requested, not when the override comes back from 0.
 
 A rising edge on *program-select* selects the program volume. It stays selected until *program-select*
 drops, the machine goes off, or *flood* has been off for half a second. A plain M8 after an aborted
@@ -30,12 +32,13 @@ pin in bit flood                "coolant flood request (M8): air and fluid";
 pin in bit mist                 "coolant mist request (M7): air only";
 pin in bit program_select       "rising edge: use volume-program";
 pin in float volume_program     "volume from M88 P";
-pin in float override_factor = 1.0 "applied to volume-program only, 1.0 = 100 %";
+pin in float override_factor = 1.0 "applied to the program and the manual volume, 1.0 = 100 %";
 pin in float volume_manual      "volume used without a program volume";
 pin in bit force_manual         "ignore the program volume";
 pin in bit air_only             "never feed fluid, air as requested";
 pin in bit purge                "fill the hose: fluid at volume-max while held";
 pin in float prime_time         "seconds at volume-prime (or more) when fluid starts";
+pin in float prime_factor = 1.0 "override of prime-time, read when the fluid starts";
 pin in bit program_running      "interpreter runs a program or MDI line";
 pin in bit fault_reset          "rising edge resets the pump drive";
 
@@ -76,6 +79,7 @@ pin out bit program_pause       "pulse: the program asked for fluid and there is
 variable int old_select;
 variable int old_flood;
 variable int old_fluid;
+variable int old_wanted;
 variable int old_fault;
 variable int old_reset;
 variable int program = 0;
@@ -127,7 +131,7 @@ static double clamp0(double v, double max) {
 FUNCTION(_) {
   double dt = period * 1e-9;
   double vol = 0.0, target = 0.0, step;
-  int fluid, run, is_fault, prime_now = 0;
+  int fluid, wanted, run, is_fault, prime_now = 0;
 
   /* ---- program volume selected? ---- */
   if (program_select && !old_select) {
@@ -151,9 +155,10 @@ FUNCTION(_) {
   if (machine_on && purge) {
     vol = clamp0(volume_max, volume_max);
   } else if (machine_on && flood && !air_only) {
-    if (program && !force_manual) vol = clamp0(volume_program * override_factor, volume_max);
-    else vol = clamp0(volume_manual, volume_max);
+    vol = clamp0(program && !force_manual ? volume_program : volume_manual, volume_max);
   }
+  wanted = vol > 0.0; /* without the override, see prime below */
+  if (!purge) vol = clamp0(vol * override_factor, volume_max);
 
   /* ---- calibration run: a counted number of revolutions, independent of ml-per-rev ---- */
   if (!machine_on || flood || mist || purge || program_running || drive_error || !pump_released || !calibrate) {
@@ -166,8 +171,9 @@ FUNCTION(_) {
   old_calibrate = calibrate;
   fluid = vol > 0.0 || cal;
 
+  if (wanted && !old_wanted) prime_timer = clamp0(prime_time * prime_factor, 60.0);
+  old_wanted = wanted;
   if (fluid && !old_fluid) {
-    prime_timer = cal ? 0.0 : prime_time;
     wait_timer = 0.0;
     if (!pump_released)
       rtapi_print_msg(RTAPI_MSG_ERR, "MQL: pump is locked, no fluid. Check the motor data, then set [MQL]PUMP_RELEASED = 1\n");

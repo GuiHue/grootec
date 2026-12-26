@@ -23,9 +23,11 @@ class Preload(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
-        (self.dir / "run-xy.sh").write_bytes((runner.TUNING / "run-xy.sh").read_bytes())
+        for sh in ("run-xy.sh", "run-z.sh"):
+            (self.dir / sh).write_bytes((runner.TUNING / sh).read_bytes())
         (self.dir / "nc").mkdir()
         (self.dir / "nc" / "guide_x.ngc").touch()
+        (self.dir / "nc" / "guide_z.ngc").touch()
         (self.dir / "linuxcnc").write_text('#!/bin/sh\necho "$@"\n')
         (self.dir / "linuxcnc").chmod(0o755)
         self.waiting = self.dir / ".waiting-program"
@@ -41,6 +43,16 @@ class Preload(unittest.TestCase):
             self.assertEqual(self.start(), "tune-xy.ini nc/guide_x.ngc")
             self.assertEqual(self.start("other.ngc"), "tune-xy.ini other.ngc")
         self.assertEqual(self.start(), "tune-xy.ini")
+
+    def test_each_axis_has_its_own_configuration(self):
+        def start(sh):
+            return subprocess.run(["sh", str(self.dir / sh)], capture_output=True, text=True, env={**os.environ, "PATH": f"{self.dir}:{os.environ['PATH']}"})
+        for program, right, wrong, want in (("z", "run-z.sh", "run-xy.sh", "tune-z.ini nc/guide_z.ngc"), ("x", "run-xy.sh", "run-z.sh", "tune-xy.ini nc/guide_x.ngc")):
+            with runner.announced(program):
+                self.assertEqual(start(right).stdout.strip(), want)
+                r = start(wrong)
+                self.assertEqual((r.returncode, r.stdout), (1, ""))
+                self.assertIn(right, r.stderr)
 
     def test_left_behind_by_a_crash(self):
         self.waiting.write_text("guide_x.ngc\n")
@@ -65,6 +77,9 @@ class Preload(unittest.TestCase):
     def test_every_program_parks_after_the_recording(self):
         for program in runner.REACH:
             text = runner.program_file(program).read_text()
+            if runner.solo(program):
+                self.assertEqual(text[text.index("M68 E1 Q0"):].split("\n"), ["M68 E1 Q0", "M2", ""], program)
+                continue
             tail = [ln for ln in text[text.index("M68 E1 Q0"):].splitlines() if ln and not ln.startswith("(")]
             self.assertEqual(tail, ["M68 E1 Q0", "M66 P0 L3 Q20", "o900 if [#5399 EQ 1]", "  F6000",
                                     f"  G53 G1 X{runner.PARK} Y{runner.PARK}", "o900 endif", "M2"], program)

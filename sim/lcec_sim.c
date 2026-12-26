@@ -47,9 +47,12 @@ typedef struct {
 
   hal_float_t *ain_val[4], *ain_scale[4];
   hal_bit_t *dout[16];
-  hal_bit_t *hmi_in[64], *hmi_out[56];
+  hal_bit_t *hmi_in[64], *hmi_out[56], *hmi_oper;
   hal_float_t *hmi_analog[2];
   hal_s32_t *hmi_enc[2];
+  hal_bit_t *sim_hmi_in[64], *sim_hmi_oper;
+  hal_float_t *sim_hmi_analog[2];
+  hal_s32_t *sim_hmi_enc[2];
 
   hal_float_t *sp_cmd, *sp_fb, *sp_fb_abs, *sp_current, *sp_temp, *sp_scale;
   hal_u32_t *sp_error, *sp_warn, *sp_up, *sp_down;
@@ -115,6 +118,14 @@ static void read_all(void *arg, long period) {
     *x->torque = *x->oper_enabled ? *x->sim_torque : 0;
     /* home switch: closes 5 units beyond the end of travel, the input goes low */
     *di[0].sim[home_din[i]] = !(home_side[i] < 0 ? *x->pos_fb < -5 : *x->pos_fb > 5);
+  }
+
+  /* Siemens panel. A lost slave reads as 0 everywhere, like the real driver: all keys look pressed. */
+  *d->hmi_oper = *d->sim_hmi_oper;
+  for (i = 0; i < 64; i++) *d->hmi_in[i] = *d->sim_hmi_oper && *d->sim_hmi_in[i];
+  for (i = 0; i < 2; i++) {
+    *d->hmi_analog[i] = *d->sim_hmi_oper ? *d->sim_hmi_analog[i] : 0.0;
+    *d->hmi_enc[i] = *d->sim_hmi_oper ? *d->sim_hmi_enc[i] : 0;
   }
 
   /* drawbar sensor follows the valve */
@@ -228,11 +239,19 @@ int rtapi_app_main(void) {
     r |= flt(&d->ain_scale[i], HAL_IO, 1, "lcec.0.%s.ain-%d-scale", "AI1", i);
   }
   for (i = 0; i < 16; i++) r |= bit(&d->dout[i], HAL_IN, 0, "lcec.0.%s.dout-%d", "DO1", i);
-  for (i = 0; i < 64; i++) r |= bit(&d->hmi_in[i], HAL_OUT, 1, "lcec.0.%s.in-%d", "EasyCAT", i + 1);
+  r |= bit(&d->hmi_oper, HAL_OUT, 0, "lcec.0.%s.slave-oper", "EasyCAT", 0);
+  r |= bit(&d->sim_hmi_oper, HAL_IN, 1, "sim.%s.slave-oper", "EasyCAT", 0);
+  for (i = 0; i < 64; i++) {
+    r |= bit(&d->hmi_in[i], HAL_OUT, 1, "lcec.0.%s.in-%d", "EasyCAT", i + 1);
+    /* pressed = 0. At rest: key switch down (54), both override switches at 100 % (55 to 57, 62) */
+    r |= bit(&d->sim_hmi_in[i], HAL_IN, !(i >= 53 && i <= 56) && i != 61, "sim.%s.in-%d", "EasyCAT", i + 1);
+  }
   for (i = 0; i < 56; i++) r |= bit(&d->hmi_out[i], HAL_IN, 0, "lcec.0.%s.out-%d", "EasyCAT", i + 1);
   for (i = 0; i < 2; i++) {
     r |= flt(&d->hmi_analog[i], HAL_OUT, 0, "lcec.0.%s.analog%d", "EasyCAT", i + 1);
     r |= hal_pin_s32_newf(HAL_OUT, &d->hmi_enc[i], comp_id, "lcec.0.EasyCAT.enc%d", i + 1);
+    r |= flt(&d->sim_hmi_analog[i], HAL_IN, 0.5, "sim.%s.analog%d", "EasyCAT", i + 1);
+    r |= hal_pin_s32_newf(HAL_IN, &d->sim_hmi_enc[i], comp_id, "sim.EasyCAT.enc%d", i + 1);
   }
 
 #define S "lcec.0.spindle."

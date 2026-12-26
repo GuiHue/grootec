@@ -353,9 +353,11 @@ if (( DO_CFG )) && confirm "Phase 5: update config files in $CONFIG_DIR and buil
 
     # 5b custom realtime component
     command -v halcompile >/dev/null || (( DRY_RUN )) || die "halcompile not found - linuxcnc-uspace-dev missing"
+    run halcompile --install "$CONFIG_DIR/components/whb_wheel.comp"
     # (the carousel component is archived in archive/components/ and not built)
     run halcompile --install "$CONFIG_DIR/components/groot_error.comp"
     run halcompile --install "$CONFIG_DIR/components/mql.comp"
+    run halcompile --install "$CONFIG_DIR/components/panel_mux.comp"
 
     # 5c user M-codes must be executable
     run chmod 0755 "$CONFIG_DIR"/m_codes/M1[0-9][0-9]

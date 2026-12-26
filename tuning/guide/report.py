@@ -196,7 +196,7 @@ def circles_section(records, by_n, goals, csv_path):
 
 def set_table(change, big=False):
     rows = []
-    for d in DRIVES:
+    for d in (*DRIVES, *engine.SOLO):
         for p, (a, b) in change.get(d, {}).items():
             twin = change.get("y1", {}).get(p) == change.get("y2", {}).get(p)
             if d == "y2" and twin:
@@ -237,13 +237,13 @@ def step_section(step):
 
 def figures(t, goals):
     m, rows = t["metrics"], []
-    for d in DRIVES:
+    for d in (*DRIVES, *engine.SOLO):
         a = (m.get("axes") or {}).get(d)
         if a:
             f = lambda key, n=1: "–" if a.get(key) is None else de(a[key], n)       # noqa: E731, B023
             rows.append(f'<tr><td>{h(NAME[d])}</td><td class="v">{h(f("lag_ms", 2))}</td><td class="v">{h(f("overshoot_um"))}</td>'
                         f'<td class="v">{h(f("vib_pct"))}</td><td class="v">{h(f("peak_torque_pct", 0))}</td></tr>')
-    o = ['<div class="wide"><table><tr><th>Axis</th><th class="v">Lag ms</th><th class="v">Overshoot µm</th><th class="v">Vibration %</th>'
+    o = ['<div class="wide"><table><tr><th>Axis</th><th class="v">Lag ms</th><th class="v">Overshoot ' + engine.UM.get(t["program"][0], "µm") + '</th><th class="v">Vibration %</th>'
          '<th class="v">Torque %</th></tr>' + "".join(rows) + "</table></div>"]
     for g, um in errors(m, goals):
         o.append(f"<p>Contour error up to F{h(g['feed'])}: <b>{h(de(um))} µm</b>, goal {h(de(g['um'], 0))} µm "
@@ -293,9 +293,9 @@ def render(name, events, csv_path):
     records = [r for r in t["timeline"] if r["type"] == "record"]
     paths = [r for r in records if r["program"] in ("xy", "validate") and r["metrics"]["contour"]]
     o = [f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-         f"<title>Tuning {h(name)}</title><style>{CSS}</style></head><body><main><h1>Tuning of X and Y: {h(name)}</h1>"
-         f'<p class="soft">As of {h(events[-1]["t"][:16].replace("T", " "))}, {len(records)} recordings. Goals: '
-         + h(", ".join(f"{de(g['um'], 0)} µm up to F{g['feed']}" for g in goals)) + ".</p>", step_section(t["step"])]
+         f"<title>Tuning {h(name)}</title><style>{CSS}</style></head><body><main><h1>Tuning of {"X and Y" if "x" in t["params"] else NAME[next(iter(t["params"]))]}: {h(name)}</h1>"
+         f'<p class="soft">As of {h(events[-1]["t"][:16].replace("T", " "))}, {len(records)} recordings.'
+         + (" Goals: " + h(", ".join(f"{de(g['um'], 0)} µm up to F{g['feed']}" for g in goals)) + "." if "x" in t["params"] else "") + "</p>", step_section(t["step"])]
     if paths:
         xs = [r["n"] for r in paths]
         lags = [[engine.lag(r["metrics"], g) for r in paths] for g in ("x", "y")]
@@ -310,11 +310,12 @@ def render(name, events, csv_path):
                 o.append(f"<h3>Up to F{h(g['feed'])} mm/min ({h(GOALS.get(g['name'], g['name']))})</h3>"
                          + line_chart(xs, [("Contour error", C1, ys)], "µm", (g["um"], f"Goal {de(g['um'], 0)} µm")))
         o.append("</section>")
-    o.append(f"<section><h2>Shape of the circles</h2>{circles_section(records, by_n, goals, csv_path)}</section>")
+    if "x" in t["params"]:
+        o.append(f"<section><h2>Shape of the circles</h2>{circles_section(records, by_n, goals, csv_path)}</section>")
     o.append(f"<section><h2>History, newest first</h2>{history(t['timeline'], goals)}</section>")
     rows = "".join(f'<tr><td><b>{h(p)}</b><br><span class="soft">{h(s[3])}</span></td>'
-                   + "".join(f'<td class="v">{h(show(p, t["params"][d].get(p)))}</td>' for d in DRIVES) + "</tr>" for p, s in PARAMS.items())
+                   + "".join(f'<td class="v">{h(show(p, t["params"][d].get(p)))}</td>' for d in t["params"]) + "</tr>" for p, s in PARAMS.items())
     o.append(f'<section><details><summary>All parameters as last reported</summary><div class="wide"><table><tr><th>Parameter</th>'
-             f'<th class="v">X</th><th class="v">Y1</th><th class="v">Y2</th></tr>{rows}</table></div></details></section>')
+             + "".join(f'<th class="v">{h(NAME[d])}</th>' for d in t["params"]) + f'</tr>{rows}</table></div></details></section>')
     o.append(f"<section><h2>Notes</h2>{ledger(events)}</section></main></body></html>\n")
     return "".join(o)

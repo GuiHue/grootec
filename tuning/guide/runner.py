@@ -27,9 +27,13 @@ WAIT_HOME = 900      # s for: start LinuxCNC, machine on, home all
 # what each program reaches in machine coordinates (nc/guide_*.ngc, compared by check_program), highest feed
 REACH = {"x": ({"x": (236, 436), "y": (50, 50)}, 9000), "y": ({"x": (336, 336), "y": (527, 727)}, 9000),
          "xy": ({"x": (286, 386), "y": (577, 677)}, 8000), "validate": ({"x": (100, 570), "y": (200, 1050)}, 6000),
-         "x_large": ({"x": (100, 570), "y": (50, 50)}, 9000), "y_large": ({"x": (336, 336), "y": (200, 1050)}, 9000)}
+         "x_large": ({"x": (100, 570), "y": (50, 50)}, 9000), "y_large": ({"x": (336, 336), "y": (200, 1050)}, 9000),
+         "z": ({"z": (-90, -20)}, 6000), "z_large": ({"z": (-180, -20)}, 6000),
+         "a": ({"a": (0, 90)}, 12000), "a_large": ({"a": (0, 720)}, 12000)}          # deg, deg/min
+MARGINS = {"z": 10, "a": 5}          # instead of MARGIN
 TRIPS = {1: "torque too high", 2: "following error too large", 3: "axis oscillates", 4: "left the permitted area",
          5: "start script stopped answering"}
+JOINTS = {"x": (0,), "y": (1, 2), "z": (0,), "a": (0,)}       # inputs of the guard. In guard-z.hal and guard-a.hal Z or A is on input 0, so LinuxCNC's own message says X
 AXIS = {0: "X", 1: "Y1", 2: "Y2", 3: "Z"}
 
 
@@ -49,10 +53,25 @@ def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def travel():
-    """Travel limits of X and Y in tune-xy.ini."""
-    text, out = (TUNING / "tune-xy.ini").read_text(encoding="utf-8"), {}
-    for a in ("x", "y"):
+def axes(program):
+    """The axes that move, as the ini files name them."""
+    return tuple(REACH[program][0])
+
+
+def solo(program):
+    """z or a when the program moves only that axis, else None"""
+    return None if "x" in axes(program) else axes(program)[0]
+
+
+def config(program):
+    """Which tune-*.ini and run-*.sh this program needs."""
+    return solo(program) or "xy"
+
+
+def travel(program="xy"):
+    """Travel limits of the axes in the tuning configuration of this program."""
+    text, out = (TUNING / f"tune-{config(program)}.ini").read_text(encoding="utf-8"), {}
+    for a in axes(program):
         body = re.search(rf"^\[AXIS_{a.upper()}\]\n(.*?)(?=^\[|\Z)", text, re.M | re.S)[1]
         out[a] = [float(re.search(rf"^\s*{k}\s*=\s*(\S+)", body, re.M)[1]) for k in ("MIN_LIMIT", "MAX_LIMIT")]
     return out
@@ -61,12 +80,13 @@ def travel():
 def area(program):
     """{axis: [min, max]} in machine coordinates. Refuses a program that needs more than the travel minus MARGIN."""
     reach, out = REACH[program][0], {}
-    for a, (lo, hi) in travel().items():
-        least, most = lo + MARGIN, hi - MARGIN
+    for a, (lo, hi) in travel(program).items():
+        margin = MARGINS.get(a, MARGIN)
+        least, most = lo + margin, hi - margin
         if reach[a][0] < least or reach[a][1] > most:
             raise Problem(f"Program {program} moves {a.upper()} {reach[a][0]} to {reach[a][1]}, allowed is {least:.0f} to {most:.0f}.")
         out[a] = [round(max(least, reach[a][0] - OUT), 2), round(min(most, reach[a][1] + OUT), 2)]
-    return {**out, "z": [-0.5, 0.5]}
+    return out if solo(program) else {**out, "z": [-0.5, 0.5]}
 
 
 def check_program(program):
@@ -74,10 +94,13 @@ def check_program(program):
     running the tests on the mill after a change to the G-code."""
     head, end, tail = program_file(program).read_text(encoding="utf-8").partition("\nM68 E1 Q0\n")
     code = [ln for ln in (re.sub(r"\(.*?\)", "", ln).strip() for ln in tail.splitlines()) if ln]
-    if not end or code != ["M66 P0 L3 Q20", "o900 if [#5399 EQ 1]", "F6000", f"G53 G1 X{PARK} Y{PARK}", "o900 endif", "M2"]:
+    if solo(program):                                                    # ends where it is
+        if not end or code != ["M2"]:
+            raise Problem(f"guide_{program}.ngc: the last lines (end of the recording) were changed.")
+    elif not end or code != ["M66 P0 L3 Q20", "o900 if [#5399 EQ 1]", "F6000", f"G53 G1 X{PARK} Y{PARK}", "o900 endif", "M2"]:
         raise Problem(f"guide_{program}.ngc: the last lines (end of the recording, way to X{PARK} Y{PARK}) were changed.")
     reach, fmax = REACH[program]
-    known, seen = {}, {"x": [], "y": []}
+    known, seen = {}, {a: [] for a in reach}
 
     def value(text):
         text = re.sub(r"#<(\w+)>", lambda m: str(known[m[1]]), text).replace("[", "(").replace("]", ")")
@@ -99,9 +122,9 @@ def check_program(program):
                 for a, c in zip("xy", (value(m[1]), value(m[2]))):
                     seen[a] += [c - 50, c + 50]                         # the longest line and the largest circle
             elif ln.startswith("G53 G1 "):
-                for a, v in re.findall(r"([XYZ])(\[.*?\]|[^XYZ]+)", ln[7:]):
-                    seen[a.lower()].append(value(v.strip()))            # Z: KeyError, none of these programs moves it
-            elif re.search(r"\bG(0?[0-3]|28|30|38\.\d|53|8[1-9]|92)\b|[XYZ]", ln):
+                for a, v in re.findall(r"([XYZA])(\[.*?\]|[^XYZA]+)", ln[7:]):
+                    seen[a.lower()].append(value(v.strip()))            # KeyError: an axis this program must not move
+            elif re.search(r"\bG(0?[0-3]|28|30|38\.\d|53|8[1-9]|92)\b|[XYZA]", ln):
                 raise KeyError(ln)
             elif (m := re.fullmatch(r"F(.+)", ln)) and "#<k>" not in ln and value(m[1]) > fmax:
                 raise Problem(f"guide_{program}.ngc: feed {ln} is higher than {fmax}.")
@@ -116,6 +139,15 @@ def check_program(program):
 def run_block(program):
     check_program(program)
     f = program_file(program)
+    if solo(program) == "a":
+        return {"program": f"nc/{f.name}", "program_sha256": sha(f), "axes": "A. X, Y and Z stay where they are, their motors hold", "max_feed": f"{REACH[program][1]} deg/min",
+                "area_abs_mm": area(program), "before": "No workpiece in the chuck, jaws closed, everything free to turn, tool well clear. E-stop in hand",
+                "after": f"A stops at A{REACH[program][0]['a'][0]}"}
+    if "z" in axes(program):
+        low = area(program)["z"][0]
+        return {"program": f"nc/{f.name}", "program_sha256": sha(f), "axes": "Z. X and Y stay where they are, their motors hold", "max_feed": f"{REACH[program][1]} mm/min",
+                "area_abs_mm": area(program), "before": f"No tool in the spindle, nothing under the spindle nose down to Z{low:g}. E-stop in hand",
+                "after": f"Z stops at Z{REACH[program][0]['z'][1]}"}
     return {"program": f"nc/{f.name}", "program_sha256": sha(f),
             "axes": {"x": "X", "y": "Y1 + Y2", "x_large": "X", "y_large": "Y1 + Y2"}.get(program, "X, Y1 + Y2")
             + ("" if program in ("xy", "validate") else ". Before that X and Y move at 50 mm/s to X336 " + ("Y50" if program[0] == "x" else "Y627")),
@@ -161,6 +193,8 @@ class Mill:
             return None
         code = int(self.getp("tune-guard.code") or 0)
         axis = AXIS.get(int(self.getp("tune-guard.joint") or -1), "")
+        if axis == "X":
+            axis = {"xy": "X"}.get(self.config(), self.config().upper())
         return code, f"{TRIPS.get(code, 'unknown')} {axis} (value {float(self.getp('tune-guard.value') or 0):.1f})"
 
     def stop_early(self):
@@ -175,22 +209,28 @@ class Mill:
         c.error_msg("Started too early and stopped. Wait for the message 'Recording ready'.")
         return True
 
-    def missing(self):
+    def config(self):
+        """The running tune-*.ini: axes that aren't tuned are held by their limits."""
+        return "z" if float(self.getp("ini.z.min_limit") or 0) < -1 else "a" if float(self.getp("ini.a.max_limit") or 0) > 1 else "xy"
+
+    def missing(self, program="xy"):
         """What the user still has to do before the run, None = ready."""
-        s, l = self.s, self.l
+        s, l, alone = self.s, self.l, solo(program)
         s.poll()
+        if self.config() != config(program):
+            raise Problem(f"LinuxCNC runs another tuning configuration. Close it and start it with ./run-{config(program)}.sh.")
         if self.getp("tune-guard.ok") is None:
-            raise Problem("LinuxCNC isn't running the tuning configuration with the guard. Close LinuxCNC and start it with ./run-xy.sh.")
+            raise Problem(f"LinuxCNC isn't running the tuning configuration with the guard. Close LinuxCNC and start it with ./run-{config(program)}.sh.")
         t = self.trip()
         if t:
             raise Problem(f"The guard already tripped while switching on or homing: {t[1]}.", moved=True, trip=t[0])
         if s.estop or not s.enabled:
             return "Reset the E-stop (F1) and switch the machine ON (F2)"
         if not all(s.homed[:s.joints]):
-            return "Home all axes (Home All). Z goes up first"
+            return "Home all axes (Home All). " + {"z": "Z goes up", "a": "A turns to its switch"}.get(alone, "Z goes up first")
         if s.interp_state != l.INTERP_IDLE or not s.inpos:
             return "End the running motion or program"
-        if abs(s.joint_actual_position[3]) > 0.4:
+        if not alone and abs(s.joint_actual_position[3]) > 0.4:
             raise Problem(f"Z is not at the top but at {s.joint_actual_position[3]:.1f} mm. No run.")
         if s.rotation_xy:
             return "Set the rotation of the work coordinate system to 0"
@@ -216,17 +256,17 @@ def announced(program):
             f.truncate(0)
 
 
-def wait_ready(say, timeout=WAIT_HOME):
+def wait_ready(say, program="xy", timeout=WAIT_HOME):
     t0, told, mill = time.time(), None, None
     while time.time() - t0 < timeout:
         if not Mill.running():
-            mill, need = None, "Start LinuxCNC with ./run-xy.sh, then F1, F2 and Home All"
+            mill, need = None, f"Start LinuxCNC with ./run-{config(program)}.sh, then F1, F2 and Home All"
         else:
             try:
                 mill = mill or Mill()
                 if mill.stop_early():
                     say("STARTED TOO EARLY, the program is stopped: recording and guard weren't ready yet. Wait for the message.")
-                need = mill.missing()
+                need = mill.missing(program)
             except (ImportError, RuntimeError) as e:          # still starting up
                 if isinstance(e, ImportError):
                     raise Problem("The Python module of LinuxCNC is missing. This command only runs on the mill's computer.") from None
@@ -262,7 +302,7 @@ def execute(program, limits, label, say):
 
 def _execute(program, limits, label, say):
     with announced(program):
-        mill = wait_ready(say)
+        mill = wait_ready(say, program)
     l, s, c = mill.l, mill.s, mill.c
     rec, moved, old = None, False, {}
     signal.signal(signal.SIGTERM, signal.default_int_handler)
@@ -271,11 +311,11 @@ def _execute(program, limits, label, say):
         c.mode(l.MODE_AUTO)
         c.wait_complete(5)
         c.feedrate(1.0)
-        for a, js in (("x", (0,)), ("y", (1, 2))):
+        for a in axes(program):
             for k, i in (("min", 0), ("max", 1)):
                 pin = f"ini.{a}.{k}_limit"
                 old[pin] = mill.getp(pin)
-                for j in js:
+                for j in JOINTS[a]:
                     mill.setp(f"tune-guard.{k}-{j}", limits[a][i])        # the guard stops the machine there
         c.program_open(str(program_file(program)))
         c.wait_complete(5)
@@ -307,7 +347,7 @@ def _execute(program, limits, label, say):
                 started = moved = True
                 # LinuxCNC now refuses targets outside. Not before the start: AXIS would warn "program exceeds machine
                 # minimum", because the way from X0 Y0 to the first position counts there.
-                for a in ("x", "y"):
+                for a in axes(program):
                     for k, i in (("min", 0), ("max", 1)):
                         mill.setp(f"ini.{a}.{k}_limit", limits[a][i])
                 say("Program running.")
@@ -320,7 +360,7 @@ def _execute(program, limits, label, say):
                 break
             if rec.poll() is not None and rec.returncode:
                 raise Problem("The recording has stopped: " + " ".join(rec.stdout.read().splitlines()[-2:]), moved=moved)
-            if started and not parked and rec.poll() == 0:            # recording complete: open the way, the guard stays armed
+            if started and not parked and "x" in axes(program) and rec.poll() == 0:            # recording complete: open the way, the guard stays armed
                 parked = True
                 for a, js in (("x", (0,)), ("y", (1, 2))):
                     mill.setp(f"ini.{a}.min_limit", PARK_MIN)

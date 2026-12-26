@@ -139,7 +139,7 @@ class Script(Case):
                 ("x:P1.037=3.2:3.25 --write", "steps"),
                 ("x:P2.031=19:19 --write", "nothing to change"),
                 ("x:P2.091=100:130 --write", "outside"),
-                ("a:P2.031=19:20 --write", "can't read")):
+                ("b:P2.031=19:20 --write", "can't read")):
             with self.subTest(args):
                 self.refused(args, word)
 

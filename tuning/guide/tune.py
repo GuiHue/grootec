@@ -2,6 +2,8 @@
 """Guided XY tuning: keeps the ledger of a session and tells the next step (rules in SPEC.md and engine.py).
 
     guide/tune.py new <name>                     new session, becomes the current one
+    guide/tune.py new a-1 --axis a --motor 2.39:1.18e-4              A alone, always without 2DOF
+    guide/tune.py new z-1 --axis z --lag 13.1 --motor 2.39:1.18e-4   Z alone. lag = what X and Y have; motor = rated torque Nm : rotor inertia kg m2
     guide/tune.py use <name>                     switch to another session
     guide/tune.py status                         stage, parameters per drive, last results
     guide/tune.py next                           the one next step
@@ -100,6 +102,7 @@ def write_file(path, text):
     os.replace(tmp, path)
 
 
+ALL = (*DRIVES, *engine.SOLO)
 MODE_NAME = {"2dof": "2DOF", "feedforward": "feed-forward, 2DOF off"}
 
 
@@ -137,6 +140,13 @@ class Session:
             prev = h
         self.prev = prev
         return out
+
+    def start(self):
+        """The first event: what kind of session this is."""
+        return self.raw()[0]
+
+    def drives(self):
+        return engine.MEMBERS[a] if (a := self.start().get("axis")) else DRIVES
 
     def mode(self):
         return self.raw()[0].get("mode", "2dof")
@@ -210,10 +220,10 @@ def csv_path(ev):
     return HERE.parent / ev["csv"]          # an absolute path stays absolute
 
 
-def evaluate(path):
+def evaluate(path, motor=None):
     import metrics
     try:
-        return metrics.evaluate(str(path))
+        return metrics.evaluate(str(path), motor)
     except metrics.Unusable as e:
         raise Refused(f"RECORDING UNUSABLE: {e}\nNothing was stored. Please repeat the same recording.\n"
                       "If the machine whistled loudly or shook: don't repeat it, but guide/tune.py abort --reason \"...\"", 2) from None
@@ -230,7 +240,7 @@ def table(rows, head):
 def set_rows(change):
     """[(who, param, old, new, meaning)], Y1 and Y2 in one line where they are the same."""
     out = []
-    for d in DRIVES:
+    for d in ALL:
         for p, (a, b) in change.get(d, {}).items():
             if d == "y2" and change.get("y1", {}).get(p) == [a, b]:
                 continue
@@ -253,7 +263,7 @@ def knobs_text(params):
 
 def params_command(change):
     out, done = [], set()
-    for d in DRIVES:
+    for d in ALL:
         if d in done or d not in change:
             continue
         both = d == "y1" and "y2" in change and list(change["y1"]) == list(change["y2"])
@@ -271,7 +281,7 @@ def step_text(step):
         change = step["set"]
         y = any(d in change for d in ("y1", "y2"))
         out += ["1. Machine OFF.", "2. Enter these values in the drives:", ""]
-        out += table(set_rows(change), ("Drive", "Parameter", "alt", "neu", "Meaning"))
+        out += table(set_rows(change), ("Drive", "Parameter", "old", "new", "Meaning"))
         out += knobs_text({p for c in change.values() for p in c})
         out += ["", "3. Read the values back from the drives (machine stays off):", "", "     guide/tune.py read", "",
                 "   If that doesn't work, read them off in the drive software and report them:", ""] + ["     " + c for c in params_command(change)]
@@ -289,7 +299,7 @@ def step_text(step):
     elif k == "RECORD":
         p = step["record"]
         out += ["1. Start the recording in a second terminal:", "", f"     cd {HERE.parent}", f"     ./record.sh {p}", "",
-                f"2. In LinuxCNC (started with ./run-xy.sh) load and start nc/guide_{p}.ngc. Feed override 100 %. Hand on the E-stop.",
+                f"2. In LinuxCNC (started with ./run-{p[0] if p[0] in engine.SOLO else 'xy'}.sh) load and start nc/guide_{p}.ngc. Feed override 100 %. Hand on the E-stop.",
                 "3. Listen: does anything whistle or hum? On loud whistling or shaking E-stop, then: guide/tune.py abort --reason \"...\"", "4. Evaluate after the end of the program:", "",
                 "     guide/tune.py add <file> --noise yes|no"]
     elif k == "ANALYSIS":
@@ -333,33 +343,40 @@ def lead_text(lead):
         + "".join(f", {NAME[g]} to at most {de(v, 0)}" for g, v in lead["gain_max"].items() if v < 1e8) + ".",
         f"Clean recordings to go back to: {', '.join(map(str, lead['proven']))}. Trouble still allowed: {lead['trouble_left']}.", "",
         "The fixed rules would: " + rule_text(lead["rule"]), "  Reason: " + lead["rule"]["reason"], "",
-        "     guide/tune.py propose x:P2.004=... --predict lag_x=... --see \"finding\" --cause \"cause\" --why \"why this parameter\" --after \"what to see or hear afterwards\"",
-        f"     Predictions: {', '.join(engine.PREDICT)} (ms, µm, %, % of the goal)",
+        f"     guide/tune.py propose {(g := next(iter(lead['base'])))}:P2.004=... --predict lag_{g}=... --see \"finding\" --cause \"cause\" --why \"why this parameter\" --after \"what to see or hear afterwards\"",
+        f"     Predictions: {', '.join(engine.predictable(lead['base']))} (ms, {engine.UM.get(next(iter(lead["base"])), "µm")}, %{', % of the goal' if 'x' in lead['base'] else ''})",
         "     guide/tune.py propose --back <recording> | --done, each with --reason" + ("" if lead["part"] != "xy" else ", or --two-dof on|off, explained like values"), ""]
 
 
 def param_table(params):
     rows = []
     for p, spec in PARAMS.items():
-        v = [params[d].get(p) for d in DRIVES]
-        if p in engine.FF_ONLY and v == [None] * 3:
+        v = [params[d].get(p) for d in params]
+        if v == [None] * len(v) and (p in engine.FF_ONLY or any(p in engine.ABSENT.get(d, ()) for d in params)):
             continue
-        rows.append((p, *[show(p, x) for x in v], spec[3] + ("   <-- Y1 and Y2 differ!" if v[1] != v[2] else "")))
-    return table(rows, ("Parameter", "X", "Y1", "Y2", "Meaning"))
+        rows.append((p, *[show(p, x) for x in v], spec[3] + ("   <-- Y1 and Y2 differ!" if "y1" in params and v[1] != v[2] else "")))
+    return table(rows, ("Parameter", *[NAME[d] for d in params], "Meaning"))
 
 
 def record_text(t, goals):
     """Key figures of one recording."""
     m, rows = t["metrics"], []
-    for d in DRIVES:
+    for d in ALL:
         a = (m.get("axes") or {}).get(d)
         if a:
             rows.append((NAME[d], de(a["lag_ms"], 2), de(a.get("overshoot_um")), de(a["vib_pct"]), de(a["peak_torque_pct"], 0),
                          de(a.get("friction_pct")), de(a.get("inertia_ratio"))))
+    um = engine.UM.get(t["program"][0], "µm")
     out = [f"Recording {t['n']}, program {t['program']}"]
     if rows:
         out += table([[c if c != "?" else "-" for c in r] for r in rows],
-                     ("Axis", "Lag ms", "Overshoot µm", "Vibration %", "Peak torque %", "Friction %", "Inertia"))
+                     ("Axis", "Lag ms", f"Overshoot {um}", "Vibration %", "Peak torque %", "Friction %", "Inertia"))
+    solo = t["program"][0]
+    z = (m.get("axes") or {}).get(solo) or {}
+    if z.get("gravity_pct") is not None:
+        out.append(f"  {'Plus / minus' if solo == 'a' else 'Up / down'}: torque {de(z['torque_up_pct'])} / {de(z['torque_down_pct'])} %, lag {de(z['lag_up_ms'], 2)} / {de(z['lag_down_ms'], 2)} ms, "
+                   f"overshoot {de(z['overshoot_up_um'])} / {de(z['overshoot_down_um'])} {um}."
+                   + (f" The weight of the spindle takes {de(z['gravity_pct'])} %." if solo == "z" else ""))
     y = m.get("gantry") or {}
     if y.get("skew_um") is not None:
         out.append(f"  Gantry: Y1 and Y2 drift up to {de(y['skew_um'])} µm apart.")
@@ -392,7 +409,7 @@ def deviations(before, after, drives, given):
                 txt = "as planned" if ok else (f"still the old value, planned is {show(p, want[1])}" if v == want[0] else
                                                    f"DEVIATION, planned is {show(p, want[1])}")
             elif old is None or step["kind"] == "READ":
-                ok, txt = True, "eingetragen"
+                ok, txt = True, "entered"
             elif old == v:
                 ok, txt = True, "unchanged"
             else:
@@ -401,8 +418,8 @@ def deviations(before, after, drives, given):
             bad |= not ok
             out.append((NAME[d], p, show(p, v), ("" if ok else "!! ") + txt))
     lines = table(out, ("Drive", "Parameter", "Value", "")) if out else []
-    diff = [p for p in PARAMS if after["params"]["y1"].get(p) != after["params"]["y2"].get(p)]
-    diff = [p for p in diff if p in after["params"]["y1"] and p in after["params"]["y2"]]
+    y1, y2 = (after["params"].get(d, {}) for d in ("y1", "y2"))
+    diff = [p for p in PARAMS if p in y1 and p in y2 and y1[p] != y2[p]]
     if diff:
         bad = bad or not any(d in after["step"]["set"] for d in ("y1", "y2"))
         lines += ["", "!! Y1 AND Y2 DIFFER: " + ", ".join(
@@ -420,12 +437,23 @@ def cmd_new(o):
     s = Session(check_name(o.name))
     if s.dir.exists():
         raise Refused(f"The session '{o.name}' already exists. Switch with: guide/tune.py use {o.name}")
+    if (o.lag or o.motor) and not o.axis:
+        raise Refused("--lag and --motor only belong to a session for one axis (--axis z).")
+    if o.axis in engine.ABSENT:
+        o.mode = "feedforward"                    # that drive has no 2DOF
+    motor = None
+    if o.motor:
+        m = re.fullmatch(r"([\d.]+):([\d.]+(?:e-?\d+)?)", o.motor.lower())
+        motor = [float(m[1]), float(m[2])] if m else [0, 0]
+        if not 0.1 <= motor[0] <= 20 or not 1e-6 <= motor[1] <= 1e-2:
+            raise Refused("Write the motor data as rated torque in Nm : rotor inertia in kg m2, for example 2.39:1.18e-4")
     limits = json.loads((HERE / "limits.json").read_text(encoding="utf-8"))
     (s.dir / "metrics").mkdir(parents=True)
     if not (SESSIONS / ".gitignore").exists():
         write_file(SESSIONS / ".gitignore", IGNORE)
     _, t = s.append([], {"type": "init", "engine": engine.ENGINE, "limits": limits, **({} if o.rules else {"lead": "claude"}),
-                         **({"mode": o.mode} if o.mode != "2dof" else {})})
+                         **({"mode": o.mode} if o.mode != "2dof" else {}),
+                         **({"axis": o.axis} if o.axis else {}), **({"lag": o.lag} if o.lag else {}), **({"motor": motor} if motor else {})})
     write_file(SESSIONS / ".current", o.name + "\n")
     return [f"Session '{o.name}' created.", "", *step_text(t["step"])], {"session": o.name, "step": t["step"]}, 0
 
@@ -444,7 +472,8 @@ def cmd_status(o):
     t = engine.trace(engine.fold(s.events()))
     step = t["step"]
     out = [f"Session {s.name} ({MODE_NAME[t['mode']]}), stage {step['stage']}, next step: {step['title']}",
-           "Goals: " + ", ".join(f"{de(g['um'], 0)} µm up to F{g['feed']}" for g in t["goals"]), "", *param_table(t["params"])]
+           "Goals: " + ", ".join(f"{de(g['um'], 0)} µm up to F{g['feed']}" for g in t["goals"]) if "x" in t["params"] else
+           f"Wanted lag: {de(w)} ms" if (w := s.start().get("lag")) else "No wanted lag given.", "", *param_table(t["params"])]
     last = {}
     for r in t["timeline"]:
         if r["type"] == "record":
@@ -491,7 +520,7 @@ def cmd_params(o):
         if o.note:
             ev["note"] = o.note
         before, after = s.append(evs, ev)
-    lines, bad = deviations(before, after, engine.GROUPS.get(o.drive, (o.drive,)), given)
+    lines, bad = deviations(before, after, engine.MEMBERS.get(o.drive, (o.drive,)), given)
     step = after["step"]
     if after["timeline"][-1:] and any(t["type"] == "restart" for t in after["timeline"][len(before["timeline"]):]):
         lines += ["", "Entered as a deliberate deviation. The measurement begins again with these values."]
@@ -506,13 +535,13 @@ def cmd_params(o):
 READER_UNIT = {"P2.091": 10, "P2.092": 10, "P2.090": 1000, "P1.008": 0.1}      # ledger = reader * this: %, %, -, ms there; raw steps here
 
 
-def from_reader(doc, mode="2dof"):
+def from_reader(doc, mode="2dof", drives=DRIVES):
     """Output of ../read_params.py --json -> ledger values (raw drive units where the ledger uses them), as far as this mode keeps them."""
     out, missing = {}, []
-    for d in DRIVES:
+    for d in drives:
         got = (doc.get("drives") or {}).get(d) or {}
         out[d] = {}
-        for p in engine.names(mode):
+        for p in engine.names(mode, d):
             v = got.get(p)
             if v is None:
                 missing.append(f"{NAME[d]} {p}")
@@ -525,15 +554,15 @@ def from_reader(doc, mode="2dof"):
     return out, missing
 
 
-def read_drives(save=None, mode="2dof"):
+def read_drives(save=None, mode="2dof", drives=DRIVES):
     """Values of the drives now. Refused with code 4 if they can't be read. Only reads (`ethercat upload`)."""
     script = os.environ.get("TUNE_READER") or str(HERE.parent / "read_params.py")
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(tmp) / "params.json"
         try:
-            r = subprocess.run([sys.executable, script, *DRIVES, "--json", str(f)], capture_output=True, text=True, timeout=120)
+            r = subprocess.run([sys.executable, script, *drives, "--json", str(f)], capture_output=True, text=True, timeout=120)
             text = f.read_text(encoding="utf-8")
-            out = from_reader(json.loads(text), mode)
+            out = from_reader(json.loads(text), mode, drives)
         except (OSError, subprocess.TimeoutExpired, ValueError) as e:
             why = (r.stderr.strip() or str(e)) if isinstance(e, FileNotFoundError) and "r" in locals() else str(e)
             raise Refused(f"The drives can't be read: {why}\nReport the values with 'guide/tune.py params' instead.", 4) from None
@@ -545,18 +574,18 @@ def read_drives(save=None, mode="2dof"):
 def ledger_rows(ledger, drives):
     """Values in the drives that differ from the ledger."""
     return [f"{NAME[d]} {p}: {show(p, v)} in the drive, {show(p, ledger[d].get(p))} in the ledger"
-            for d in DRIVES for p, v in drives[d].items() if ledger[d].get(p) != v]
+            for d in drives for p, v in drives[d].items() if ledger[d].get(p) != v]
 
 
 def cmd_read(o):
     try:
-        mode = current().mode()
+        mode, on = current().mode(), current().drives()
     except Refused:
         if not o.check:
             raise
-        mode = "2dof"
-    drives, missing = read_drives(o.save, mode)
-    pairs = [p for p in PARAMS if p in drives["y1"] and p in drives["y2"] and drives["y1"][p] != drives["y2"][p]]
+        mode, on = "2dof", DRIVES
+    drives, missing = read_drives(o.save, mode, on)
+    pairs = [p for p in PARAMS if "y1" in drives and p in drives["y1"] and p in drives["y2"] and drives["y1"][p] != drives["y2"][p]]
     lines = ["!! Y1 AND Y2 DIFFER: " + ", ".join(f"{p} ({show(p, drives['y1'][p])} / {show(p, drives['y2'][p])})" for p in pairs),
              "!! LEAVE THE MACHINE OFF until both are equal."] if pairs else []
     if o.check:                                   # before a recording: change nothing
@@ -571,7 +600,7 @@ def cmd_read(o):
         if missing:
             lines += ["Not readable: " + ", ".join(missing)]
         bad = bool(rows or pairs)
-        return lines or ["Drives checked: values as in the ledger, Y1 and Y2 equal."], {"differences": rows + pairs}, 3 if bad else 4 if missing else 0
+        return lines or ["Drives checked: values as in the ledger" + (", Y1 and Y2 equal." if "y1" in drives else ".")], {"differences": rows + pairs}, 3 if bad else 4 if missing else 0
     s = current()
     with s.lock():
         evs = s.events()
@@ -590,7 +619,7 @@ def cmd_read(o):
     for d in given:
         ls, b = deviations(before, after, (d,), given[d])
         bad |= b
-        rows += [x for x in ls if "vorgesehen" in x or "changed" in x or "old value" in x]
+        rows += [x for x in ls if "planned" in x or "changed" in x or "old value" in x]
     lines = rows + lines
     step = after["step"]
     if step["kind"] == "WAIT":
@@ -627,11 +656,11 @@ def cmd_add(o):
                               "values. Please record again.")
         side = path.with_suffix(".params.json")   # written by record.sh right before the recording
         if side.is_file():
-            rows = ledger_rows(engine.fold(evs)["params"], from_reader(json.loads(side.read_text(encoding="utf-8")), s.mode())[0])
+            rows = ledger_rows(engine.fold(evs)["params"], from_reader(json.loads(side.read_text(encoding="utf-8")), s.mode(), s.drives())[0])
             if rows:
                 raise Refused("During the recording the drives held other values than the ledger:\n  " + "\n  ".join(rows)
                               + "\nFirst 'guide/tune.py read', then record again.")
-        m = evaluate(path)
+        m = evaluate(path, s.start().get("motor"))
         if m["sha256"] != digest:
             raise Refused("The file changed during the evaluation. Is the recording still running?")
         text = json.dumps(m, indent=1, ensure_ascii=False, allow_nan=False) + "\n"
@@ -664,7 +693,7 @@ def reader_text(p, v):
 def make_plan(step):
     """(changes, everything) for the open SET. The drive may recalculate gains with P2.032, so that one goes alone:
     to manual mode before the others, to an automatic mode after them."""
-    todo = [(d, p, a, b) for d in DRIVES for p, (a, b) in step["set"].get(d, {}).items()]
+    todo = [(d, p, a, b) for d in ALL for p, (a, b) in step["set"].get(d, {}).items()]
     mode = [t for t in todo if t[1] == "P2.032"]
     rest = [t for t in todo if t[1] != "P2.032"]
     now = todo if not mode or not rest else mode if all(t[3] == 0 for t in mode) else rest
@@ -699,13 +728,14 @@ def cmd_plan(o):
     write_file(path, json.dumps(plan, indent=1, ensure_ascii=False) + "\n")
     name = rel(path)
     out = [step["title"], "", reason_text(step["reason"]), ""]
-    out += table(set_rows({d: {p: [a, b] for q, p, a, b in now if q == d} for d in DRIVES}), ("Drive", "Parameter", "alt", "neu", "Meaning")) \
+    out += table(set_rows({d: {p: [a, b] for q, p, a, b in now if q == d} for d in ALL}), ("Drive", "Parameter", "old", "new", "Meaning")) \
         if now else ["No value is changed."]
     out += knobs_text({p for _, p, _, _ in now})
     if run:
         a = run["area_abs_mm"]
         out += ["", f"Then ONE test run: {run['program']}, moves {run['axes']}, at most {run['max_feed']}.",
-                f"Permitted area, machine coordinates: X {a['x'][0]:g} to {a['x'][1]:g}, Y {a['y'][0]:g} to {a['y'][1]:g}, Z stays at the top.",
+                "Permitted area, machine coordinates: " + ", ".join(f"{k.upper()} {lo:g} to {hi:g}" for k, (lo, hi) in a.items() if k != "z" or len(a) == 1) + ("°" if "a" in a else "")
+                + ("." if len(a) == 1 else ", Z stays at the top."),
                 f"Before: {run['before']}.", "",
                 *(["1. Close LinuxCNC (otherwise nothing is written)."] if now else []),
                 f"{'2' if now else '1'}. Approve this command:"]
@@ -716,7 +746,7 @@ def cmd_plan(o):
         cmd = f"./write_params.py --plan {name} --write"
     out += ["", "     " + cmd, ""]
     if run:
-        out += [f"3. {'Then ' if now else ''}YOU start LinuxCNC with ./run-xy.sh, F1, F2, Home All. The program is then loaded, and you start it."]
+        out += [f"3. {'Then ' if now else ''}YOU start LinuxCNC with ./run-{runner.config(program)}.sh, F1, F2, Home All. The program is then loaded, and you start it."]
     else:
         out += ["3. guide/tune.py read"]
     return out, {"plan": name, "command": cmd, "changes": changes, "run": run}, 0
@@ -899,7 +929,7 @@ def cmd_lead(o):
 def cmd_propose(o):
     s, new, predict = current(), {}, {}
     for a in o.values:
-        m = re.fullmatch(r"([xyXY]):[Pp](\d)[.-](\d{1,3})=(.+)", a)
+        m = re.fullmatch(r"([xyzaXYZA]):[Pp](\d)[.-](\d{1,3})=(.+)", a)
         if not m:
             raise Refused(f"I don't understand '{a}'. Write it as x:P2.004=250 or y:P2.089=60 (y = Y1 and Y2)")
         g, p = m[1].lower(), f"P{m[2]}.{int(m[3]):03d}"
@@ -973,7 +1003,7 @@ def cmd_replay(o):
                 bad.append(f"Recording {n}: the file {p} was changed.")
             else:
                 try:
-                    if canonical({**evaluate(p), "file": 0}) != canonical({**ev["metrics"], "file": 0}):
+                    if canonical({**evaluate(p, evs[0].get("motor")), "file": 0}) != canonical({**ev["metrics"], "file": 0}):
                         bad.append(f"Recording {n}: the evaluation gives other numbers today.")
                 except Refused as e:
                     bad.append(f"Recording {n}: {e}")
@@ -1016,6 +1046,9 @@ def main(argv=None):
     c = add("new", cmd_new)
     c.add_argument("name")
     c.add_argument("--mode", choices=engine.MODES, default="2dof", help="feedforward: 2DOF off, feed-forward P2.002; gets a session of its own")
+    c.add_argument("--axis", choices=engine.SOLO, type=str.lower, help="a session for this axis alone")
+    c.add_argument("--lag", type=float, metavar="MS", help="with --axis: the lag X and Y have, so that surfaces fit")
+    c.add_argument("--motor", metavar="NM:KGM2", help="with --axis: rated torque and rotor inertia (with brake) from the data sheet; without it the inertia ratio isn't measured")
     c.add_argument("--rules", action="store_true", help="the fixed rules choose the values, not Claude")
     add("use", cmd_use).add_argument("name")
     add("status", cmd_status)
@@ -1025,7 +1058,7 @@ def main(argv=None):
     c.add_argument("--check", action="store_true", help="only compare with the ledger, enter nothing")
     c.add_argument("--save", metavar="FILE", help="also store the values read as JSON")
     c = add("params", cmd_params)
-    c.add_argument("drive", choices=["x", "y", "y1", "y2"], type=str.lower)
+    c.add_argument("drive", choices=["x", "y", *ALL[1:]], type=str.lower)
     c.add_argument("values", nargs="*", metavar="P2.004=226")
     c.add_argument("--file", help="text file with one line per parameter: P2.004 226")
     c.add_argument("--note", help="reason for a deliberate deviation; the measurement then begins again")

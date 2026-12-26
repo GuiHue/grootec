@@ -12,7 +12,8 @@ import numpy as np
 
 import analyze_dit as dit
 
-DATA = (Path(__file__).resolve().parent / "analysis" / "x-baseline.dit").read_bytes()
+ANALYSIS = Path(__file__).resolve().parent / "analysis"
+DATA = (ANALYSIS / "x-baseline.dit").read_bytes()
 
 
 class Dit(unittest.TestCase):
@@ -54,6 +55,19 @@ class Dit(unittest.TestCase):
         for bad, word in ((b"", "not a"), (b"[Header]\nFileCode=27184", ".txt"), (DATA[:5000], "structure"), (DATA[:0x100] + b"\x02" + DATA[0x101:], "Analysis Type")):
             with self.assertRaisesRegex(dit.BadFile, word):
                 dit.read(bad)
+
+    def test_refuses_data_loss(self):
+        with self.assertRaisesRegex(dit.BadFile, r"Data Loss: 53\.8% of the high and 60\.5% of the low"):
+            dit.read((ANALYSIS / "x-after-bearing-tightened.dit").read_bytes())
+        dit.read((ANALYSIS / "x-after.dit").read_bytes())             # complete, although it holds single zeros
+
+    def test_lost(self):
+        x = np.ones(1000)
+        gap = x.copy()
+        gap[100:100 + dit.GAP] = 0
+        self.assertEqual(dit.lost(x, x), 0)
+        self.assertEqual(dit.lost(gap, x), 0)                         # zeros in one channel only are a signal
+        self.assertAlmostEqual(dit.lost(gap, gap), dit.GAP / 1000)
 
 
 if __name__ == "__main__":

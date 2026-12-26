@@ -1,4 +1,4 @@
-# Geführtes Tuning: erst X, dann Y1 + Y2, dann XY
+# Geführtes Tuning: erst X, dann Y1 + Y2, dann XY, Z und A für sich
 
 Claude Code auf dem Maschinenrechner liest die Aufnahmen, wählt die nächsten Werte und begründet sie. Du gibst sie frei. Dann schreibt Claude die Werte und lädt
 das Testprogramm. **LinuxCNC, Referenzfahrt und Testlauf startest immer nur du**, mit dem Not-Aus in der Hand. Claude nimmt auf, wertet aus und kommt von
@@ -217,7 +217,7 @@ Nicht nach jeder Stufe: Aus der ersten Messung lässt sich ausrechnen, wie viel 
 auch 45° Phasenreserve). Und jede Analyse kostet dich LinuxCNC schließen und neu referenzieren. Für P2.089 ist sie nutzlos.
 Einstellung: `[1]: Speed Open-loop`, Haken bei „Enable Low Frequency Analysis“, Rated Current 50 %.
 
-Am besten speicherst du die Messung als `.dit` und legst sie auf den Maschinenrechner. `./analyze_dit.py DATEI.dit --png kurve.png` rechnet daraus die Kurve und die Reserven.
+Am besten speicherst du die Messung als `.dit` und legst sie auf den Maschinenrechner. `./analyze_dit.py DATEI.dit --png kurve.png` rechnet daraus die Kurve und die Reserven. Fehlen Daten in der Messung (ASDA-Soft meldet „Data Loss“), lehnt das Skript die Datei ab. Miss dann neu.
 Den Gain Margin von dort nehmen, nicht aus der Anzeige: ASDA-Soft nannte bei X 17,56 dB bei 33,98 Hz, wo die Phase gar nicht bei -180° liegt. Die `.txt` ist unvollständig.
 
 **Nicht für Y1/Y2.** Das Handbuch sagt nichts zu zwei gekoppelten Motoren, und ASDA-Soft regt nur einen an. Dort bleibt die Schwingungsfrequenz
@@ -257,6 +257,44 @@ Taschen und Konturen in XY reicht das. Für 3D-Flächen nicht, dort muss Z zum V
 Übertragung zu toolcrib: `~/.config/groot/toolcrib.json` mit `{"url": "...", "token": "..."}`. Ohne Datei wird nichts übertragen, ein
 Fehler dabei hält nichts auf.
 
+## Z für sich
+
+Z ist eine eigene Sitzung, am besten nach XY. Sag Claude „Z tunen“ und nenne das Typenschild des Z-Motors.
+
+```
+guide/tune.py new z-1 --axis z --lag 13.06 --motor 1.27:0.30e-4
+```
+
+- `--lag` ist der Schleppverzug von X in ms. Z wird darauf gebracht, damit schräge Flächen beim 3D-Fräsen passen.
+- `--motor` sind Nennmoment und Rotorträgheit aus dem Datenblatt: ECMA-C10604SS, 1,27 Nm, mit Bremse 0,30e-4 kg m² (ASDA-A2-Handbuch, Kapitel 11.2). Ohne sie wird das Trägheitsverhältnis nicht gemessen und P1.037 bleibt, wie es ist.
+- Der Ablauf ist derselbe wie bei X: Plan, Freigabe, Start durch dich. Du startest aber **`./run-z.sh`** statt `./run-xy.sh`.
+- **Vor dem ersten Lauf** fragt der Ablauf nach dem Festlager von Z, denn an X und Y2 war es locker. Stütze zuerst die Spindel ab: Ihr Gewicht hängt an diesem Lager,
+  und die Bremse am Motor hilft dagegen nicht.
+- Vor jedem Lauf: kein Werkzeug in der Spindel und nichts darunter. Klein fährt Z von -20 bis -90 mm, groß von -20 bis -180 mm.
+- Auf und Ab werden getrennt ausgewertet. Der Unterschied im Moment ist das Gewicht der Spindel, kein Fehler.
+- Schaltet die Abschaltung aus, greift die Bremse. LinuxCNC nennt in seiner Meldung dann „X“, gemeint ist Z. `tune.py` zeigt es richtig.
+- Keine System Analysis an Z: ASDA-Soft bewegt dabei den Motor, an dem die Spindel hängt.
+- Am Ende: `./write_params.py save z --write`.
+
+Bisher nur mit simulierten Antrieben und LinuxCNC in Simulation getestet, noch nie an der Maschine.
+
+## A für sich
+
+```
+guide/tune.py new a-1 --axis a --motor 2.39:1.13e-4
+```
+
+- Motor ECMA-C10807ES: 2,39 Nm, ohne Bremse, 1,13e-4 kg m² (ASDA-A2-Handbuch, Kapitel 11.2).
+- Ablauf wie bei Z, gestartet mit **`./run-a.sh`**. X, Y und Z bleiben stehen.
+- A hat einen ASDA-A2. Er kennt kein 2DOF, deshalb arbeitet die Sitzung immer mit Vorsteuerung (P2.002).
+- **Beim ersten Mal:** Lesen und Schreiben über EtherCAT ist an diesem Antrieb noch nie erprobt. Vergleiche die gelesenen Werte (P1.037, P2.000, P2.002, P2.004, P2.006,
+  P2.025) mit ASDA-Soft, bevor du etwas freigibst.
+- Vor jedem Lauf: kein Werkstück, Backen geschlossen, alles frei drehbar, Werkzeug weit weg. Das übliche Futter bleibt montiert.
+- Klein dreht A zwischen 0 und 90°, groß zweimal ganz herum (0 bis 720°), höchstens 200°/s.
+- Überschwingen steht in 0,001°. Bei 57 mm Radius ist das 1 µm.
+- Der Geber sitzt am Motor vor dem Getriebe 1:40. Das Getriebespiel sieht er nicht. Miss es mit der Messuhr am Futter.
+- Am Ende: `./write_params.py save a --write`.
+
 ## Grenzen
 
 - Geschriebene Werte sind vorläufig, bis sie gesichert werden: `./write_params.py save x --write`, danach `save y1 y2`. Nach dem Aus- und Einschalten
@@ -266,7 +304,6 @@ Fehler dabei hält nichts auf.
   Werten mit `write_params.py`. **Neu und dort noch nie gelaufen:** Abschaltung, `tune-xy.ini`, Testprogramme, `tune.py step`, das Lesen der Antriebe bei
   laufendem LinuxCNC (klappt das nicht, warnt `record.sh` nur).
 - Eine Aufnahme hat 21 bis 57 MB. Sie liegen in `tuning/` und nicht in git.
-- Z und A sind nicht enthalten, dafür gibt es `capture.sh` und `analyze_axis.py`.
 
 ## Notiz für V2 (nicht gebaut)
 

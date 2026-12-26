@@ -37,7 +37,7 @@
 
 
 ## EasyCAT HMI
-- All the things
+- Panel + pendant are wired, see docs/PANEL.md. Open: the check at the panel (section 8)
 
 ## General
 - Clean INI

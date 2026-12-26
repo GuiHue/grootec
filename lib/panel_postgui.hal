@@ -1,0 +1,26 @@
+# ---------- PANEL page of Probe Basic (user_tabs/panel) ----------
+# Sourced from lib/postgui.hal: QtPyVCP loads only one POSTGUI_HALFILE.
+# The page shows the Siemens panel and can press its keys. panel-mux treats a key on the screen like a real one,
+# with the same locks, and releases it when the page stops sending panel.beat.
+
+net     panel-virt-lo           qtpyvcp.panel.virt-lo           => panel-mux.virt-lo
+net     panel-virt-hi           qtpyvcp.panel.virt-hi           => panel-mux.virt-hi
+net     panel-virt-beat         qtpyvcp.panel.beat              => panel-mux.virt-beat
+net     panel-keys-lo           panel-mux.keys-lo               => qtpyvcp.panel.keys-lo
+net     panel-keys-hi           panel-mux.keys-hi               => qtpyvcp.panel.keys-hi
+net     panel-leds-lo           panel-mux.leds-lo               => qtpyvcp.panel.leds-lo
+net     panel-leds-hi           panel-mux.leds-hi               => qtpyvcp.panel.leds-hi
+net     panel-feed-switch       panel-mux.feed-switch           => qtpyvcp.panel.feed-switch
+net     panel-spindle-switch    panel-mux.spindle-switch        => qtpyvcp.panel.spindle-switch
+net     panel-key-switch        panel-mux.key-switch            => qtpyvcp.panel.key-switch
+net     panel-wheel-clicks      panel-mux.wheel                 => qtpyvcp.panel.wheel
+net     panel-ok                panel-mux.panel-ok              => qtpyvcp.panel.ok
+net     panel-owner             panel-mux.owner                 => qtpyvcp.panel.owner
+net     panel-feed-linked       panel-mux.feed-linked           => qtpyvcp.panel.feed-linked
+net     panel-rapid-linked      panel-mux.rapid-linked          => qtpyvcp.panel.rapid-linked
+net     panel-spindle-linked    panel-mux.spindle-linked        => qtpyvcp.panel.spindle-linked
+net     pdnt.feed-override.value        => qtpyvcp.panel.feed-value
+net     panel-rapid-value               => qtpyvcp.panel.rapid-value
+net     pdnt.spindle.override.value     => qtpyvcp.panel.spindle-value
+net     mql-volume-factor               => qtpyvcp.panel.volume-factor
+net     mql-preflow-factor              => qtpyvcp.panel.preflow-factor

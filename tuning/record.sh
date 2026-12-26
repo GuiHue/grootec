@@ -1,21 +1,28 @@
 #!/bin/sh
-# Record X, Y1 and Y2 while one of the guided tuning programs runs (LinuxCNC started with ./run-xy.sh).
-#   ./record.sh x|y|xy|validate|x_large|y_large [label]   -> rec-<program>-<label>-<time>.csv   (1 row per servo cycle = 1 ms)
+# Record X, Y1 and Y2 while one of the guided tuning programs runs (LinuxCNC started with ./run-xy.sh), or Z or A alone (./run-z.sh, ./run-a.sh).
+#   ./record.sh x|y|xy|validate|x_large|y_large|z|z_large|a|a_large|play [label]   -> rec-<program>-<label>-<time>.csv   (1 row per servo cycle = 1 ms)
+# (play = nc/check_play.ngc, started by check/play.py)
 # Start it FIRST, then run nc/guide_<program>.ngc in LinuxCNC at 100 % feed override. It stops by itself when the
 # program ends. Ctrl-C ends it early and still cleans up. It only adds the HAL component "sampler", nothing else.
 set -eu
-usage="usage: $0 x|y|xy|validate|x_large|y_large [label]"
+usage="usage: $0 x|y|xy|validate|x_large|y_large|z|z_large|a|a_large|play [label]"
 prog="${1:-}"; label="${2:-run}"
 wait_s=900      # the program must start within this time ...
 run_s=900       # ... and be finished within this time (at 100 % the longest takes 5 minutes)
 
 die() { echo "$*" >&2; exit 1; }
 case "$prog" in
-    x) num=1 ;; y) num=2 ;; xy) num=3 ;; validate) num=4 ;; x_large) num=5 ;; y_large) num=6 ;;
+    x) num=1 ;; y) num=2 ;; xy) num=3 ;; validate) num=4 ;; x_large) num=5 ;; y_large) num=6 ;; z) num=7 ;; z_large) num=8 ;; a) num=9 ;; a_large) num=10 ;; play) num=20 ;;
     *) die "unknown program '$prog' - $usage" ;;
+esac
+case "$prog" in
+    z*) run=z; joints=z; cfg=ffffffff ;;
+    a*) run=a; joints=a; cfg=ffffffff ;;
+    *) run=xy; joints="x y1 y2"; cfg=ffffffffffffffffff ;;
 esac
 case "$label" in *[!A-Za-z0-9._-]*|'') die "label: only letters, digits, dot, _ and - ($usage)" ;; esac
 from=$PWD
+file="guide_$prog.ngc"; [ "$prog" != play ] || file="check_play.ngc"
 cd "$(dirname "$0")"
 here=$PWD
 if [ "$from" = "$here" ]; then dir=""; else dir="$here/"; fi
@@ -26,19 +33,26 @@ above1() { awk -v v="$1" 'BEGIN { exit !(v + 0 > 1) }'; }
 num() { awk -v v="${1:-0}" 'BEGIN { printf "%d", v + 0.5 }'; }
 
 command -v halsampler >/dev/null || die "halsampler not found - run this on the LinuxCNC computer"
-getp motion.analog-out-00 >/dev/null || die "LinuxCNC is not running. Start it with ./run-xy.sh"
+getp motion.analog-out-00 >/dev/null || die "LinuxCNC is not running. Start it with ./run-$run.sh"
 sigs=""
-for j in x y1 y2; do
+for j in $joints; do
     for s in pos-cmd pos-fb ferr-drive vel-rpm torque-pct; do sigs="$sigs $j-$s"; done
 done
 for s in $sigs; do   # halcmd net silently creates a signal that doesn't exist: that would record only zeros
-    halcmd gets "$s" >/dev/null 2>&1 || die "HAL signal $s is missing. Start LinuxCNC with ./run-xy.sh (tune-xy.ini)"
+    halcmd gets "$s" >/dev/null 2>&1 || die "HAL signal $s is missing. Start LinuxCNC with ./run-$run.sh (tune-$run.ini)"
 done
 # all tune-*.ini share the same HAL; the pinned axes have a soft limit of 0.001
-for a in x y; do
-    above1 "$(getp ini.$a.max_limit || echo 0)" ||
-        die "axis $a is pinned in the running config. Start LinuxCNC with ./run-xy.sh (tune-xy.ini)"
-done
+if [ "$run" = z ]; then      # Z moves downwards from 0
+    low=$(getp ini.z.min_limit || echo 0)
+    above1 "${low#-}" || die "Z is pinned in the running config. Start LinuxCNC with ./run-z.sh (tune-z.ini)"
+elif [ "$run" = a ]; then
+    above1 "$(getp ini.a.max_limit || echo 0)" || die "A is pinned in the running config. Start LinuxCNC with ./run-a.sh (tune-a.ini)"
+else
+    for a in x y; do
+        above1 "$(getp ini.$a.max_limit || echo 0)" ||
+            die "axis $a is pinned in the running config. Start LinuxCNC with ./run-xy.sh (tune-xy.ini)"
+    done
+fi
 [ "$(getp halui.program.is-idle)" = TRUE ] || die "a program is already running. Start record.sh first, then the program."
 if halcmd show comp 2>/dev/null | grep -qw sampler; then
     echo "sampler is already loaded: another recording is running, or one was killed. To clear it:" >&2
@@ -69,7 +83,7 @@ stopped=""
 trap cleanup EXIT
 trap 'stopped="interrupted"' INT TERM HUP
 
-halcmd loadrt sampler depth=20000 cfg=ffffffffffffffffff
+halcmd loadrt sampler depth=20000 cfg=$cfg
 # prog, version and segment come from motion.analog-out pins. Use the signal on the pin if there is one,
 # otherwise add one that is deleted again at the end.
 i=0
@@ -94,7 +108,7 @@ halcmd addf sampler.0 servo-thread
 halsampler -c 0 -t >> "$out" &
 pid=$!
 echo "recording to $dir$out"
-echo ">>> now run nc/guide_$prog.ngc in LinuxCNC, feed override 100 % (Ctrl-C here to give up)"
+echo ">>> now run nc/$file in LinuxCNC, feed override 100 % (Ctrl-C here to give up)"
 
 started=""; other=0; t0=$(date +%s)
 while [ -z "$stopped" ]; do
@@ -108,7 +122,7 @@ while [ -z "$stopped" ]; do
         if [ "$idle" = FALSE ] && [ "$p" != "$num" ]; then
             # an aborted program leaves its old number on the pin, so give the new one time to set its own
             other=$((other + 1))
-            [ "$other" -lt 15 ] || stopped="the running program isn't guide_$prog.ngc"
+            [ "$other" -lt 15 ] || stopped="the running program isn't $file"
         elif [ "$idle" = FALSE ]; then
             started=1; t0=$now
             echo "program is running ..."

@@ -35,10 +35,11 @@ METHOD = 1            # raise when a definition below or in analyze_axis.py chan
 AXES = ("x", "y1", "y2")
 SIGNALS = ("pos_cmd", "pos_fb", "ferr_drive", "vel_rpm", "torque_pct")
 COLS = ["sample", "prog", "ver", "seg"] + [f"{a}_{s}" for a in AXES for s in SIGNALS]
-UPR = {"x": 440 / 56, "y1": 10.0, "y2": 10.0}      # mm per motor rev
-VERSIONS = {1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2}                # program number: version these definitions belong to
-NAMES = {1: "x", 2: "y", 3: "xy", 4: "validate", 5: "x_large", 6: "y_large"}
-MOVING = {1: ("x",), 2: ("y1", "y2"), 3: AXES, 4: AXES, 5: ("x",), 6: ("y1", "y2")}
+COLS_SOLO = {a: ["sample", "prog", "ver", "seg"] + [f"{a}_{s}" for s in SIGNALS] for a in ("z", "a")}       # recordings of one axis alone
+UPR = {"x": 440 / 56, "y1": 10.0, "y2": 10.0, "z": 200 / 52, "a": 9.0}      # mm per motor rev, A: deg. So for A every "mm" below is a degree and every "um" 0.001 deg
+VERSIONS = {1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 2, 8: 2, 9: 2, 10: 2}    # program number: version these definitions belong to
+NAMES = {1: "x", 2: "y", 3: "xy", 4: "validate", 5: "x_large", 6: "y_large", 7: "z", 8: "z_large", 9: "a", 10: "a_large"}
+MOVING = {1: ("x",), 2: ("y1", "y2"), 3: AXES, 4: AXES, 5: ("x",), 6: ("y1", "y2"), 7: ("z",), 8: ("z",), 9: ("a",), 10: ("a",)}
 
 SPEED_TOL = 0.02      # relative, feed override
 SPAN_TOL = 0.5        # mm
@@ -52,6 +53,10 @@ BACK, AHEAD = 150, 5  # ms of commanded path in which the nearest point is searc
 # --- what the programs do (SPEC.md "Programs")
 STROKES = {_p: {10: (_mm, 3000), 21: (_mm, 2250), 22: (_mm, 4500), 23: (_mm, 6750), 24: (_mm, 9000), 30: (40, 9000), 40: (2, 200)}
            for _p, _mm in ((1, 200), (2, 200), (5, 470), (6, 850))}      # {program: {segment: (mm, feed)}}
+STROKES.update({_p: {10: (_mm, 1200), 21: (_mm, 1500), 22: (_mm, 3000), 23: (_mm, 4500), 24: (_mm, 6000), 30: (30, 6000), 40: (2, 200)}
+                for _p, _mm in ((7, 70), (8, 160))})
+STROKES.update({_p: {10: (_deg, 1800), 21: (_deg, 3000), 22: (_deg, 6000), 23: (_deg, 9000), 24: (_deg, 12000), 30: (30, 12000), 40: (2, 200)}
+                for _p, _deg in ((9, 90), (10, 720))})
 TRIPS = {10: 1, 21: 2, 22: 2, 23: 2, 24: 2, 30: 10, 40: 5}       # there and back
 LINES = {110: (45, 6000), 111: (-45, 6000), 112: (45, 1500), 120: (30, 6000), 121: (60, 6000)}      # deg, feed
 CIRCLES = {201: (10, 1500), 203: (25, 1500), 205: (25, 6000), 207: (50, 6000), 209: (50, 8000)}     # R, feed
@@ -87,22 +92,30 @@ def rounded(x):
 
 def jumps(d):
     """Samples at which the command of X or Y steps: recorder connected, machine off, abort."""
-    j = [np.where(np.abs(np.diff(d[f"{a}_pos_cmd"], 2)) / DT > JUMP)[0] for a in AXES]
+    j = [np.where(np.abs(np.diff(d[f"{a}_pos_cmd"], 2)) / DT > JUMP)[0] for a in (*AXES, *COLS_SOLO) if f"{a}_pos_cmd" in d]
     return np.unique(np.concatenate(j))
 
 
 def read(path):
-    a = axis.read_table(path, COLS, "record.sh")
+    with open(path, encoding="utf-8", errors="replace") as f:
+        head = f.readline().split()
+    cols = next((c for c in COLS_SOLO.values() if c == head), COLS)
+    a = axis.read_table(path, cols, "record.sh")
     if not np.isfinite(a).all():
         raise Unusable("a value is not a finite number")
-    d = {n: a[:, i] for i, n in enumerate(COLS)}
+    d = {n: a[:, i] for i, n in enumerate(cols)}
     if not a[:, 4:].any():
         raise Unusable("every value is zero: the signals were not connected")
     return d
 
 
 def path_xy(d):
-    """Command and feedback of the tool in the plane: the gantry is where the middle of both sides is."""
+    """Command and feedback of the tool in the plane: the gantry is where the middle of both sides is. An axis recorded
+    alone is a path along the first coordinate."""
+    solo = next((a for a in COLS_SOLO if f"{a}_pos_cmd" in d), None)
+    if solo:
+        flat = np.zeros(len(d["seg"]))
+        return d[f"{solo}_pos_cmd"], flat, d[f"{solo}_pos_fb"], flat
     return (d["x_pos_cmd"], (d["y1_pos_cmd"] + d["y2_pos_cmd"]) / 2,
             d["x_pos_fb"], (d["y1_pos_fb"] + d["y2_pos_fb"]) / 2)
 
@@ -123,6 +136,8 @@ def segments(d):
     if progs[0] not in NAMES:
         raise Unusable(f"unknown program number {progs[0]:g}")
     prog = int(progs[0])
+    if f"{MOVING[prog][0]}_pos_cmd" not in d:
+        raise Unusable(f"program {NAMES[prog]}, but the recording doesn't hold this axis")
     if vers[0] != VERSIONS[prog]:
         raise Unusable(f"program version {vers[0]:g} is unknown, this evaluation is for version {VERSIONS[prog]}")
     out = {}
@@ -166,7 +181,7 @@ def check_motion(d, prog, segs):
         dy = (d["y1_pos_cmd"] - d["y2_pos_cmd"])[on]
         if np.ptp(dy) > SYNC_TOL:
             raise Unusable(f"the commands of Y1 and Y2 do not move together ({np.ptp(dy):.3f} mm apart)")
-    still = [a for a in AXES if a not in MOVING[prog]]
+    still = [a for a in AXES if a not in MOVING[prog] and f"{a}_pos_cmd" in d]
     for a in still:
         if np.ptp(d[f"{a}_pos_cmd"][on]) > SYNC_TOL:
             raise Unusable(f"{a} moves during the measurement of program {NAMES[prog]}")
@@ -185,7 +200,7 @@ def check_motion(d, prog, segs):
         kind = s % 1000
         span = np.ptp(cx[a:b]), np.ptp(cy[a:b])
         if prog in STROKES:
-            want = (STROKES[prog][s][0], 0) if MOVING[prog] == ("x",) else (0, STROKES[prog][s][0])
+            want = (STROKES[prog][s][0], 0) if MOVING[prog] != ("y1", "y2") else (0, STROKES[prog][s][0])
             least = 2 * TRIPS[s] * max(want)
         elif kind in LINES:
             w = np.radians(LINES[kind][0])
@@ -218,13 +233,13 @@ def check_motion(d, prog, segs):
 
 # ---------------------------------------------------------------- axes
 
-def analyse(one, ax, windows):
+def analyse(one, ax, windows, motor=None):
     """analyze_axis.analyse() with the sign of 0x60F4 decided so that a negative lag (feedforward a little too
     strong) stays negative. The drives report command - feedback (baseline of Dec 22, 2026: LinuxCNC's lag minus the
     drive's lag is exactly the bus delay of 3 cycles). Only if that sign gives an impossible bus delay and the other
     one a possible one, the drive counts the other way round."""
     def run(sign):
-        r = axis.analyse(one, UPR[ax], axis.AXES[ax][2], keep=windows, poly=0 if ax == "x" else 4, ferr_sign=sign)
+        r = axis.analyse(one, UPR[ax], motor or axis.AXES[ax][2], keep=windows, poly=4 if ax in ("y1", "y2") else 0, ferr_sign=sign)
         s = r["speeds"][-1]
         return r, BUS[0] < s["lcnc_lag_ms"] - s["lag_ms"] < BUS[1]
     r, possible = run(1)
@@ -235,11 +250,11 @@ def analyse(one, ax, windows):
     return r
 
 
-def axis_metrics(d, ax, full, windows, on, notes):
+def axis_metrics(d, ax, full, windows, on, notes, motor=None):
     """windows: samples in which moves of this axis at constant speed can be found, on: all measured samples."""
     one = {"sample": d["sample"], **{s: d[f"{ax}_{s}"] for s in SIGNALS}}
     try:
-        r = analyse(one, ax, windows)
+        r = analyse(one, ax, windows, motor)
     except (Unusable, np.linalg.LinAlgError) as e:
         raise Unusable(f"{ax}: {e}")
     top, osc, tq = r["speeds"][-1], r["vibration"], one["torque_pct"][on]
@@ -262,8 +277,37 @@ def axis_metrics(d, ax, full, windows, on, notes):
         else:
             notes.append(f"{ax}: does not settle inside {1000 * axis.BAND:.0f} um during a dwell")
         m.update(friction_pct=r["friction_pct"], inertia_ratio=r["inertia_ratio"], inertia_se=r["inertia_ratio_se"],
-                 inertia_ok=axis.inertia_ok(r))
+                 inertia_ok=r["inertia_ratio"] is not None and axis.inertia_ok(r))
+        if r["inertia_ratio"] is None:
+            notes.append(f"{ax}: motor data not given, so the inertia ratio can't be calculated")
     return m
+
+
+def up_down(d, ax, segs, const, scale):
+    """Z carries the spindle, so the two directions are judged apart (on A: plus and minus, a chuck out of balance shows there). Positive torque = the motor pushes in the direction of travel.
+    Torque and lag from the strokes at the highest feed: up = friction + weight, down = friction - weight. Overshoot from every stop."""
+    v = smooth(np.gradient(d[f"{ax}_pos_cmd"], DT), 5)
+    err = d[f"{ax}_pos_fb"] - d[f"{ax}_pos_cmd"]
+    tq, lag, over = {1: [], -1: []}, {1: [], -1: []}, {1: 0.0, -1: 0.0}
+    for a, b in const[24]:
+        if b - a < 200:
+            continue
+        s = slice((a + b) // 2, b - 20)
+        way = 1 if v[s].mean() > 0 else -1
+        tq[way].append(float(d[f"{ax}_torque_pct"][s].mean()) * way * np.sign(scale))
+        lag[way].append(1e3 * float(d[f"{ax}_ferr_drive"][s].mean() / v[s].mean()))
+    if not tq[1] or not tq[-1]:
+        raise Unusable("segment 24 has no constant speed in both directions")
+    on = np.zeros(len(v), dtype=bool)
+    for a, b in segs.values():
+        on[a:b] = True
+    for a, b in runs((np.abs(np.gradient(d[f"{ax}_pos_cmd"], DT)) < 1e-3) & on, 250):
+        way = int(np.sign(v[a - 15])) if a >= 20 else 0
+        if way:
+            over[way] = max(over[way], 1000 * float((way * err[a:b]).max()))
+    up, down = np.mean(tq[1]), np.mean(tq[-1])
+    return dict(torque_up_pct=float(up), torque_down_pct=float(down), gravity_pct=float(up - down) / 2,
+                lag_up_ms=abs(float(np.mean(lag[1]))), lag_down_ms=abs(float(np.mean(lag[-1]))), overshoot_up_um=over[1], overshoot_down_um=over[-1])
 
 
 def moving_average(x, n=5):
@@ -413,7 +457,8 @@ def contour_metrics(d, segs, const):
 
 # ---------------------------------------------------------------- the two entry points
 
-def evaluate(path):
+def evaluate(path, motor=None):
+    """motor = (rated torque Nm, rotor inertia kg m^2) where analyze_axis.py doesn't know it (Z)."""
     raw = Path(path).read_bytes()
     d = read(path)
     duration = len(d["seg"]) * DT
@@ -429,7 +474,11 @@ def evaluate(path):
             windows[a:b] = s % 1000 in LINES
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")       # numpy: polyfit of a dead signal, analyse() rejects it itself
-        axes = {a: axis_metrics(d, a, full, windows, on, notes) for a in MOVING[prog]}
+        axes = {a: axis_metrics(d, a, full, windows, on, notes, motor) for a in MOVING[prog]}
+        if MOVING[prog][0] in COLS_SOLO:
+            a = MOVING[prog][0]
+            speed, rpm = (np.gradient(smooth(d[f"{a}_pos_fb"], 5), DT), d[f"{a}_vel_rpm"])
+            axes[a].update(up_down(d, a, segs, const, float(np.sum(speed[on] * rpm[on]))))
     if not full:
         bus = {a: m["lcnc_lag_ms"] - m["lag_ms"] for a, m in axes.items()}
         dif = bus["x"] - (bus["y1"] + bus["y2"]) / 2
@@ -437,7 +486,7 @@ def evaluate(path):
             notes.append(f"the feedback of X is {dif:.1f} ms older than that of Y: the contour shows an error "
                          "of the bus that the machine does not have")
     return rounded(dict(
-        method=METHOD, program=NAMES[prog], range="large" if prog in (4, 5, 6) else "small", version=VERSIONS[prog], file=Path(path).name,
+        method=METHOD, program=NAMES[prog], range="large" if prog in (4, 5, 6, 8, 10) else "small", version=VERSIONS[prog], file=Path(path).name,
         sha256=hashlib.sha256(raw).hexdigest(), duration_s=duration, notes=notes, axes=axes,
         gantry=gantry_metrics(d, on, segs.get(10)) if "y1" in MOVING[prog] else None,
         contour=None if full else contour_metrics(d, segs, const)))
