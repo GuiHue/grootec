@@ -1,0 +1,47 @@
+# Tool rack on shift registers. Loaded by no ini file yet, see docs/RACK-CHAIN.md and docs/RACK-HOOD.md. Needs once:
+#   sudo halcompile --install components/rack_chain.comp
+# The channels are proposals: free in every configuration on Dec 26, 2026, not checked at the machine.
+
+loadrt  rack_chain
+# Belongs between lcec.read-all and lcec.write-all. Position 2 is right after read-all if that is the first function.
+addf    rack-chain              servo-thread    2
+
+# --- wires ---
+# net <the terminals are in OP>       => rack-chain.enable
+net     DO-RACK-clock           rack-chain.clock        => lcec.0.DO1.dout-9
+net     DO-RACK-data            rack-chain.data         => lcec.0.DO1.dout-10
+net     DO-RACK-latch           rack-chain.latch        => lcec.0.DO1.dout-11
+net     DI-RACK-back            lcec.0.DI1.din-5        => rack-chain.back
+
+# --- hood, moved by the ESP32 on the rack's board, see docs/RACK-HOOD.md ---
+# Level signals: the hood moves while its command is on and stops when both are off. Never switch on both.
+net     DO-RACK-hood-open       => lcec.0.DO1.dout-12
+net     DO-RACK-hood-close      => lcec.0.DO1.dout-13
+net     DI-RACK-hood-is-open    <= lcec.0.DI1.din-6
+net     DI-RACK-hood-is-closed  <= lcec.0.DI1.din-7
+# HIGH = no error, so a broken wire or a dead controller is an error too
+net     DI-RACK-hood-ok         <= lcec.0.DI4.din-3
+net     DI-RACK-hood-error      <= lcec.0.DI4.din-3-not
+
+# --- places ---
+# Without a link occupied AND empty are FALSE. Always ask for the one that is needed.
+net     DI-RACK-link-ok         <= rack-chain.link-ok
+net     DI-RACK-occupied-1      <= rack-chain.occupied-0
+net     DI-RACK-empty-1         <= rack-chain.empty-0
+net     DI-RACK-occupied-2      <= rack-chain.occupied-1
+net     DI-RACK-empty-2         <= rack-chain.empty-1
+net     DI-RACK-occupied-3      <= rack-chain.occupied-2
+net     DI-RACK-empty-3         <= rack-chain.empty-2
+net     DI-RACK-occupied-4      <= rack-chain.occupied-3
+net     DI-RACK-empty-4         <= rack-chain.empty-3
+net     DI-RACK-occupied-5      <= rack-chain.occupied-4
+net     DI-RACK-empty-5         <= rack-chain.empty-4
+net     DI-RACK-occupied-6      <= rack-chain.occupied-5
+net     DI-RACK-empty-6         <= rack-chain.empty-5
+net     DI-RACK-occupied-7      <= rack-chain.occupied-6
+net     DI-RACK-empty-7         <= rack-chain.empty-6
+net     DI-RACK-occupied-8      <= rack-chain.occupied-7
+net     DI-RACK-empty-8         <= rack-chain.empty-7
+
+# --- red LED: the one place the machine works on, 1 to 8, 0 = none. The macros set it later. ---
+net     DO-RACK-active-place    => rack-chain.active
