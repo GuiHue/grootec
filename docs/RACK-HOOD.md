@@ -31,6 +31,7 @@ it, not before.
 |---|---|---|
 | Inputs at the ESP32 | inverted by a Schmitt trigger, LOW = 24 V on the wire | dividers, HIGH = 24 V on the wire, no pull in the chip |
 | Sensor kind | PNP, normally open, fixed | plug-in jumpers on the front: J2 "NPN \| PNP", J3 "Öffner \| Schließer" (normally closed \| normally open) |
+| Commands open, close | GPIO4, GPIO5 | GPIO38, GPIO39 |
 | GPIO18 | free | reads J3: HIGH = normally closed. No jumper reads as normally open |
 | GPIO9 | free | reads J2 over a divider: HIGH = pull resistors at 24 V = NPN |
 | GPIO8 | free | output POL: HIGH = invert the place sensors (NPN xor normally closed) |

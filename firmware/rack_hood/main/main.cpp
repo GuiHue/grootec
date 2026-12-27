@@ -19,7 +19,9 @@ static const char *TAG = "hood";
 // green LEDs whether to invert. Rev A and B (false): inputs pass a Schmitt trigger that inverts, and a gate on the board combines
 // OPEN and CLOSED with the end switch.
 constexpr bool REV_C = true;
-constexpr gpio_num_t IN_OPEN = GPIO_NUM_4, IN_CLOSE = GPIO_NUM_5, SW_OPEN = GPIO_NUM_6, SW_CLOSED = GPIO_NUM_7;
+// Rev C takes the two commands at the top edge of the module, next to their filters
+constexpr gpio_num_t IN_OPEN = REV_C ? GPIO_NUM_38 : GPIO_NUM_4, IN_CLOSE = REV_C ? GPIO_NUM_39 : GPIO_NUM_5;
+constexpr gpio_num_t SW_OPEN = GPIO_NUM_6, SW_CLOSED = GPIO_NUM_7;
 constexpr gpio_num_t SENSOR_NC = GPIO_NUM_18;   // Rev C only, jumper J3: HIGH = the sensors are normally closed
 constexpr gpio_num_t SENSOR_NPN = GPIO_NUM_9;   // Rev C only, jumper J2 over a divider: HIGH = pull resistors at 24 V = NPN
 constexpr gpio_num_t SENSOR_POL = GPIO_NUM_8;   // Rev C only, output: HIGH = invert the place sensors
