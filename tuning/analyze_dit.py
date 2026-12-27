@@ -20,6 +20,7 @@ import numpy as np
 RATE = 16000                    # samples/s of the high sweep, stored in the file; the low sweep has half of it
 SPLIT = 100.0                   # Hz: ASDA-Soft draws the low sweep below and the high sweep above
 GAP = 8                         # samples: this many zeros in a row in output and input at once are lost data (1 ms of the low sweep)
+LATE = 0.03                     # s: a longer missing start of the high sweep gets a warning. The two complete X files give 0.003 and -0.013
 LOW, HIGH = 1.0, 4000.0         # Hz, range of the sweeps
 TENTHS = ("P1.037", "P2.025", "P2.049")
 
@@ -35,13 +36,24 @@ def lost(output, input_):
     return length[length >= GAP].sum() / len(output)
 
 
+def late(input_, rate):
+    """Seconds missing at the start of the high sweep. Its frequency rises linearly from 0 to HIGH over the whole recording."""
+    n = len(input_)
+    spec = np.fft.fft(input_)
+    spec[n // 2:] = 0                                               # analytic signal
+    at = np.arange(n // 8, n // 2)
+    freq = np.gradient(np.unwrap(np.angle(np.fft.ifft(spec)))) * rate / 2 / np.pi
+    slope = HIGH * rate / n
+    return float(np.median(freq[at] - slope * at / rate) / slope)
+
+
 def read(data):
-    """{"params", "rate", "loop": (frequency, complex open loop)}"""
+    """{"params", "rate", "late": seconds missing at the start of the high sweep, "loop": (frequency, complex open loop)}"""
     if data.startswith(b"[Header]"):
         raise BadFile("this is the .txt export, it lacks almost all of the slow sweep. Please use the .dit")
     try:
-        if data[0x10:0x12] != b"V7" or b"ASDA_Soft" not in data[0x10:0x40]:
-            raise BadFile("not a .dit file of ASDA-Soft V7")
+        if data[0x10:0x12] not in (b"V6", b"V7") or b"ASDA_Soft" not in data[0x10:0x40]:
+            raise BadFile("not a .dit file of ASDA-Soft V6 or V7")
         chunk = {}
         for k in range(1, 6):
             number, offset = struct.unpack_from("<HI", data, 0x90 + 16 * k)
@@ -69,11 +81,12 @@ def read(data):
     high, low = lost(raw[0], raw[1]), lost(raw[2], raw[3])
     if high or low:
         raise BadFile(f"Data Loss: {high:.1%} of the high and {low:.1%} of the low sweep are missing, margins would be wrong. Please measure again")
+    start = late(raw[1], rate)
     spec = np.fft.rfft(raw)
     bins = np.arange(spec.shape[1]) * rate / n
     high, low = spec[0] / np.where(spec[1] == 0, np.nan, spec[1]), spec[2] / np.where(spec[3] == 0, np.nan, spec[3])
     a, b = (bins / 2 >= LOW) & (bins / 2 < SPLIT), (bins >= SPLIT) & (bins <= HIGH)
-    return {"params": params, "rate": rate, "loop": (np.r_[bins[a] / 2, bins[b]], np.r_[low[a], high[b]])}
+    return {"params": params, "rate": rate, "late": start, "loop": (np.r_[bins[a] / 2, bins[b]], np.r_[low[a], high[b]])}
 
 
 def db(x):
@@ -136,6 +149,9 @@ def main():
         print(f"Gain margin {m['gm']:.1f} dB at {m['fp']:.0f} Hz (smallest margin at a -180 deg crossing, cautious)")
         print("\nguide/tune.py analysis x --image IMAGE "
               f"--gm {m['gm']:.1f} --pm {m['pm']:.1f} --fc {m['fc']:.1f} --fp {m['fp']:.0f} --shown P2.004={p['P2.004']} P2.006={p['P2.006']} P1.037={p['P1.037']:g} --peak {fr:.0f}:{top:.1f}")
+    if d["late"] > LATE:
+        print(f"WARNING: the first {d['late'] * 1000:.0f} ms of the high sweep are missing. The curve is wrong from {SPLIT:.0f} Hz to about 300 Hz, "
+              "and so is a gain margin there. Measure again before relying on it")
     print(f"Highest peak above 1 kHz: {top:.1f} dB at {fr:.0f} Hz")
     if o.png:
         plot(o.png, f, loop, m, f"{o.file.name}: Gain Margin {m['gm']:.1f} dB, Phase Margin {m['pm']:.1f} deg" if m["gm"] is not None else o.file.name)

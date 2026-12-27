@@ -61,6 +61,15 @@ class Dit(unittest.TestCase):
             dit.read((ANALYSIS / "x-after-bearing-tightened.dit").read_bytes())
         dit.read((ANALYSIS / "x-after.dit").read_bytes())             # complete, although it holds single zeros
 
+    def test_missing_start(self):
+        self.assertLess(abs(self.d["late"]), dit.LATE)
+        self.assertLess(abs(dit.read((ANALYSIS / "x-after.dit").read_bytes())["late"]), dit.LATE)
+        d = dit.read((ANALYSIS / "x-2026-12-27.dit").read_bytes())     # ASDA-Soft V6.5.0.0, starts 62 ms late against x-after
+        self.assertAlmostEqual(d["late"], 0.062, delta=0.005)
+        m = dit.margins(*d["loop"])                                    # ASDA-Soft showed 56.90 deg at 51.03 Hz
+        self.assertAlmostEqual(m["pm"], 56.9, delta=1)
+        self.assertAlmostEqual(m["fc"], 51.03, delta=0.25)
+
     def test_lost(self):
         x = np.ones(1000)
         gap = x.copy()
