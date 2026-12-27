@@ -30,14 +30,18 @@ it, not before.
 | | Rev A, B | Rev C |
 |---|---|---|
 | Inputs at the ESP32 | inverted by a Schmitt trigger, LOW = 24 V on the wire | dividers, HIGH = 24 V on the wire, no pull in the chip |
-| Sensor kind | PNP, normally open, fixed | solder bridges: JP2 PNP (default) or NPN, JP3 normally open (default) or normally closed |
-| GPIO18 | free | reads JP3: HIGH = normally closed |
+| Sensor kind | PNP, normally open, fixed | plug-in jumpers on the front: J2 "NPN \| PNP", J3 "Öffner \| Schließer" (normally closed \| normally open) |
+| GPIO18 | free | reads J3: HIGH = normally closed. No jumper reads as normally open |
+| GPIO9 | free | reads J2 over a divider: HIGH = pull resistors at 24 V = NPN |
+| GPIO8 | free | output POL: HIGH = invert the place sensors (NPN xor normally closed) |
 
-JP2 and JP3 apply to all ten inductive inputs together (8 places, 2 hood switches). For the places they act in hardware (pull
-resistor and an XOR in front of the shift register and the green LED), so `rack_chain` always sees "tool is there" as 1. For the
-hood switches the firmware reads JP3 and inverts by itself.
+J2 and J3 apply to all ten inductive inputs together (8 places, 2 hood switches), and each is set to what is printed on the
+sensor: no thinking about levels. J2 switches the pull resistors in hardware. The firmware reads both jumpers and works out
+whether "actuated" is HIGH or LOW on the wire. For the places it tells the XOR gates in front of the shift register and the
+green LEDs through POL, so `rack_chain` always sees "tool is there" as 1; for the hood switches it inverts by itself. Until the
+firmware runs, a resistor holds POL low (PNP normally open). Without a jumper on J2 the inputs float and nothing is valid.
 
-With normally closed sensors a broken wire or a sensor without supply reads as "on": a place then reports a tool that is not there,
+With normally closed sensors (PNP or NPN) a broken wire or a sensor without supply reads as "on": a place then reports a tool that is not there,
 and a hood switch reports its end. Both hood switches dead give error 2; one dead switch is found when the hood should leave it
 (error 3) or reports the end too early. With normally open sensors a broken wire reads as "off" (error 4 at the hood).
 

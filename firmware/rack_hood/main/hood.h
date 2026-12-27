@@ -30,12 +30,17 @@ enum HoodError : uint8_t {  // number of blinks of the LED
 struct HoodInputs { bool cmd_open, cmd_close, sw_open, sw_closed, driver_ok; };
 struct HoodOutputs { bool open, closed, ok, motor_on; };
 
-// Pin levels to inputs. Rev C: HIGH = 24 V on the wire; with normally closed sensors (nc) an end switch is on when its wire
-// is LOW, so a broken wire reads as "on" there. Rev A and B: every input is inverted on the board.
-inline HoodInputs read_inputs(bool pin_open, bool pin_close, bool pin_sw_open, bool pin_sw_closed, bool nc, bool rev_c,
+// Rev C: the two plug-in jumpers of the board give the kind of the inductive sensors. A PNP sensor that is on puts 24 V on
+// its wire, an NPN sensor pulls it to 0 V; a normally closed sensor is on when nothing is in front of it. "Actuated" is
+// therefore wire HIGH for PNP normally open and NPN normally closed, and wire LOW for the other two.
+inline bool sensor_inverted(bool npn, bool normally_closed) { return npn != normally_closed; }
+
+// Pin levels to inputs. Rev C: HIGH = 24 V on the wire; with inverted sensors (see above) an end switch is on when its wire
+// is LOW. Rev A and B: every input is inverted on the board.
+inline HoodInputs read_inputs(bool pin_open, bool pin_close, bool pin_sw_open, bool pin_sw_closed, bool inverted, bool rev_c,
                               bool driver_ok) {
     if (!rev_c) return {!pin_open, !pin_close, !pin_sw_open, !pin_sw_closed, driver_ok};
-    return {pin_open, pin_close, pin_sw_open != nc, pin_sw_closed != nc, driver_ok};
+    return {pin_open, pin_close, pin_sw_open != inverted, pin_sw_closed != inverted, driver_ok};
 }
 
 // Runs in the timer interrupt. Position counts up towards "open".

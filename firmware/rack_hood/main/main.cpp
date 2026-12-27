@@ -14,12 +14,15 @@
 
 static const char *TAG = "hood";
 
-// Board revision. Rev C (true): inputs come over dividers, HIGH = 24 V on the wire, and SENSOR_NC tells how the solder
-// bridge JP3 is set. Rev A and B (false): inputs pass a Schmitt trigger that inverts, and a gate on the board combines
+// Board revision. Rev C (true): inputs come over dividers, HIGH = 24 V on the wire. The jumpers J2 (NPN | PNP) and J3
+// (normally closed | normally open) are read here, and SENSOR_POL tells the XOR gates in front of the place inputs and the
+// green LEDs whether to invert. Rev A and B (false): inputs pass a Schmitt trigger that inverts, and a gate on the board combines
 // OPEN and CLOSED with the end switch.
 constexpr bool REV_C = true;
 constexpr gpio_num_t IN_OPEN = GPIO_NUM_4, IN_CLOSE = GPIO_NUM_5, SW_OPEN = GPIO_NUM_6, SW_CLOSED = GPIO_NUM_7;
-constexpr gpio_num_t SENSOR_NC = GPIO_NUM_18;  // Rev C only: HIGH = the sensors are normally closed
+constexpr gpio_num_t SENSOR_NC = GPIO_NUM_18;   // Rev C only, jumper J3: HIGH = the sensors are normally closed
+constexpr gpio_num_t SENSOR_NPN = GPIO_NUM_9;   // Rev C only, jumper J2 over a divider: HIGH = pull resistors at 24 V = NPN
+constexpr gpio_num_t SENSOR_POL = GPIO_NUM_8;   // Rev C only, output: HIGH = invert the place sensors
 constexpr gpio_num_t OUT_OPEN = GPIO_NUM_15, OUT_CLOSED = GPIO_NUM_16, OUT_OK = GPIO_NUM_17, LED = GPIO_NUM_21;
 constexpr gpio_num_t STEP = GPIO_NUM_1, DIR = GPIO_NUM_2, MOTOR_OFF = GPIO_NUM_42;
 constexpr int TMC_TX = 41, TMC_RX = 40;
@@ -79,8 +82,12 @@ extern "C" void app_main() {
         // Rev A, B: nothing connected reads as off. Rev C: the dividers on the board set the level, a pull would shift it
         gpio_set_pull_mode(p, REV_C ? GPIO_FLOATING : GPIO_PULLUP_ONLY);
     }
+    // no jumper on J3 reads as normally open; J2 comes over a divider, a pull would shift it
     gpio_set_direction(SENSOR_NC, GPIO_MODE_INPUT);
-    gpio_set_pull_mode(SENSOR_NC, REV_C ? GPIO_FLOATING : GPIO_PULLDOWN_ONLY);
+    gpio_set_pull_mode(SENSOR_NC, GPIO_PULLDOWN_ONLY);
+    gpio_set_direction(SENSOR_NPN, GPIO_MODE_INPUT);
+    gpio_set_pull_mode(SENSOR_NPN, REV_C ? GPIO_FLOATING : GPIO_PULLDOWN_ONLY);
+    if (REV_C) output(SENSOR_POL, 0);
 
     gptimer_handle_t timer;
     gptimer_config_t tc = {};
@@ -107,8 +114,10 @@ extern "C" void app_main() {
     HoodError last_error = HOOD_OK;
     TickType_t wake = xTaskGetTickCount();
     for (int ms = 0;; ms = ms < 599999 ? ms + 1 : 0) {
+        const bool inverted = sensor_inverted(gpio_get_level(SENSOR_NPN), gpio_get_level(SENSOR_NC));
+        if (REV_C) gpio_set_level(SENSOR_POL, inverted);
         const HoodInputs in = read_inputs(gpio_get_level(IN_OPEN), gpio_get_level(IN_CLOSE), gpio_get_level(SW_OPEN),
-                                          gpio_get_level(SW_CLOSED), gpio_get_level(SENSOR_NC), REV_C, driver_ok);
+                                          gpio_get_level(SW_CLOSED), inverted, REV_C, driver_ok);
         const HoodOutputs out = hood.update(in);
         gpio_set_level(OUT_OPEN, out.open);
         gpio_set_level(OUT_CLOSED, out.closed);
