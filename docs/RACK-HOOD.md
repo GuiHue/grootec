@@ -1,6 +1,6 @@
 # Hood of the tool rack: ESP32 and stepper driver
 
-State: Dec 26, 2026. **Design only.** The control was tested against a simulated motor and hood, the firmware was built and started in
+State: Dec 27, 2026. **Design only.** The control was tested against a simulated motor and hood, the firmware was built and started in
 an emulator. No board, motor or switch has been tried.
 
 | File | Content |
@@ -43,18 +43,32 @@ hood again.
 | 2 | both end switches on |
 | 3 | start switch is on again after 13 degrees: wrong direction, blocked, motor unplugged or switch stuck |
 | 4 | end switch did not come: blocked, steps lost or cable broken |
-| 5 | driver too hot, short circuit, or no answer |
+| 5 | driver too hot, short circuit, or no answer (module missing, wrong type, UART on pin 5) |
 | 6 | hood does not stay at its end switch |
 
 A blocked hood is noticed only when the switch is late. Until then the motor pushes with its full torque, at most about 5 s.
+
+## Driver module
+
+The TMC2209 sits on a plug-in module (StepStick format, 2 x 8 pins). Seen from the component side: EN top left, VM top right.
+
+- **Never plug it in turned by 180 degrees.** 24 V then reach the DIR pin. This destroys the module; resistors in EN, STEP, DIR and
+  UART are meant to protect the ESP32. Check with a multimeter first: the pin next to VM must be GND.
+- Modules put the UART on pin 4 or pin 5 of the left row, depending on maker and solder jumpers. The board uses pin 4. For pin 5
+  bridge JP1 on the back. Wrong pin = error 5, nothing breaks.
+- Sense resistors must be 0.11 Ohm (marked R110 or R11), else the current is wrong. The potentiometer has no effect.
+- The firmware accepts only a chip that reports version 0x21 (TMC2209, TMC2226). A TMC2208, A4988 or DRV8825 gives error 5.
+- DIAG and INDEX pins at the end of the module stay free.
+- Plug and unplug only without power.
 
 ## First start
 
 1. Program the board on the bench: USB cable at the 4-pin header (5 V, D-, D+, 0 V), without 24 V.
    `python -m esptool --chip esp32s3 write_flash 0x0 rack-hood-firmware.bin`
-2. Motor current is 1.0 A rms (`RUN` in `main.cpp`). For a motor rated lower, set it lower.
-3. Swing the hood by hand: "is open" and "is closed" must come at the ends.
-4. Hood closed, command "open". Error 3 at once means the wrong direction: swap the wires A1 and A2, without power.
+2. Plug in the driver module with its heat sink, without power.
+3. Motor current is 1.0 A rms (`RUN` in `main.cpp`). For a motor rated lower, set it lower.
+4. Swing the hood by hand: "is open" and "is closed" must come at the ends.
+5. Hood closed, command "open". Error 3 at once means the wrong direction: swap the wires A1 and A2, without power.
 
 ## Build and test
 

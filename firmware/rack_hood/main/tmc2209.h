@@ -1,4 +1,4 @@
-// TMC2209 stepper driver over its one-wire UART. TX reaches the pin through 1 kOhm, so every byte sent is also received.
+// TMC2209 stepper driver module over its one-wire UART. TX reaches the pin through 1 kOhm, so every byte sent is also received.
 #pragma once
 #include <cstdint>
 #include "driver/uart.h"
@@ -15,11 +15,13 @@ public:
         ESP_ERROR_CHECK(uart_set_pin(port, tx, rx, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
     }
 
-    // Current with 0.11 Ohm: 1.77 A rms * (run + 1) / 32. The write counter proves that all registers arrived.
+    // Current with 0.11 Ohm on the module (R110): 1.77 A rms * (run + 1) / 32. The write counter proves that all registers arrived.
     bool configure(int run, int hold) {
-        uint32_t before, after;
+        uint32_t in, before, after;
+        if (!read(IOIN, in) || in >> 24 != 0x21) return false;            // no TMC2209 in the socket
+        const uint32_t spread = in & 1 << 8 ? 0 : 1 << 2;                 // the SPREAD pin inverts this bit, modules differ
         if (!read(IFCNT, before)) return false;
-        write(GCONF, 1 << 2 | 1 << 6 | 1 << 7 | 1 << 8);  // SpreadCycle, UART on, microsteps by register, step filter
+        write(GCONF, spread | 1 << 6 | 1 << 7 | 1 << 8);  // SpreadCycle, UART on, microsteps by register, step filter
         write(IHOLD_IRUN, hold | run << 8 | 8 << 16);
         write(TPOWERDOWN, 20);
         write(CHOPCONF, 0x15010053);                      // 1/8 steps interpolated to 1/256, full sense range
@@ -36,7 +38,7 @@ public:
     }
 
 private:
-    enum : uint8_t { GCONF = 0x00, GSTAT = 0x01, IFCNT = 0x02, IHOLD_IRUN = 0x10, TPOWERDOWN = 0x11, CHOPCONF = 0x6C, DRV_STATUS = 0x6F };
+    enum : uint8_t { GCONF = 0x00, GSTAT = 0x01, IFCNT = 0x02, IOIN = 0x06, IHOLD_IRUN = 0x10, TPOWERDOWN = 0x11, CHOPCONF = 0x6C, DRV_STATUS = 0x6F };
 
     static uint8_t crc(const uint8_t *p, int n) {
         uint8_t c = 0;
