@@ -14,9 +14,12 @@
 
 static const char *TAG = "hood";
 
-// Inputs pass a Schmitt trigger that inverts: LOW = 24 V on the wire
+// Board revision. Rev C (true): inputs come over dividers, HIGH = 24 V on the wire, and SENSOR_NC tells how the solder
+// bridge JP3 is set. Rev A and B (false): inputs pass a Schmitt trigger that inverts, and a gate on the board combines
+// OPEN and CLOSED with the end switch.
+constexpr bool REV_C = true;
 constexpr gpio_num_t IN_OPEN = GPIO_NUM_4, IN_CLOSE = GPIO_NUM_5, SW_OPEN = GPIO_NUM_6, SW_CLOSED = GPIO_NUM_7;
-// OPEN and CLOSED also need the end switch: a gate on the board combines both
+constexpr gpio_num_t SENSOR_NC = GPIO_NUM_18;  // Rev C only: HIGH = the sensors are normally closed
 constexpr gpio_num_t OUT_OPEN = GPIO_NUM_15, OUT_CLOSED = GPIO_NUM_16, OUT_OK = GPIO_NUM_17, LED = GPIO_NUM_21;
 constexpr gpio_num_t STEP = GPIO_NUM_1, DIR = GPIO_NUM_2, MOTOR_OFF = GPIO_NUM_42;
 constexpr int TMC_TX = 41, TMC_RX = 40;
@@ -73,8 +76,11 @@ extern "C" void app_main() {
     for (auto p : {OUT_OPEN, OUT_CLOSED, OUT_OK, LED, STEP, DIR}) output(p, 0);
     for (auto p : {IN_OPEN, IN_CLOSE, SW_OPEN, SW_CLOSED}) {
         gpio_set_direction(p, GPIO_MODE_INPUT);
-        gpio_set_pull_mode(p, GPIO_PULLUP_ONLY);  // nothing connected reads as off
+        // Rev A, B: nothing connected reads as off. Rev C: the dividers on the board set the level, a pull would shift it
+        gpio_set_pull_mode(p, REV_C ? GPIO_FLOATING : GPIO_PULLUP_ONLY);
     }
+    gpio_set_direction(SENSOR_NC, GPIO_MODE_INPUT);
+    gpio_set_pull_mode(SENSOR_NC, REV_C ? GPIO_FLOATING : GPIO_PULLDOWN_ONLY);
 
     gptimer_handle_t timer;
     gptimer_config_t tc = {};
@@ -101,8 +107,8 @@ extern "C" void app_main() {
     HoodError last_error = HOOD_OK;
     TickType_t wake = xTaskGetTickCount();
     for (int ms = 0;; ms = ms < 599999 ? ms + 1 : 0) {
-        const HoodInputs in = {!gpio_get_level(IN_OPEN), !gpio_get_level(IN_CLOSE), !gpio_get_level(SW_OPEN),
-                               !gpio_get_level(SW_CLOSED), driver_ok};
+        const HoodInputs in = read_inputs(gpio_get_level(IN_OPEN), gpio_get_level(IN_CLOSE), gpio_get_level(SW_OPEN),
+                                          gpio_get_level(SW_CLOSED), gpio_get_level(SENSOR_NC), REV_C, driver_ok);
         const HoodOutputs out = hood.update(in);
         gpio_set_level(OUT_OPEN, out.open);
         gpio_set_level(OUT_CLOSED, out.closed);

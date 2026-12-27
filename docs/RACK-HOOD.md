@@ -18,8 +18,28 @@ an emulator. No board, motor or switch has been tried.
 | is open, is closed (from the rack) | Hood stands still, controller agrees, **and the end switch is on**. |
 | ok (from the rack) | HIGH = no error. A broken wire, no supply or a dead ESP32 reads as an error. |
 
-A gate on the board (74LVC1G08) combines the controller's signal with the end switch. A software fault can therefore not report
-"open" while the switch is off. A switch that is stuck on is found by the firmware when the hood leaves it, not before.
+Board Rev A and B: a gate on the board (74LVC1G08) combines the controller's signal with the end switch, so a software fault
+cannot report "open" while the switch is off. Board Rev C has no such gate (decided Dec 27, 2026, to make room): there only the
+firmware ties "is open" and "is closed" to the end switch. A switch that is stuck on is found by the firmware when the hood leaves
+it, not before.
+
+## Board revisions and sensors
+
+`REV_C` in `main.cpp` selects the board. One binary does not fit both.
+
+| | Rev A, B | Rev C |
+|---|---|---|
+| Inputs at the ESP32 | inverted by a Schmitt trigger, LOW = 24 V on the wire | dividers, HIGH = 24 V on the wire, no pull in the chip |
+| Sensor kind | PNP, normally open, fixed | solder bridges: JP2 PNP (default) or NPN, JP3 normally open (default) or normally closed |
+| GPIO18 | free | reads JP3: HIGH = normally closed |
+
+JP2 and JP3 apply to all ten inductive inputs together (8 places, 2 hood switches). For the places they act in hardware (pull
+resistor and an XOR in front of the shift register and the green LED), so `rack_chain` always sees "tool is there" as 1. For the
+hood switches the firmware reads JP3 and inverts by itself.
+
+With normally closed sensors a broken wire or a sensor without supply reads as "on": a place then reports a tool that is not there,
+and a hood switch reports its end. Both hood switches dead give error 2; one dead switch is found when the hood should leave it
+(error 3) or reports the end too early. With normally open sensors a broken wire reads as "off" (error 4 at the hood).
 
 **This is not a safety function.** LinuxCNC must check "is open" before the spindle moves over the rack, and "ok" as well.
 

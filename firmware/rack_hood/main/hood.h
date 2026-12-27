@@ -30,6 +30,14 @@ enum HoodError : uint8_t {  // number of blinks of the LED
 struct HoodInputs { bool cmd_open, cmd_close, sw_open, sw_closed, driver_ok; };
 struct HoodOutputs { bool open, closed, ok, motor_on; };
 
+// Pin levels to inputs. Rev C: HIGH = 24 V on the wire; with normally closed sensors (nc) an end switch is on when its wire
+// is LOW, so a broken wire reads as "on" there. Rev A and B: every input is inverted on the board.
+inline HoodInputs read_inputs(bool pin_open, bool pin_close, bool pin_sw_open, bool pin_sw_closed, bool nc, bool rev_c,
+                              bool driver_ok) {
+    if (!rev_c) return {!pin_open, !pin_close, !pin_sw_open, !pin_sw_closed, driver_ok};
+    return {pin_open, pin_close, pin_sw_open != nc, pin_sw_closed != nc, driver_ok};
+}
+
 // Runs in the timer interrupt. Position counts up towards "open".
 struct StepGen {
     static constexpr int RATE = 20000;  // calls per second
