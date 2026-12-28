@@ -344,7 +344,7 @@ def lead_text(lead):
         f"Clean recordings to go back to: {', '.join(map(str, lead['proven']))}. Trouble still allowed: {lead['trouble_left']}.", "",
         "The fixed rules would: " + rule_text(lead["rule"]), "  Reason: " + lead["rule"]["reason"], "",
         f"     guide/tune.py propose {(g := next(iter(lead['base'])))}:P2.004=... --predict lag_{g}=... --see \"finding\" --cause \"cause\" --why \"why this parameter\" --after \"what to see or hear afterwards\"",
-        f"     Predictions: {', '.join(engine.predictable(lead['base']))} (ms, {engine.UM.get(next(iter(lead["base"])), "µm")}, %{', % of the goal' if 'x' in lead['base'] else ''})",
+        f"     Predictions: {', '.join(engine.predictable(lead['base']))} (ms, {engine.UM.get(next(iter(lead['base'])), 'µm')}, %{', % of the goal' if 'x' in lead['base'] else ''})",
         "     guide/tune.py propose --back <recording> | --done, each with --reason" + ("" if lead["part"] != "xy" else ", or --two-dof on|off, explained like values"), ""]
 
 
