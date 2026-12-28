@@ -1,0 +1,100 @@
+{
+ "method": 1,
+ "program": "y",
+ "range": "small",
+ "version": 2,
+ "file": "rec-y-xy-4-20261228-094143.csv",
+ "sha256": "1c024c8e276bc762d026c0c0f6a3f780bc0ad24de79db15fadd8d3f63860c0af",
+ "duration_s": 114.2,
+ "notes": [
+  "y1: does not settle inside 10 um during a dwell",
+  "y2: does not settle inside 10 um during a dwell"
+ ],
+ "axes": {
+  "y1": {
+   "lag_ms": 35.32,
+   "lcnc_lag_ms": 38.32,
+   "lag_by_speed": [
+    {
+     "speed": 3.3,
+     "lag_ms": 35.4
+    },
+    {
+     "speed": 37.5,
+     "lag_ms": 35.32
+    },
+    {
+     "speed": 50.0,
+     "lag_ms": 35.31
+    },
+    {
+     "speed": 75.0,
+     "lag_ms": 35.31
+    },
+    {
+     "speed": 112.5,
+     "lag_ms": 35.31
+    },
+    {
+     "speed": 150.0,
+     "lag_ms": 35.32
+    }
+   ],
+   "overshoot_um": 40.84,
+   "settle_ms": null,
+   "vib_pct": 0.7098,
+   "vib_hz": 8.256,
+   "peak_torque_pct": 39.1,
+   "rms_torque_pct": 19.86,
+   "friction_pct": 13.8,
+   "inertia_ratio": 7.827,
+   "inertia_se": 0.0709,
+   "inertia_ok": true
+  },
+  "y2": {
+   "lag_ms": 35.24,
+   "lcnc_lag_ms": 38.24,
+   "lag_by_speed": [
+    {
+     "speed": 3.3,
+     "lag_ms": 37.19
+    },
+    {
+     "speed": 37.5,
+     "lag_ms": 35.25
+    },
+    {
+     "speed": 50.0,
+     "lag_ms": 35.24
+    },
+    {
+     "speed": 75.0,
+     "lag_ms": 35.24
+    },
+    {
+     "speed": 112.5,
+     "lag_ms": 35.24
+    },
+    {
+     "speed": 150.0,
+     "lag_ms": 35.24
+    }
+   ],
+   "overshoot_um": 34.71,
+   "settle_ms": null,
+   "vib_pct": 0.5842,
+   "vib_hz": 8.256,
+   "peak_torque_pct": 46.5,
+   "rms_torque_pct": 21.78,
+   "friction_pct": 14.89,
+   "inertia_ratio": 7.774,
+   "inertia_se": 0.0929,
+   "inertia_ok": true
+  }
+ },
+ "gantry": {
+  "skew_um": 86.67,
+  "fight_pct": 21.74
+ },
+ "contour": null
+}

@@ -10,3 +10,7 @@ rec-*.params.json
 check/runs/
 .waiting-program
 .auto-stopped
+# HAL Scope settings, and the config that run-z-homing-test.sh rebuilds at every start
+autosave.halscope
+zhometorque
+test-z-homing.ini

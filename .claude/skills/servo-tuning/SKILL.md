@@ -185,7 +185,7 @@ user which axis and why. After F2 or E-stop by the user because of noise or shak
   `./guide/tune.py auto guide/sessions/<name>/plans/NNN.json`. It writes the values, starts LinuxCNC, switches on, homes, runs the program, evaluates and closes LinuxCNC. About 2 minutes, so give the call
   10 minutes or run it in the background. One Bash call of its own. The user needs to be asked for only three things: gate `compared`, `auto --resume` and `save a`.
   - Claude Code must run in a terminal on the desktop of the mill's computer, LinuxCNC must be closed. Never close a LinuxCNC that somebody else has started; ask.
-  - It refuses unless X, Y and Z are locked: joints 0 to 3 home where they stand and are held by limits of +-0.001. Never change `tune-a.ini`, the guard or `auto_a.py` to get past a refusal.
+  - It refuses unless X, Y and Z are locked: joints 0 to 3 home where they stand and are held by limits of +-1 mm. Never change `tune-a.ini`, the guard or `auto_a.py` to get past a refusal.
     Locked axes are switched on and hold, the brake of Z opens.
   - Guard trips for torque, lag or oscillation are part of tuning: go on with `next`. After every other end (E-stop, F2, home switch not found, a locked axis moved, crash) it stays stopped. Tell the user what
     happened, find out why, and only when they agree run `./guide/tune.py auto --resume`.

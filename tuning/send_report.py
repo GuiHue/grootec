@@ -59,7 +59,7 @@ def analyses(events):
     recs = [e for e in events if e["type"] == "record"]
     out = {}
     for a in events:
-        if a["type"] != "analysis":
+        if a["type"] != "analysis" or "image" not in a:      # a skipped analysis has no picture
             continue
         mine = [r for r in recs if r["program"].startswith(a["drive"][0])] or recs
         before = [r["n"] for r in mine if r["n"] < a["n"]]

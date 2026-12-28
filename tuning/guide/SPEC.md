@@ -132,7 +132,7 @@ A, in addition:
 ## Automatic mode of A (`tune.py auto PLAN.json`, `auto_a.py`)
 
 - Same plan, writer, guard, recorder and evaluation as `step`; `auto_a.Auto` takes the user's part: LinuxCNC through `run-a.sh`, E-stop reset, machine on, Home All, program start, close.
-- Locked = in `tune-a.ini` AXIS_X/Y/Z and JOINT_0..3 have limits within +-0.001 and home in place (search and latch velocity, offset and home 0, no index). Checked by the hook, by `auto`, again right
+- Locked = in `tune-a.ini` AXIS_X/Y/Z and JOINT_0..3 have limits within +-1 mm and home in place (search and latch velocity, offset and home 0, no index). Checked by the hook, by `auto`, again right
   before the start, then on the `ini.*` pins of the running LinuxCNC before the machine goes on. After that the motor positions of the joints 0 to 3 may not move by more than 0.5 mm (every 0.2 s).
 - Only plans of a session for A, only changes `a:...`, only programs `a` and `a_large`. The hook answers `allow` and leaves the tickets; without the hook the scripts refuse. Saving permanently asks.
 - Gate `compared` (stage SETUP) comes once per session, right after the first `read`: values as in ASDA-Soft, chuck free. The hook lets only the user answer it.

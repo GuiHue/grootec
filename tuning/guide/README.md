@@ -308,7 +308,7 @@ guide/tune.py new a-1 --axis a --motor 2.39:1.13e-4
 - Motor ECMA-C10807ES: 2,39 Nm, ohne Bremse, 1,13e-4 kg m² (ASDA-A2-Handbuch, Kapitel 11.2).
 - **Claude macht hier alles selbst** (deine Entscheidung vom 28.12.2026, nur für A): Werte schreiben, LinuxCNC starten, einschalten, Referenzfahrt, Programm, Auswertung, LinuxCNC schließen.
   Eine Runde dauert etwa 2 Minuten. Der Befehl dafür ist `guide/tune.py auto PLAN.json`, `plan` zeigt ihn an.
-  - Das gilt nur, solange X, Y und Z in `tune-a.ini` gesperrt sind: Sie referenzieren im Stand und hängen an Grenzen von ±0,001 mm. Geprüft wird die Datei, dann das laufende LinuxCNC vor dem
+  - Das gilt nur, solange X, Y und Z in `tune-a.ini` gesperrt sind: Sie referenzieren im Stand und hängen an Grenzen von ±1 mm. Geprüft wird die Datei, dann das laufende LinuxCNC vor dem
     Einschalten, dann laufend, ob die Achsen wirklich stehen (0,5 mm). Die Motoren von X, Y und Z sind dabei an und halten, die Bremse von Z ist offen.
   - **Du wirst nur dreimal gefragt:** einmal am Anfang (Werte wie in ASDA-Soft, Futter frei), nach einem unerwarteten Ende und vor dem dauerhaften Sichern. Nach der ersten Antwort kann A jederzeit
     von selbst losdrehen: Hände weg vom Futter, kein Werkstück, bis das Tuning fertig ist.

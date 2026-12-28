@@ -48,7 +48,9 @@ PAUSE = 3               # s the axis may stand still during the warm-up (feed ho
 AXES = {"x": "X", "y1": "Y1", "y2": "Y2", "gantry": "Portal"}
 METRICS = {"friction_pct": "Reibung (%)", "inertia_ratio": "Bewegte Masse (x)", "lag_ms": "Nachlauf (ms)",
            "overshoot_um": "Überschwingen (µm)", "vib_pct": "Schwingen (%)", "peak_torque_pct": "Spitzenmoment (%)",
-           "skew_um": "Y1 gegen Y2, Weg (µm)", "fight_pct": "Y1 gegen Y2, Moment (%)"}
+           "skew_um": "Y1 gegen Y2, Weg (µm)", "fight_pct": "Y1 gegen Y2, Moment (%)",
+           "spot_pct": "Schwergängigste Stelle (%)", "map_change_pct": "Karte gegen Referenz (%)", "play_mm": "Leerweg (mm)",
+           "friction_share": "Reibung, schwach zu stark"}
 STATUS = {"ok": "ok", "creep": "schleicht weg", "warn": "AUFFÄLLIG", "bad": "STARK VERÄNDERT", None: "-"}
 VERDICT = {
     "ok": "Alles wie in der Referenz.",
@@ -82,6 +84,7 @@ def record(axis):
                         out = TUNING / m[1]
                         print(f"\n>>> Jetzt in LinuxCNC nc/check_{axis}.ngc laden und mit Cycle Start starten.\n"
                               + "    GROSSER BEREICH: X 100 bis 570 oder Y 200 bis 1050. Ganzer Weg frei?\n" * axis.endswith("_large") +
+                              "    GANZER WEG: X 40 bis 630 oder Y 40 bis 1210. Alles frei?\n" * axis.startswith(("travel_", "grid_")) +
                               "    Tisch frei, Vorschub-Override 100 %, Hand am Not-Aus. Abbrechen: Strg-C", flush=True)
                     elif line.startswith("program is running"):
                         print("Programm läuft ...", flush=True)

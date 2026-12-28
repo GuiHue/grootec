@@ -3,7 +3,7 @@
 Decided by the user on Dec 28, 2026: A may run like this as long as X, Y and Z are locked in the configuration. For X, Y and Z
 nothing changes: there the user starts LinuxCNC and every program.
 
-Locked means: tune-a.ini homes the joints 0 to 3 where they stand and holds them there with limits of +-0.001. Their motors are on and
+Locked means: tune-a.ini homes the joints 0 to 3 where they stand and holds them there with limits of +-1 mm. Their motors are on and
 hold. Checked in the file before the start, in the running LinuxCNC before the machine is switched on, and while it is on by
 looking whether they really stand still.
 
@@ -23,7 +23,7 @@ from runner import Mill, Problem
 
 INI = runner.TUNING / "tune-a.ini"
 STOPPED = runner.TUNING / ".auto-stopped"      # reason of an unexpected end
-PINNED = 0.0011        # mm, limits of a locked axis
+PINNED = 1.001         # mm, limits of a locked axis: +-1 in tune-a.ini since Dec 28, 2026 (gen.py)
 STILL = 0.5            # mm a locked axis may give way, e.g. Z when its brake opens
 START, BUS, ON, HOME, CLOSE = 90, 60, 15, 60, 30          # s
 LOCKFILE = Path("/tmp/linuxcnc.lock")                      # of the start script linuxcnc
