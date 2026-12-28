@@ -23,7 +23,11 @@ Program end, abort and E-stop switch everything off. After that, the program vol
 
 Difference to the first version (GuiHue/kondor, M88/M89 with M178-M180): the volume goes through motion
 (`motion.analog-out-03`, `motion.digital-out-05`) instead of `halcmd` in M-code scripts, so it is in step with
-the program. FILL HOSE now also opens the fluid valve.
+the program.
+
+There is no fluid valve. The peristaltic pump closes the hose when it stands, so DO1 O1 (`DO-CNC-flood`) is free.
+What is in the hose behind the pump can still be drawn out by the air: set the priming time on the page so that
+fluid arrives at once.
 
 ## Which volume counts
 
@@ -75,8 +79,8 @@ known. Needed once, and again after a new tube or another fluid.
 4. SAVE. `ml per revolution = weight / density / turns` is active at once and stored in
    `.vcp_persistent_data.pickle`. From then on `[MQL]ML_PER_REV` no longer counts, it is only the start value.
 
-SAMNOS AL must not get cold: store above 10 C, below 3 C it flocculates for good (data sheet). That includes what
-is left in tank and hose in an unheated workshop.
+SAMNOS AL must not get cold: store above 10 C, below 3 C it flocculates for good (data sheet). The workshop
+stays above 15 C (Guido).
 
 It does not start while M7, M8 or a program is on, and stops when one of them starts. The turns are commanded
 ones: a pump that loses steps gives a wrong result.
@@ -134,7 +138,3 @@ when no other work on the axes is running.
    8010:01 in steps of 100 mA, up to 1000 mA. 8010:02 is about half of it. Never above 1200 mA, the limit of the
    motor.
 7. Calibrate, see above.
-
-## Open questions
-
-- Is a fluid valve connected to DO1 O1 (`DO-CNC-flood`, comment "MQL-FLOOD")? If not, the output does nothing.

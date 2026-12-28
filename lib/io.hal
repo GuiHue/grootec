@@ -96,6 +96,7 @@ net     DI-ATC-door2                    <= lcec.0.DI4.din-7
 # ---Outputs---
 
 # --- DO MQL-FLOOD --- DO1 O1
+# Free: no fluid valve is fitted, the MQL pump holds the fluid by itself. Nothing drives this signal.
 net     DO-CNC-flood                    => lcec.0.DO1.dout-0   
 
 # --- DO MQL-MIST --- DO1 O2

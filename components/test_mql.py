@@ -50,13 +50,13 @@ def check(what, **expected):
 
 def tests():
     put(flood=1, mist=1)
-    check("machine off: nothing opens or turns", air_valve=0, fluid_valve=0, drive_enable=0, velocity=0)
+    check("machine off: nothing opens or turns", air_valve=0, drive_enable=0, velocity=0)
     put(flood=0, machine_on=1)
-    check("M7: air only", air_valve=1, fluid_valve=0, drive_enable=0, volume=0)
+    check("M7: air only", air_valve=1, drive_enable=0, volume=0)
 
     put(mist=0, flood=1)
-    check("M8: valves open, drive enabled, no speed before it is ready",
-          air_valve=1, fluid_valve=1, drive_enable=1, velocity=0, volume=40, program_active=0)
+    check("M8: air on, drive enabled, no speed before it is ready",
+          air_valve=1, drive_enable=1, velocity=0, volume=40, program_active=0)
     put(drive_ready=1)
     check("drive ready: pump at the manual volume", velocity=0.4, pump_running=1)
 
@@ -67,13 +67,13 @@ def tests():
     put(override_factor=3)
     check("limited to volume-max", velocity=1.75, volume=175)
     put(0.3, override_factor=0)
-    check("override 0 %: fluid off, air stays on", velocity=0, fluid_valve=0, air_valve=1, drive_enable=0)
+    check("override 0 %: fluid off, air stays on", velocity=0, air_valve=1, drive_enable=0)
     put(override_factor=1, volume_program="nan")
     check("NaN from the program is 0", velocity=0, volume=0)
     put(volume_program=80, force_manual=1)
     check("force manual", velocity=0.4, program_active=0)
     put(force_manual=0, air_only=1)
-    check("air only button", velocity=0, fluid_valve=0, air_valve=1)
+    check("air only button", velocity=0, air_valve=1)
     put(air_only=0, direction=-1)
     check("direction reversed", velocity=-0.8)
     put(direction=1)
@@ -91,13 +91,13 @@ def tests():
     put(purge=1)
     check("purge: volume-max", velocity=1.75)
     put(flood=0)
-    check("purge without flood: fluid valve open, no air", velocity=1.75, fluid_valve=1, air_valve=0)
+    check("purge without flood: no air", velocity=1.75, air_valve=0)
     put(0.3, purge=0)
-    check("purge released: all off", velocity=0, fluid_valve=0, drive_enable=0)
+    check("purge released: all off", velocity=0, drive_enable=0)
 
     put(1.5, calibrate_target=2, calibrate_speed=5, prime_time=5, calibrate=1)
     turns = get("calibrate-turns")
-    check("calibration: stops by itself, fluid valve closed", calibrating=0, velocity=0, fluid_valve=0, drive_enable=0)
+    check("calibration: stops by itself", calibrating=0, velocity=0, drive_enable=0)
     check("calibration: the run-down is counted (2 + 5^2 / 2 / 10)", calibrate_turns=turns)
     global failed
     if abs(turns - 3.25) > 0.02:
@@ -105,7 +105,7 @@ def tests():
         print("FAIL turns", turns)
     put(calibrate=0)
     put(0.2, calibrate=1)
-    check("next run counts from 0", calibrating=1, fluid_valve=1, air_valve=0, priming=0)
+    check("next run counts from 0", calibrating=1, air_valve=0, priming=0)
     put(calibrate=0)
     put(0.6)
     check("released early: stops", calibrating=0, velocity=0)
@@ -120,7 +120,7 @@ def tests():
     put(0.6)
     check("priming over", velocity=0.4, priming=0)
     put(prime_time=0, machine_on=0)
-    check("E-stop: all off at once", velocity=0, air_valve=0, fluid_valve=0, drive_enable=0)
+    check("E-stop: all off at once", velocity=0, air_valve=0, drive_enable=0)
 
     put(0.7, machine_on=1, drive_error=1)
     check("drive error: no pump, fault, air stays on", velocity=0, drive_enable=0, fault=1, air_valve=1)

@@ -1,6 +1,6 @@
 # ---------- MQL page of Probe Basic (user_tabs/mql) ----------
 # Sourced from lib/postgui.hal: QtPyVCP loads only one POSTGUI_HALFILE.
-# Only operator settings and displays. Valves and pump are controlled in lib/mql.hal.
+# Only operator settings and displays. Air valve and pump are controlled in lib/mql.hal.
 
 # ---------- operator settings ----------
 net     mql-override            qtpyvcp.mql-override.out-f          => mql.override-factor
@@ -27,4 +27,3 @@ net     mql-priming             mql.priming                 => qtpyvcp.mql-led-p
 net     mql-pump-running        mql.pump-running            => qtpyvcp.mql-led-pump.on
 net     mql-fault               mql.fault                   => qtpyvcp.mql-led-fault.on
 net     DO-CNC-mist             => qtpyvcp.mql-led-air.on
-net     DO-CNC-flood            => qtpyvcp.mql-led-fluid.on

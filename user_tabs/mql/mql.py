@@ -17,9 +17,9 @@ INI_FILE = linuxcnc.ini(os.getenv('INI_FILE_NAME'))
 
 
 class UserTab(QWidget):
-    """MQL page: valve and pump state, override, manual volume, priming, purging and calibration.
+    """MQL page: air and pump state, override, manual volume, priming, purging and calibration.
 
-    Operator settings only. The valves and the pump are controlled in HAL (components/mql.comp, lib/mql.hal).
+    Operator settings only. The air valve and the pump are controlled in HAL (components/mql.comp, lib/mql.hal).
     The pins are connected in lib/mql_postgui.hal.
     """
 
