@@ -5,6 +5,9 @@
   user, showing the values, the reason and the run. Leaves the ticket (tuning/approval.py) without which the
   scripts refuse, so they can't write in a session where this hook is not active.
 - the same inside a longer command, and `ethercat` commands that write: denied.
+- `tune.py auto PLAN.json`: allowed without a question, but only for a plan of A alone and only while X, Y and Z are locked in
+  tune-a.ini (the user's decision, Dec 28, 2026; checked by tuning/guide/auto_a.py). Everything else there is denied. While a session of A
+  is the current one, the bookkeeping commands of tune.py don't ask either. Saving permanently always asks.
 - moving the machine past these scripts, changes to these safeguards, or a file that contains such an
   `ethercat` command: ask the user.
 
@@ -21,10 +24,16 @@ ROOT = Path(__file__).resolve().parents[2]
 WRITER = ROOT / "tuning" / "write_params.py"
 RUNNER = ROOT / "tuning" / "guide" / "tune.py"
 GUARDED = ("write_params.py", "read_params.py", "approval.py", "sets.py", "guard_params.py", "settings.json",
-           "settings.local.json")
+           "settings.local.json", "auto_a.py", "tune-a.ini", "guard-a.hal", ".auto-stopped")
 RAW_WRITE = re.compile(r"ethercat\b[^|;&\n]{0,80}?\b(download|reg_write|sii_write|foe_write|soe_write|alias)\b")
 MOTION = re.compile(r"linuxcnc\.command|axis-remote|linuxcncrsh")
 OURS = re.compile(r"write_params|tune\.py\s+step")
+AUTO = re.compile(r"tune\.py[\"']?\s+auto\b")
+AUTO_PLAN = re.compile(r"(?:cd (?P<dir>[\w./-]+) && )?(?P<script>[\w./-]+\.py) auto (?P<what>--resume|[\w./-]+\.json)")
+COMPARED = re.compile(r"tune\.py[\"']?\s+approve\s+[\"']?compared")
+# what the loop of A needs besides `auto`: changes no drive and moves nothing
+BOOKS = re.compile(r"(?:cd (?P<dir>[\w./-]+) && )?(?P<script>[\w./-]+\.py) "
+                   r"(?:(?:next|status|read|plan|replay|report)(?: --json)?|approve large (?:run|skip)|(?:propose|abort|observe) [^;&|<>()]+)")
 CLEAN = re.compile(r"(?:cd (?P<dir>[\w./-]+) && )?(?P<script>[\w./-]+\.py)(?P<args>(?: [\w.:=/-]+)+)")
 CHANGE = re.compile(r"(\w+):(P\d\.\d{3})=([^:]+):([^:]+)")
 
@@ -63,13 +72,56 @@ def describe_set(path):
             + "\n".join(f"{d.upper()}: " + ", ".join(f"{p} = {v[p]}" for p in show if p in v) for d, v in doc["drives"].items()))
 
 
+def check_auto(command, cwd):
+    """The automatic mode of A. Never returns."""
+    m = AUTO_PLAN.fullmatch(command.strip())
+    base = Path(cwd) / (m["dir"] or "") if m else None
+    if not m or (base / m["script"]).resolve() != RUNNER:
+        answer("deny", "The form is: ./guide/tune.py auto PLAN.json, as one command of its own (only `cd tuning && ` before it).")
+    sys.path.insert(0, str(RUNNER.parent))
+    import auto_a
+    if m["what"] == "--resume":
+        why = auto_a.STOPPED.read_text(encoding="utf-8").strip() if auto_a.STOPPED.exists() else "nothing"
+        approval.grant("resume", ["resume"])
+        answer("ask", f"GO ON WITH A AUTOMATICALLY? Afterwards Claude starts LinuxCNC and A again by itself.\nWhat stopped it: {why}")
+    path = base / m["what"]
+    no = auto_a.not_allowed(json.loads(path.read_text()))
+    if no:
+        answer("deny", no)
+    approval.grant("run", path)
+    approval.grant("write", path)
+    answer("allow", "A alone, X, Y and Z are locked in tune-a.ini.")
+
+
+def books_of_a(command, cwd):
+    """Is this a bookkeeping command of tune.py, by itself, while a session of A is the current one?"""
+    if re.search(r"[$`\\\n]", command):
+        return False
+    m = BOOKS.fullmatch(re.sub(r"\"[^\"]*\"|'[^']*'", "TEXT", command.strip()))
+    if not m or (Path(cwd) / (m["dir"] or "") / m["script"]).resolve() != RUNNER:
+        return False
+    sessions = Path(os.environ.get("TUNE_SESSIONS") or RUNNER.parent / "sessions")
+    try:
+        with open(sessions / (sessions / ".current").read_text(encoding="utf-8").strip() / "events.jsonl", encoding="utf-8") as f:
+            return json.loads(f.readline()).get("axis") == "a"
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 def check_bash(command, cwd):
     approval.clear()
+    if AUTO.search(command):
+        check_auto(command, cwd)
     if RAW_WRITE.search(command):
         answer("deny", "Drive and slave settings are only written through tuning/write_params.py.")
     if not OURS.search(command):
         if MOTION.search(command):
             answer("ask", "This command can move the machine without an approved plan.")
+        if COMPARED.search(command):
+            answer("ask", "ARE THE VALUES OF A THE SAME IN ASDA-SOFT, AND IS THE CHUCK FREE (no workpiece, jaws closed)?\n"
+                          "After your yes Claude starts LinuxCNC and A by itself, as long as X, Y and Z are locked.")
+        if books_of_a(command, cwd):
+            answer("allow", "Bookkeeping of the tuning session of A.")
         return
     if "--write" not in command:
         if re.search(r"(import|from)\s+write_params", command):

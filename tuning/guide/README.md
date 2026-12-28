@@ -306,10 +306,20 @@ guide/tune.py new a-1 --axis a --motor 2.39:1.13e-4
 ```
 
 - Motor ECMA-C10807ES: 2,39 Nm, ohne Bremse, 1,13e-4 kg m² (ASDA-A2-Handbuch, Kapitel 11.2).
-- Ablauf wie bei Z, gestartet mit **`./run-a.sh`**. X, Y und Z bleiben stehen.
+- **Claude macht hier alles selbst** (deine Entscheidung vom 28.12.2026, nur für A): Werte schreiben, LinuxCNC starten, einschalten, Referenzfahrt, Programm, Auswertung, LinuxCNC schließen.
+  Eine Runde dauert etwa 2 Minuten. Der Befehl dafür ist `guide/tune.py auto PLAN.json`, `plan` zeigt ihn an.
+  - Das gilt nur, solange X, Y und Z in `tune-a.ini` gesperrt sind: Sie referenzieren im Stand und hängen an Grenzen von ±0,001 mm. Geprüft wird die Datei, dann das laufende LinuxCNC vor dem
+    Einschalten, dann laufend, ob die Achsen wirklich stehen (0,5 mm). Die Motoren von X, Y und Z sind dabei an und halten, die Bremse von Z ist offen.
+  - **Du wirst nur dreimal gefragt:** einmal am Anfang (Werte wie in ASDA-Soft, Futter frei), nach einem unerwarteten Ende und vor dem dauerhaften Sichern. Nach der ersten Antwort kann A jederzeit
+    von selbst losdrehen: Hände weg vom Futter, kein Werkstück, bis das Tuning fertig ist.
+  - Anhalten: E-Stop, F2 oder LinuxCNC schließen. Danach startet nichts mehr von selbst, bis du `auto --resume` freigibst. Schaltet die Überwachung wegen Schwingen, Moment oder
+    Schleppfehler ab, nimmt Claude die Änderung zurück und macht weiter.
+  - Claude Code muss in einem Terminal auf dem Desktop des Maschinenrechners laufen, in der Wurzel des Repos. LinuxCNC muss zu sein.
+  - Niemand hört zu: Pfeifen über 500 Hz sieht die Aufnahme nicht. Hör dir vor dem Sichern einen Lauf an.
+  - Von Hand geht es weiter wie bei Z, mit `./run-a.sh`.
 - A hat einen ASDA-A2. Er kennt kein 2DOF, deshalb arbeitet die Sitzung immer mit Vorsteuerung (P2.002).
 - **Beim ersten Mal:** Lesen und Schreiben über EtherCAT ist an diesem Antrieb noch nie erprobt. Vergleiche die gelesenen Werte (P1.037, P2.000, P2.002, P2.004, P2.006,
-  P2.025) mit ASDA-Soft, bevor du etwas freigibst.
+  P2.025) mit ASDA-Soft. Die Sitzung fragt danach, bevor sich etwas bewegt.
 - Vor jedem Lauf: kein Werkstück, Backen geschlossen, alles frei drehbar, Werkzeug weit weg. Das übliche Futter bleibt montiert.
 - Klein dreht A zwischen 0 und 90°, groß zweimal ganz herum (0 bis 720°), höchstens 200°/s.
 - Überschwingen steht in 0,001°. Bei 57 mm Radius ist das 1 µm.

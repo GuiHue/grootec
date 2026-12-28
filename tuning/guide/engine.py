@@ -958,6 +958,13 @@ class Run:
         self.read("SETUP", f"Read the parameters of {NAME[self.solo]}" if self.solo else "Read the parameters of all three drives",
                   "Without the present values nothing can be compared or taken back. Please enter them exactly as they are in "
                   "the drive.", self.names)
+        if self.solo == "a":
+            self.gate("SETUP", "compared", ["done"], "Compare the values of A with ASDA-Soft, chuck free",
+                      "Reading the ASDA-A2 over EtherCAT was never tried on the real drive. With a wrong scale every later value would be wrong too. After this answer "
+                      "Claude starts LinuxCNC and A by itself, as long as X, Y and Z are locked in tune-a.ini.",
+                      [", ".join(f"{p} = {show(p, self.cur['a'][p])}" for p in ("P1.037", "P2.000", "P2.002", "P2.004", "P2.006", "P2.025")) + ": the same in ASDA-Soft?",
+                       "No workpiece in the chuck, jaws closed, everything free to turn, tool well clear. It has to stay like that until the tuning of A is finished: A then turns without a further question.",
+                       "done: the values are the same and the chuck is free."])
         while True:
             try:
                 self.setup()

@@ -329,8 +329,10 @@ class Manual(unittest.TestCase):
 
 class NoMotion(unittest.TestCase):
     def test_no_script_starts_motion(self):
-        """Guido starts LinuxCNC and every program himself."""
+        """Guido starts LinuxCNC and every program himself. Only exception (his decision, Dec 28, 2026): A alone, in auto_a.py, see test_auto.py."""
         for f in [*HERE.parent.glob("*.py"), *HERE.parents[1].glob("*.sh")]:
+            if f.name == "auto_a.py":
+                continue
             self.assertNotRegex(f.read_text(encoding="utf-8"), r"AUTO_RUN|\.mdi\(|\.jog\(|\bc\.home\(|STATE_ON|program\.run\b.*setp", f.name)
 
 

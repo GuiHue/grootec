@@ -2,7 +2,9 @@
   "permissions": {
     "ask": [
       "Bash(*write_params.py *--write*)",
-      "Bash(*tune.py step *--write*)"
+      "Bash(*tune.py step *--write*)",
+      "Bash(*tune.py auto *--resume*)",
+      "Bash(*tune.py approve compared*)"
     ],
     "deny": [
       "Bash(ethercat download *)",

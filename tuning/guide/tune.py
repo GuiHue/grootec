@@ -23,6 +23,8 @@
     guide/tune.py plan                           write the plan file for the next step and show the command that needs the user's yes
     guide/tune.py step PLAN.json --write         after that yes: values into the drives, wait for homing, record and evaluate
                                                  the ONE test run that the user starts
+    guide/tune.py auto PLAN.json                 A alone, X, Y and Z locked in tune-a.ini: the same without the user, LinuxCNC included
+    guide/tune.py auto --resume                  only the user: go on after an E-stop or another unexpected end of the automatic mode
     guide/tune.py analysis x --image shot.png --gm 18.7 --pm 67.1 --fc 35.4 --fp 151.9 --shown P2.004=226 P2.006=36 P1.037=37.7
                                                  System Analysis of ASDA-Soft (or: analysis x --skip "reason")
     guide/tune.py upload                         send stored rounds to toolcrib (only if configured)
@@ -31,7 +33,7 @@
     guide/tune.py repair                         put a half-written last line of the ledger aside
 
 --json prints the result for machines. Only `step PLAN --write` changes drives, and only with the user's approval of
-exactly that plan (tuning/approval.py). Nothing here starts motion. Everything else leaves the drives, HAL and LinuxCNC alone.
+exactly that plan (tuning/approval.py), and starts no motion. `auto` does both for A alone (guide/auto_a.py). Everything else leaves the drives, HAL and LinuxCNC alone.
 Exit code: 0 = done, 1 = refused or difference found, 2 = recording not usable, 3 = stored, but values deviate.
 """
 import argparse
@@ -754,6 +756,16 @@ def cmd_plan(o):
         out += ["", "The machine stays OFF afterwards." + ("" if full else " The rest of this step follows with the next plan."), "",
                 "1. Close LinuxCNC.", "2. Approve this command:"]
         cmd = f"./write_params.py --plan {name} --write"
+    alone = None
+    if s.start().get("axis") == "a":
+        import auto_a
+        alone = auto_a.not_allowed(plan)
+        if not alone:
+            cmd = f"./guide/tune.py auto {name}"
+            cut = next(i for i, ln in enumerate(out) if ln.startswith(("Before: ", "1. Close LinuxCNC")))
+            return [*out[:cut], *([f"Before: {run['before']}."] if run else []), "", "X, Y and Z are locked in tune-a.ini, so this runs without the user. LinuxCNC must be closed:", "",
+                    "     " + cmd], {"plan": name, "command": cmd, "changes": changes, "run": run}, 0
+        out += ["", f"Not automatic: {alone}"]
     out += ["", "     " + cmd, ""]
     if run:
         out += [f"3. {'Then ' if now else ''}YOU start LinuxCNC with ./run-{runner.config(program)}.sh, F1, F2, Home All. The program is then loaded, and you start it."]
@@ -762,7 +774,34 @@ def cmd_plan(o):
     return out, {"plan": name, "command": cmd, "changes": changes, "run": run}, 0
 
 
-def cmd_step(o):
+def cmd_auto(o):
+    """One plan of A without the user: values, LinuxCNC, homing, program, evaluation, LinuxCNC closed."""
+    import auto_a
+    import runner
+    if o.resume:
+        sys.path.insert(0, str(HERE.parent))
+        import approval
+        if not auto_a.STOPPED.exists():
+            return ["The automatic mode isn't stopped."], {"ok": True}, 0
+        if not approval.take("resume", ["resume"]):
+            raise Refused("Only the user can release this. Run the command exactly like this and on its own, with Claude Code started in the root folder of the repository.")
+        auto_a.STOPPED.unlink()
+        return ["The automatic mode for A is released again.", "Continue with: guide/tune.py next"], {"ok": True}, 0
+    if not o.plan:
+        raise Refused("Which plan? guide/tune.py plan shows the command.")
+    s = current()
+    if s.start().get("axis") != "a":
+        raise Refused("The automatic mode is for A alone. For X, Y and Z the user starts LinuxCNC and every program.")
+    try:
+        no = auto_a.not_allowed(json.loads(Path(o.plan).read_text(encoding="utf-8")))
+    except (OSError, ValueError, KeyError, TypeError, runner.Problem) as e:
+        raise Refused(f"The plan {o.plan} can't be used: {e}") from None
+    if no:
+        raise Refused(no)
+    return cmd_step(argparse.Namespace(plan=o.plan, write=True), auto_a)
+
+
+def cmd_step(o, auto_a=None):
     import runner
     s, path = current(), Path(o.plan)
     try:
@@ -771,7 +810,7 @@ def cmd_step(o):
         changes = plan["changes"]
     except (OSError, ValueError, KeyError, TypeError) as e:
         raise Refused(f"The plan {path} can't be read: {e!r}") from None
-    if program not in runner.REACH:
+    if program not in runner.REACH and not (auto_a and program is None):
         raise Refused("This plan contains no test run. ./write_params.py --plan only writes values.")
     evs = s.events()
     step = engine.decide(engine.fold(evs))
@@ -780,8 +819,12 @@ def cmd_step(o):
 
     def say(text):
         print(text, file=sys.stderr, flush=True)
+    auto = auto_a.Auto(say) if auto_a else None
     try:
-        runner.check_run_block(program, plan["run"])
+        if program:
+            runner.check_run_block(program, plan["run"])
+        if auto and program:
+            auto.ready()
         if changes and runner.Mill.running():
             raise Refused("LinuxCNC is still running. Close it first, then the same command again. Nothing was written.")
         if not o.write:
@@ -792,28 +835,40 @@ def cmd_step(o):
             out = path.with_suffix(".written.json")
             say(runner.write_values(path, out))
             lines, data, code = cmd_read(argparse.Namespace(save=None, check=False, note=None))
+            if not program:
+                return lines, data, code
             say("\n".join(lines[:-1]))
             if code or data["step"]["kind"] != "RECORD" or data["step"]["record"] != program:
                 raise Refused("After writing, the drives don't hold the planned values. No run. Continue with: guide/tune.py next", 3)
     except runner.Problem as e:
         raise Refused(str(e)) from None
-    base = {"type": "run", "plan": plan, "plan_sha256": file_sha(path), "program": program}
+    base = {"type": "run", "plan": plan, "plan_sha256": file_sha(path), "program": program, **({"auto": True} if auto else {})}
 
     def note(**kw):
         with s.lock():
             s.append(s.events(), {**base, **kw})
+    if auto:                            # stays if this process is killed; removed below when the run has ended in an expected way
+        write_file(auto_a.STOPPED, "A run has ended without a result (killed or crashed).\n")
     try:
-        csv = runner.execute(program, plan["run"]["area_abs_mm"], s.name, say)
+        csv = runner.execute(program, plan["run"]["area_abs_mm"], s.name, say, auto)
     except runner.Problem as e:
+        if auto and e.trip not in (1, 2, 3):        # E-stop, F2, a moved axis: not again without the user
+            write_file(auto_a.STOPPED, str(e) + "\n")
+        elif auto:
+            auto_a.STOPPED.unlink()
         note(ok=False, moved=e.moved, trip=e.trip, text=str(e))
         if e.trip in (1, 2, 3):                     # the machine showed that these values don't work
             with s.lock():
                 s.append(s.events(), {"type": "abort", "program": program, "reason": str(e)})
-            raise Refused(f"{e}\nThis counts as trouble and is entered. Close LinuxCNC, then: guide/tune.py next", 2) from None
+            raise Refused(f"{e}\nThis counts as trouble and is entered. {'LinuxCNC is closed. Continue with' if auto else 'Close LinuxCNC, then'}: guide/tune.py next", 2) from None
+        if auto:
+            raise Refused(f"{e}\nThe values stay. The automatic mode is stopped until the user has agreed to go on: ./guide/tune.py auto --resume", 2) from None
         raise Refused(f"{e}\nThe values stay, the run needs a new approval: guide/tune.py plan", 2) from None
+    if auto:
+        auto_a.STOPPED.unlink()
     note(ok=True, csv=rel(csv), csv_sha256=file_sha(csv))
     lines, data, code = cmd_add(argparse.Namespace(csv=str(csv), noise="no"))
-    return ["Run finished and evaluated, no noise reported.", "", *lines, "If it whistled or hummed: guide/tune.py observe --noise yes"], data, code
+    return [f"Run finished and evaluated, {'nobody was asked about noise' if auto else 'no noise reported'}.", "", *lines, "If it whistled or hummed: guide/tune.py observe --noise yes"], data, code
 
 
 def cmd_analysis(o):
@@ -1109,6 +1164,9 @@ def main(argv=None):
     c = add("step", cmd_step)
     c.add_argument("plan")
     c.add_argument("--write", action="store_true", help="carry it out after the approval, otherwise only check")
+    c = add("auto", cmd_auto)
+    c.add_argument("plan", nargs="?")
+    c.add_argument("--resume", action="store_true", help="only the user: go on after an unexpected end")
     c = add("analysis", cmd_analysis)
     c.add_argument("drive", choices=["x"], type=str.lower)
     for k, h in (("gm", "Gain Margin (dB)"), ("pm", "Phase Margin (deg)"), ("fc", "Gain Crossover Frequency (Hz)"),

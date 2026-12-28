@@ -33,7 +33,7 @@ class A(test_z.Solo):
         self.assertEqual((s["kind"], s["title"]), ("DONE", "Finished"), s["reason"])
         self.assertEqual((self.p["P2.032"], self.p["P2.047"]), (0, 0))
         self.assertGreater(self.p["P2.000"], 40)
-        self.assertEqual(self.gates, ["large"])
+        self.assertEqual(self.gates, ["compared", "large"])
         self.assertEqual((self.p["P2.049"], self.p["P2.089"], self.p["P2.094"]), (0, 1, 0))       # what an A2 doesn't have stays alone
         self.assertIn("save a", " ".join(s["checks"]))
         self.assertIn("gearbox", " ".join(s["checks"]))
@@ -60,7 +60,7 @@ class A(test_z.Solo):
         d = json.loads(self.cli("plan", "--json"))
         self.assertEqual((d["changes"], d["run"]["area_abs_mm"]), (["a:P2.002=0:25"], {"a": [-10, 100]}))
         text = self.cli("plan")
-        self.assertIn("run-a.sh", text)
+        self.assertIn("./guide/tune.py auto ", text)
         self.assertIn("A -10 to 100°", text)
         s = self.follow()
         self.assertEqual(s["kind"], "PROPOSE")
