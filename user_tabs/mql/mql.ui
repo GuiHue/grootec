@@ -140,53 +140,11 @@
     <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
    </property>
   </widget>
-  <widget class="HalLedIndicator" name="mql_led_fluid">
-   <property name="geometry">
-    <rect>
-     <x>35</x>
-     <y>116</y>
-     <width>30</width>
-     <height>30</height>
-    </rect>
-   </property>
-   <property name="diameter" stdset="0">
-    <number>24</number>
-   </property>
-   <property name="color" stdset="0">
-    <color>
-     <red>0</red>
-     <green>220</green>
-     <blue>60</blue>
-    </color>
-   </property>
-   <property name="state" stdset="0">
-    <bool>false</bool>
-   </property>
-  </widget>
-  <widget class="QLabel" name="label_led_fluid">
-   <property name="geometry">
-    <rect>
-     <x>85</x>
-     <y>116</y>
-     <width>310</width>
-     <height>30</height>
-    </rect>
-   </property>
-   <property name="styleSheet">
-    <string notr="true">color: white; font: 15pt "Bebas Kai";</string>
-   </property>
-   <property name="text">
-    <string>FLUID VALVE</string>
-   </property>
-   <property name="alignment">
-    <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
-   </property>
-  </widget>
   <widget class="HalLedIndicator" name="mql_led_pump">
    <property name="geometry">
     <rect>
      <x>35</x>
-     <y>162</y>
+     <y>116</y>
      <width>30</width>
      <height>30</height>
     </rect>
@@ -209,7 +167,7 @@
    <property name="geometry">
     <rect>
      <x>85</x>
-     <y>162</y>
+     <y>116</y>
      <width>310</width>
      <height>30</height>
     </rect>
@@ -228,7 +186,7 @@
    <property name="geometry">
     <rect>
      <x>35</x>
-     <y>208</y>
+     <y>162</y>
      <width>30</width>
      <height>30</height>
     </rect>
@@ -251,7 +209,7 @@
    <property name="geometry">
     <rect>
      <x>85</x>
-     <y>208</y>
+     <y>162</y>
      <width>310</width>
      <height>30</height>
     </rect>
@@ -270,7 +228,7 @@
    <property name="geometry">
     <rect>
      <x>35</x>
-     <y>254</y>
+     <y>208</y>
      <width>30</width>
      <height>30</height>
     </rect>
@@ -293,7 +251,7 @@
    <property name="geometry">
     <rect>
      <x>85</x>
-     <y>254</y>
+     <y>208</y>
      <width>310</width>
      <height>30</height>
     </rect>
@@ -312,7 +270,7 @@
    <property name="geometry">
     <rect>
      <x>35</x>
-     <y>300</y>
+     <y>254</y>
      <width>30</width>
      <height>30</height>
     </rect>
@@ -335,7 +293,7 @@
    <property name="geometry">
     <rect>
      <x>85</x>
-     <y>300</y>
+     <y>254</y>
      <width>310</width>
      <height>30</height>
     </rect>

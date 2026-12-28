@@ -1,4 +1,4 @@
-component mql "minimum quantity lubrication: air valve, fluid valve and peristaltic pump";
+component mql "minimum quantity lubrication: air valve and peristaltic pump";
 
 description """
 Replaces the toggle/mux/oneshot/timedelay/scale chain of the first MQL version (archive/lib/mql.hal).
@@ -64,9 +64,8 @@ pin out bit drive_enable;
 pin out bit drive_reset;
 pin out float velocity          "signed pump speed in rev/s";
 
-// ---- valves ----
+// ---- valve ----
 pin out bit air_valve;
-pin out bit fluid_valve;
 
 // ---- status ----
 pin out float volume            "volume currently commanded, 0 when no fluid is requested";
@@ -105,7 +104,6 @@ function _;
 #define drive_reset_set(v)    (drive_reset = (v))
 #define velocity_set(v)       (velocity = (v))
 #define air_valve_set(v)      (air_valve = (v))
-#define fluid_valve_set(v)    (fluid_valve = (v))
 #define volume_set(v)         (volume = (v))
 #define program_active_set(v) (program_active = (v))
 #define priming_set(v)        (priming = (v))
@@ -227,8 +225,6 @@ FUNCTION(_) {
   drive_enable_set(machine_on && pump_released && (run || speed > 0.0));
   velocity_set(direction < 0.0 ? -speed : speed);
   air_valve_set(machine_on && (flood || mist));
-  /* open until the pump has stopped, so it never presses against a closed valve */
-  fluid_valve_set(machine_on && (fluid || speed > 0.0));
   volume_set(vol);
   program_active_set(program && !force_manual);
   priming_set(prime_now);

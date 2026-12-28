@@ -31,7 +31,6 @@
 
 ## MQL
 - Commission and calibrate the pump, see docs/MQL.md
-- Answer the open questions in docs/MQL.md
 
 
 

@@ -343,6 +343,8 @@ def test_message():
 
 
 def test_release_tool():
+    manual()
+    time.sleep(0.3)
     press(RELEASE)
     assert wait(lambda: get("lcec.0.DO1.dout-4"), 2), "drawbar does not open"
     time.sleep(0.5)
@@ -353,7 +355,7 @@ def test_release_tool():
 # ------------------------------------------------------------------ MQL, needs the page of Probe Basic
 
 def test_mql_keys_and_knobs():
-    for key, pin in ((AIR, "mql.air-valve"), (VAC, "lcec.0.DO1.dout-8"), (MQL, "mql.fluid-valve")):
+    for key, pin in ((AIR, "mql.air-valve"), (VAC, "lcec.0.DO1.dout-8"), (MQL, "mql.pump-running")):
         press(key)
         assert wait(lambda: get(pin), 2), "%s does not switch on" % pin
         press(key)

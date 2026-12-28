@@ -633,7 +633,10 @@ FUNCTION(_) {
   {
     int by_panel = rise[K_RELEASE] && phys[K_RELEASE] && phys_armed[K_RELEASE];
     int by_screen = virt_held[K_RELEASE] >= RELEASE_HOLD && virt_held[K_RELEASE] < RELEASE_HOLD + 1.5 * dt;
-    if ((by_panel || by_screen) && (!running || tool_change)) FIRE(P_RELEASE);
+    if (by_panel || by_screen) {
+      if (!running || tool_change) FIRE(P_RELEASE);
+      else SAY("RELEASE TOOL ignored, a program or command is running\n");
+    }
   }
 
   for (i = 1; i < KEYS; i++)
