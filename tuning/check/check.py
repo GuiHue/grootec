@@ -84,7 +84,7 @@ def record(axis):
                         out = TUNING / m[1]
                         print(f"\n>>> Jetzt in LinuxCNC nc/check_{axis}.ngc laden und mit Cycle Start starten.\n"
                               + "    GROSSER BEREICH: X 100 bis 570 oder Y 200 bis 1050. Ganzer Weg frei?\n" * axis.endswith("_large") +
-                              "    GANZER WEG: X 40 bis 630 oder Y 40 bis 1210. Alles frei?\n" * axis.startswith("travel_") +
+                              "    GANZER WEG: X 40 bis 630 oder Y 40 bis 1210. Alles frei?\n" * axis.startswith(("travel_", "grid_")) +
                               "    Tisch frei, Vorschub-Override 100 %, Hand am Not-Aus. Abbrechen: Strg-C", flush=True)
                     elif line.startswith("program is running"):
                         print("Programm läuft ...", flush=True)
