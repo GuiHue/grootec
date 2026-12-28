@@ -1,0 +1,489 @@
+{
+ "schema": 1,
+ "id": "groot-xy-4-079-656489a7",
+ "machine": "groot",
+ "kind": "tuning",
+ "session": "xy-4",
+ "set": "2dof",
+ "at": "2026-12-28T11:08:11+01:00",
+ "program": {
+  "name": "xy",
+  "version": 2,
+  "sha256": "3936999dcdea241dd488c61323f8453af85f874e2f713b6878acabbf8c0df21d"
+ },
+ "params": {
+  "x": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 38.2,
+   "P1.062": 8.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 73.0,
+   "P2.002": 0.0,
+   "P2.004": 295.0,
+   "P2.006": 47.0,
+   "P2.007": 0.0,
+   "P2.023": 546.0,
+   "P2.024": 40.0,
+   "P2.025": 3.0,
+   "P2.026": 0.0,
+   "P2.031": 26.0,
+   "P2.032": "0x0000",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 3.0,
+   "P2.053": 0.0,
+   "P2.089": 75.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1010",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  },
+  "y1": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 7.8,
+   "P1.062": 4.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 52.0,
+   "P2.002": 0.0,
+   "P2.004": 208.0,
+   "P2.006": 34.0,
+   "P2.007": 0.0,
+   "P2.023": 1000.0,
+   "P2.024": 0.0,
+   "P2.025": 3.9,
+   "P2.026": 0.0,
+   "P2.031": 19.0,
+   "P2.032": "0x0000",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 3.9,
+   "P2.053": 0.0,
+   "P2.089": 75.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1010",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  },
+  "y2": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 7.8,
+   "P1.062": 4.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 52.0,
+   "P2.002": 0.0,
+   "P2.004": 208.0,
+   "P2.006": 34.0,
+   "P2.007": 0.0,
+   "P2.023": 1000.0,
+   "P2.024": 0.0,
+   "P2.025": 3.9,
+   "P2.026": 0.0,
+   "P2.031": 19.0,
+   "P2.032": "0x0000",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 3.9,
+   "P2.053": 0.0,
+   "P2.089": 75.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1010",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  }
+ },
+ "metrics": {
+  "method": 1,
+  "program": "xy",
+  "range": "small",
+  "version": 2,
+  "file": "rec-xy-xy-4-20261228-110516.csv",
+  "sha256": "656489a7f8f46b5eaec1e36749970ea544d2fdb20cd3fd8936b01270d056f2ff",
+  "duration_s": 163.1,
+  "notes": [],
+  "axes": {
+   "x": {
+    "lag_ms": 15.28,
+    "lcnc_lag_ms": 18.28,
+    "lag_by_speed": [
+     {
+      "speed": 17.7,
+      "lag_ms": 15.28
+     },
+     {
+      "speed": 50.0,
+      "lag_ms": 15.28
+     },
+     {
+      "speed": 70.7,
+      "lag_ms": 15.28
+     },
+     {
+      "speed": 86.6,
+      "lag_ms": 15.28
+     }
+    ],
+    "overshoot_um": null,
+    "settle_ms": null,
+    "vib_pct": 1.82,
+    "vib_hz": 8.021,
+    "peak_torque_pct": 89.4,
+    "rms_torque_pct": 17.48,
+    "friction_pct": null,
+    "inertia_ratio": null,
+    "inertia_se": null,
+    "inertia_ok": null
+   },
+   "y1": {
+    "lag_ms": 15.29,
+    "lcnc_lag_ms": 18.29,
+    "lag_by_speed": [
+     {
+      "speed": 17.7,
+      "lag_ms": 15.29
+     },
+     {
+      "speed": 50.0,
+      "lag_ms": 15.29
+     },
+     {
+      "speed": 70.7,
+      "lag_ms": 15.29
+     },
+     {
+      "speed": 86.6,
+      "lag_ms": 15.29
+     }
+    ],
+    "overshoot_um": null,
+    "settle_ms": null,
+    "vib_pct": 0.4397,
+    "vib_hz": 72.87,
+    "peak_torque_pct": 38.6,
+    "rms_torque_pct": 19.99,
+    "friction_pct": null,
+    "inertia_ratio": null,
+    "inertia_se": null,
+    "inertia_ok": null
+   },
+   "y2": {
+    "lag_ms": 15.27,
+    "lcnc_lag_ms": 18.27,
+    "lag_by_speed": [
+     {
+      "speed": 17.7,
+      "lag_ms": 15.29
+     },
+     {
+      "speed": 50.0,
+      "lag_ms": 15.28
+     },
+     {
+      "speed": 70.7,
+      "lag_ms": 15.27
+     },
+     {
+      "speed": 86.6,
+      "lag_ms": 15.27
+     }
+    ],
+    "overshoot_um": null,
+    "settle_ms": null,
+    "vib_pct": 0.3736,
+    "vib_hz": 10.8,
+    "peak_torque_pct": 41.1,
+    "rms_torque_pct": 21.31,
+    "friction_pct": null,
+    "inertia_ratio": null,
+    "inertia_se": null,
+    "inertia_ok": null
+   }
+  },
+  "gantry": {
+   "skew_um": 20.64,
+   "fight_pct": null
+  },
+  "contour": {
+   "lines": [
+    {
+     "seg": 110,
+     "place": 0,
+     "angle": 45,
+     "feed": 6000,
+     "max_um": 6.089,
+     "rms_um": 2.796
+    },
+    {
+     "seg": 111,
+     "place": 0,
+     "angle": -45,
+     "feed": 6000,
+     "max_um": 8.036,
+     "rms_um": 2.668
+    },
+    {
+     "seg": 112,
+     "place": 0,
+     "angle": 45,
+     "feed": 1500,
+     "max_um": 6.53,
+     "rms_um": 1.77
+    },
+    {
+     "seg": 120,
+     "place": 0,
+     "angle": 30,
+     "feed": 6000,
+     "max_um": 9.544,
+     "rms_um": 3.542
+    },
+    {
+     "seg": 121,
+     "place": 0,
+     "angle": 60,
+     "feed": 6000,
+     "max_um": 6.078,
+     "rms_um": 2.358
+    }
+   ],
+   "circles": [
+    {
+     "seg": 201,
+     "place": 0,
+     "radius": 10,
+     "feed": 1500,
+     "dir": "G3",
+     "max_um": 21.41,
+     "min_um": -4.472,
+     "rms_um": 3.591,
+     "mean_um": -0.7075,
+     "roundness_um": 25.81,
+     "lag2_um": -0.3895,
+     "amp2_um": -0.929,
+     "quad_x_um": 1.095,
+     "quad_y_um": 14.5
+    },
+    {
+     "seg": 202,
+     "place": 0,
+     "radius": 10,
+     "feed": 1500,
+     "dir": "G2",
+     "max_um": 22.4,
+     "min_um": -4.95,
+     "rms_um": 3.707,
+     "mean_um": -0.7146,
+     "roundness_um": 27.19,
+     "lag2_um": -0.4001,
+     "amp2_um": -0.8902,
+     "quad_x_um": 1.141,
+     "quad_y_um": 15.1
+    },
+    {
+     "seg": 203,
+     "place": 0,
+     "radius": 25,
+     "feed": 1500,
+     "dir": "G3",
+     "max_um": 13.89,
+     "min_um": -4.437,
+     "rms_um": 2.2,
+     "mean_um": -0.2354,
+     "roundness_um": 18.28,
+     "lag2_um": -0.0293,
+     "amp2_um": -0.1394,
+     "quad_x_um": 0.9106,
+     "quad_y_um": 12.94
+    },
+    {
+     "seg": 204,
+     "place": 0,
+     "radius": 25,
+     "feed": 1500,
+     "dir": "G2",
+     "max_um": 13.23,
+     "min_um": -4.588,
+     "rms_um": 2.046,
+     "mean_um": -0.244,
+     "roundness_um": 17.74,
+     "lag2_um": -0.0193,
+     "amp2_um": -0.1501,
+     "quad_x_um": 1.116,
+     "quad_y_um": 12.19
+    },
+    {
+     "seg": 205,
+     "place": 0,
+     "radius": 25,
+     "feed": 6000,
+     "dir": "G3",
+     "max_um": 11.49,
+     "min_um": -19.06,
+     "rms_um": 11.65,
+     "mean_um": -9.561,
+     "roundness_um": 30.27,
+     "lag2_um": -2.07,
+     "amp2_um": -5.494,
+     "quad_x_um": 3.506,
+     "quad_y_um": 14.95
+    },
+    {
+     "seg": 206,
+     "place": 0,
+     "radius": 25,
+     "feed": 6000,
+     "dir": "G2",
+     "max_um": 13.05,
+     "min_um": -18.65,
+     "rms_um": 11.62,
+     "mean_um": -9.647,
+     "roundness_um": 31.61,
+     "lag2_um": -1.819,
+     "amp2_um": -5.252,
+     "quad_x_um": 3.365,
+     "quad_y_um": 16.14
+    },
+    {
+     "seg": 207,
+     "place": 0,
+     "radius": 50,
+     "feed": 6000,
+     "dir": "G3",
+     "max_um": 16.27,
+     "min_um": -13.16,
+     "rms_um": 6.222,
+     "mean_um": -4.715,
+     "roundness_um": 29.24,
+     "lag2_um": -0.3077,
+     "amp2_um": -2.426,
+     "quad_x_um": 1.551,
+     "quad_y_um": 15.01
+    },
+    {
+     "seg": 208,
+     "place": 0,
+     "radius": 50,
+     "feed": 6000,
+     "dir": "G2",
+     "max_um": 15.75,
+     "min_um": -12.64,
+     "rms_um": 6.226,
+     "mean_um": -4.733,
+     "roundness_um": 28.2,
+     "lag2_um": -0.3896,
+     "amp2_um": -2.472,
+     "quad_x_um": 1.508,
+     "quad_y_um": 14.25
+    },
+    {
+     "seg": 209,
+     "place": 0,
+     "radius": 50,
+     "feed": 8000,
+     "dir": "G3",
+     "max_um": 11.2,
+     "min_um": -17.82,
+     "rms_um": 10.51,
+     "mean_um": -9.007,
+     "roundness_um": 28.81,
+     "lag2_um": -0.782,
+     "amp2_um": -4.381,
+     "quad_x_um": 2.092,
+     "quad_y_um": 13.84
+    },
+    {
+     "seg": 210,
+     "place": 0,
+     "radius": 50,
+     "feed": 8000,
+     "dir": "G2",
+     "max_um": 11.14,
+     "min_um": -16.78,
+     "rms_um": 10.5,
+     "mean_um": -9.018,
+     "roundness_um": 27.75,
+     "lag2_um": -0.9004,
+     "amp2_um": -4.285,
+     "quad_x_um": 1.998,
+     "quad_y_um": 13.97
+    }
+   ],
+   "square": {
+    "max_um": 17.28
+   }
+  }
+ },
+ "goals": [
+  {
+   "feed": 1500,
+   "name": "aluminium",
+   "um": 30
+  },
+  {
+   "feed": 6000,
+   "name": "wood, plastic",
+   "um": 100
+  }
+ ],
+ "noise": false,
+ "decision": {
+  "stage": "LEAD",
+  "title": "Y1 and Y2: P1.062 = 4",
+  "reason": "Claude: Finding: Both goals are reached: 27.6 um up to F1500 (goal 30) and 31.2 um up to F6000 (goal 100). The 45 deg line at F6000 fell from 119 to 8 um, lag2 from 114 to 3 um. What is left is the bump where Y reverses: 22 to 25 um at F1500 (34 before) and 27 to 29 um at F6000 (42 to 44 before); X has 1 to 4 um there. Cause in the loop: Friction at the reversal of Y. The lags are equal now, X 15.3 and Y 15.3 ms, so the lag plays no part any more. Why turn this: P1.062 of Y goes from 2 to 4 %. The first 2 % took about 12 um off the bump, more than the 4 um predicted, so another 2 % should bring it near 11 um. X runs with 8 %, the measured friction of Y is 14 %, so 4 % is still careful. Nothing else needs to change; the goal is met at 92 %, which is no reserve yet. What to see or hear afterwards: If right: the bump of Y falls to about 11 um at F1500, the largest error to about 16 um. If it turns inward (negative) or Y gets restless at standstill or at the reversal, 4 % is too much and it goes back to 2 %. Prediction: error = 55.0, lag_x = 15.3, lag_y = 15.3. The fixed rules would: X P2.000 73 -> 52; X P2.089 75 -> 52; Y1 + Y2 P2.089 75 -> 52.",
+  "changes": {
+   "y1": {
+    "P1.062": [
+     2,
+     4
+    ]
+   },
+   "y2": {
+    "P1.062": [
+     2,
+     4
+    ]
+   }
+  },
+  "predict": {
+   "error": 55.0,
+   "lag_x": 15.3,
+   "lag_y": 15.3
+  }
+ },
+ "approval": {
+  "by": "Operator, approved in Claude Code",
+  "at": "2026-12-28T11:08:07+01:00",
+  "text": "Y1 and Y2: P1.062 = 4. Claude: Finding: Both goals are reached: 27.6 um up to F1500 (goal 30) and 31.2 um up to F6000 (goal 100). The 45 deg line at F6000 fell from 119 to 8 um, lag2 from 114 to 3 um. What is left is the bump where Y reverses: 22 to 25 um at F1500 (34 before) and 27 to 29 um at F6000 (42 to 44 before); X has 1 to 4 um there. Cause in the loop: Friction at the reversal of Y. The lags are equal now, X 15.3 and Y 15.3 ms, so the lag plays no part any more. Why turn this: P1.062 of Y goes from 2 to 4 %. The first 2 % took about 12 um off the bump, more than the 4 um predicted, so another 2 % should bring it near 11 um. X runs with 8 %, the measured friction of Y is 14 %, so 4 % is still careful. Nothing else needs to change; the goal is met at 92 %, which is no reserve yet. What to see or hear afterwards: If right: the bump of Y falls to about 11 um at F1500, the largest error to about 16 um. If it turns inward (negative) or Y gets restless at standstill or at the reversal, 4 % is too much and it goes back to 2 %. Prediction: error = 55.0, lag_x = 15.3, lag_y = 15.3. The fixed rules would: X P2.000 73 -> 52; X P2.089 75 -> 52; Y1 + Y2 P2.089 75 -> 52."
+ },
+ "plots": null,
+ "note": ""
+}

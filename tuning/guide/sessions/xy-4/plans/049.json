@@ -1,0 +1,17 @@
+{
+ "reason": "Take Claude's change back. Run aborted: GUARD TRIPPED: axis oscillates Y2 (value 10.0). The machine is off. (recording 49). The last clean values apply again. They were recorded before, so no control run follows; the next proposal starts from them.",
+ "changes": [
+  "y1:P2.000=73:61",
+  "y1:P2.004=297:247",
+  "y1:P2.006=47:39",
+  "y1:P2.025=2.6:3.1",
+  "y1:P2.049=2.6:3.1",
+  "y2:P2.000=73:61",
+  "y2:P2.004=297:247",
+  "y2:P2.006=47:39",
+  "y2:P2.025=2.6:3.1",
+  "y2:P2.049=2.6:3.1"
+ ],
+ "session": "xy-4",
+ "decision": "4aea163cd5c516f1fddb39341b6173e8303a374b0a25ee1d983559608d22d586"
+}

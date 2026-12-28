@@ -1,0 +1,9 @@
+{
+ "reason": "Y1 and Y2: gain adjustment mode to 0 (manual). In the present mode the drive calculates the gains itself. For deliberate single changes they have to be fixed values. 2DOF stays on [5.7.5.3]. P2.047 to 0, so that the drive doesn't change its notch filters by itself.",
+ "changes": [
+  "y1:P2.032=0x0003:0x0000",
+  "y2:P2.032=0x0003:0x0000"
+ ],
+ "session": "xy-4",
+ "decision": "3262ccbf788ae0788ca40fb74204be3bf374b747cf66d9b00fd295161abe45f8"
+}

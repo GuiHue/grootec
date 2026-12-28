@@ -1,0 +1,289 @@
+{
+ "schema": 1,
+ "id": "groot-xy-4-029-c35ee35b",
+ "machine": "groot",
+ "kind": "tuning",
+ "session": "xy-4",
+ "set": "2dof",
+ "at": "2026-12-28T10:01:35+01:00",
+ "program": {
+  "name": "y",
+  "version": 2,
+  "sha256": "0da4817014657e93a94a3a7e797d69c6e4be3e2bbfd45bab88d1673c3851b82a"
+ },
+ "params": {
+  "x": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 38.2,
+   "P1.062": 8.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 73.0,
+   "P2.002": 0.0,
+   "P2.004": 295.0,
+   "P2.006": 47.0,
+   "P2.007": 0.0,
+   "P2.023": 546.0,
+   "P2.024": 40.0,
+   "P2.025": 3.0,
+   "P2.026": 0.0,
+   "P2.031": 26.0,
+   "P2.032": "0x0000",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 3.0,
+   "P2.053": 0.0,
+   "P2.089": 90.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1010",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  },
+  "y1": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 7.8,
+   "P1.062": 0.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 40.0,
+   "P2.002": 0.0,
+   "P2.004": 198.0,
+   "P2.006": 32.0,
+   "P2.007": 0.0,
+   "P2.023": 1000.0,
+   "P2.024": 0.0,
+   "P2.025": 3.9,
+   "P2.026": 0.0,
+   "P2.031": 19.0,
+   "P2.032": "0x0000",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 3.9,
+   "P2.053": 0.0,
+   "P2.089": 30.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1010",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  },
+  "y2": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 7.8,
+   "P1.062": 0.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 40.0,
+   "P2.002": 0.0,
+   "P2.004": 198.0,
+   "P2.006": 32.0,
+   "P2.007": 0.0,
+   "P2.023": 1000.0,
+   "P2.024": 0.0,
+   "P2.025": 3.9,
+   "P2.026": 0.0,
+   "P2.031": 19.0,
+   "P2.032": "0x0000",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 3.9,
+   "P2.053": 0.0,
+   "P2.089": 30.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1010",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  }
+ },
+ "metrics": {
+  "method": 1,
+  "program": "y",
+  "range": "small",
+  "version": 2,
+  "file": "rec-y-xy-4-20261228-095925.csv",
+  "sha256": "c35ee35bf02ad7537c00bcfb7a47069682c32ce8bd4ccb9e4244c98242f8d703",
+  "duration_s": 114.1,
+  "notes": [],
+  "axes": {
+   "y1": {
+    "lag_ms": 35.29,
+    "lcnc_lag_ms": 38.29,
+    "lag_by_speed": [
+     {
+      "speed": 3.3,
+      "lag_ms": 35.48
+     },
+     {
+      "speed": 37.5,
+      "lag_ms": 35.29
+     },
+     {
+      "speed": 50.0,
+      "lag_ms": 35.29
+     },
+     {
+      "speed": 75.0,
+      "lag_ms": 35.29
+     },
+     {
+      "speed": 112.5,
+      "lag_ms": 35.29
+     },
+     {
+      "speed": 150.0,
+      "lag_ms": 35.29
+     }
+    ],
+    "overshoot_um": 12.84,
+    "settle_ms": 219.0,
+    "vib_pct": 0.4764,
+    "vib_hz": 54.7,
+    "peak_torque_pct": 39.3,
+    "rms_torque_pct": 19.59,
+    "friction_pct": 13.81,
+    "inertia_ratio": 7.53,
+    "inertia_se": 0.0725,
+    "inertia_ok": true
+   },
+   "y2": {
+    "lag_ms": 35.27,
+    "lcnc_lag_ms": 38.27,
+    "lag_by_speed": [
+     {
+      "speed": 3.3,
+      "lag_ms": 35.89
+     },
+     {
+      "speed": 37.5,
+      "lag_ms": 35.27
+     },
+     {
+      "speed": 50.0,
+      "lag_ms": 35.27
+     },
+     {
+      "speed": 75.0,
+      "lag_ms": 35.27
+     },
+     {
+      "speed": 112.5,
+      "lag_ms": 35.27
+     },
+     {
+      "speed": 150.0,
+      "lag_ms": 35.27
+     }
+    ],
+    "overshoot_um": 14.04,
+    "settle_ms": 325.0,
+    "vib_pct": 0.561,
+    "vib_hz": 11.35,
+    "peak_torque_pct": 45.0,
+    "rms_torque_pct": 21.3,
+    "friction_pct": 14.45,
+    "inertia_ratio": 8.013,
+    "inertia_se": 0.1084,
+    "inertia_ok": true
+   }
+  },
+  "gantry": {
+   "skew_um": 25.91,
+   "fight_pct": 21.33
+  },
+  "contour": null
+ },
+ "goals": [
+  {
+   "feed": 1500,
+   "name": "aluminium",
+   "um": 30
+  },
+  {
+   "feed": 6000,
+   "name": "wood, plastic",
+   "um": 100
+  }
+ ],
+ "noise": false,
+ "decision": {
+  "stage": "LEAD",
+  "title": "Y1 and Y2: P2.004 = 198, P2.006 = 32, P2.025 = 3.9, P2.049 = 3.9",
+  "reason": "Claude: Finding: The worst overshoot fell from 41-47 to 34 um on Y1 and from 34-38 to 27 um on Y2, the sides drift 45 instead of 65-87 um apart, and the stops now repeat well. But the usual stop after a long move overshoots more: about 20 um instead of about 10, and it comes back slowly within 0.4 s. Cause in the loop: Stage 2, the speed loop. It is stiffer but still slow, about 20 Hz. P2.000 = 40 is above P2.004 / 4 = 31, so the position loop is too fast for the speed loop, which gives overshoot. Other candidate: the integrator P2.006, because the return is slow; not separated yet. Why turn this: P2.004 rises by 60 % to a real bandwidth of about 31 Hz, then P2.000 = 40 fits below P2.004 / 4 = 49. P2.006 and the filters follow the bandwidth. This is the calculated step without its P2.000 = 49 and P2.089 = 59: the outer stages wait until the speed loop is finished, and only so its effect can be seen alone. P1.037 stays, 7.7 instead of 7.8 is within the scatter. What to see or hear afterwards: If right: the usual stop overshoots clearly less than 20 um and the lag stays at 35.3 ms. If the usual stop stays at 20 um or more, the integrator is the more likely cause. Sign of the limit: the weak line of Y1 near 77 Hz (now 0.15 %) grows by more than the gain, that is above 0.24 %, or a new hum, or ringing after the stop. Prediction: lag_y = 35.3, overshoot_y = 27.0, vib_y = 0.6. The fixed rules would: Y1 + Y2 P2.004 124 -> 148; Y1 + Y2 P2.006 26 -> 24; Y1 + Y2 P2.000 40 -> 37.",
+  "changes": {
+   "y1": {
+    "P2.004": [
+     124,
+     198
+    ],
+    "P2.006": [
+     26,
+     32
+    ],
+    "P2.025": [
+     4.8,
+     3.9
+    ],
+    "P2.049": [
+     4.8,
+     3.9
+    ]
+   },
+   "y2": {
+    "P2.004": [
+     124,
+     198
+    ],
+    "P2.006": [
+     26,
+     32
+    ],
+    "P2.025": [
+     4.8,
+     3.9
+    ],
+    "P2.049": [
+     4.8,
+     3.9
+    ]
+   }
+  },
+  "predict": {
+   "lag_y": 35.3,
+   "overshoot_y": 27.0,
+   "vib_y": 0.6
+  }
+ },
+ "approval": {
+  "by": "Operator, approved in Claude Code",
+  "at": "2026-12-28T10:01:33+01:00",
+  "text": "Y1 and Y2: P2.004 = 198, P2.006 = 32, P2.025 = 3.9, P2.049 = 3.9. Claude: Finding: The worst overshoot fell from 41-47 to 34 um on Y1 and from 34-38 to 27 um on Y2, the sides drift 45 instead of 65-87 um apart, and the stops now repeat well. But the usual stop after a long move overshoots more: about 20 um instead of about 10, and it comes back slowly within 0.4 s. Cause in the loop: Stage 2, the speed loop. It is stiffer but still slow, about 20 Hz. P2.000 = 40 is above P2.004 / 4 = 31, so the position loop is too fast for the speed loop, which gives overshoot. Other candidate: the integrator P2.006, because the return is slow; not separated yet. Why turn this: P2.004 rises by 60 % to a real bandwidth of about 31 Hz, then P2.000 = 40 fits below P2.004 / 4 = 49. P2.006 and the filters follow the bandwidth. This is the calculated step without its P2.000 = 49 and P2.089 = 59: the outer stages wait until the speed loop is finished, and only so its effect can be seen alone. P1.037 stays, 7.7 instead of 7.8 is within the scatter. What to see or hear afterwards: If right: the usual stop overshoots clearly less than 20 um and the lag stays at 35.3 ms. If the usual stop stays at 20 um or more, the integrator is the more likely cause. Sign of the limit: the weak line of Y1 near 77 Hz (now 0.15 %) grows by more than the gain, that is above 0.24 %, or a new hum, or ringing after the stop. Prediction: lag_y = 35.3, overshoot_y = 27.0, vib_y = 0.6. The fixed rules would: Y1 + Y2 P2.004 124 -> 148; Y1 + Y2 P2.006 26 -> 24; Y1 + Y2 P2.000 40 -> 37."
+ },
+ "plots": null,
+ "note": ""
+}
