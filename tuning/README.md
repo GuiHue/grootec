@@ -31,8 +31,8 @@ After changing scaling/homing/limits in `../grootec.ini`: `python3 gen.py`.
 ## How the per-axis configs work
 
 Only the tuned axis homes on its switch. The other joints stay **enabled and holding**, "home" in
-place at their current position and are pinned there by ±0.001 soft limits, so they cannot be
-commanded. Because of these limits they can't be jogged before homing either (only 0.002 mm): bring Z up and the
+place at their current position and are pinned there by ±1 mm soft limits, so they can hardly be
+commanded. Because of these limits they can't be jogged before homing either (only about 1 mm): bring Z up and the
 other axes into position with `../grootec-axes.ini` first. `tune-xy.ini` has no such trap, there Z homes to the top by itself.
 
 ## Measurement pins (per drive, `lcec.0.<x|y1|y2|z|a>-axis.`)
