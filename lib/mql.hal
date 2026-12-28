@@ -1,5 +1,5 @@
 # ---------- MQL (minimum quantity lubrication) ----------
-# Air valve, fluid valve and the peristaltic pump on the Beckhoff EL7031 stepper terminal (EtherCAT slave 7).
+# Air valve and the peristaltic pump on the Beckhoff EL7031 stepper terminal (EtherCAT slave 7).
 # All logic sits in components/mql.comp, this file only wires it. The Probe Basic side is lib/mql_postgui.hal.
 # Everything here works without the GUI: M7, M88 P<volume>, M9/M89.
 # Description, G-code words and commissioning steps: docs/MQL.md
@@ -32,9 +32,8 @@ net     emc-auto                    => mql.program-running
 net     mql-program-pause           mql.program-pause           => or.program-pause-mql.in1
 net     program-pause-key           => or.program-pause-mql.in0
 
-# ---------- valves (outputs are linked in lib/io.hal) ----------
+# ---------- air valve (the output is linked in lib/io.hal) ----------
 net     DO-CNC-mist                 <= mql.air-valve
-net     DO-CNC-flood                <= mql.fluid-valve
 
 # ---------- pump drive EL7031, velocity mode (pins are named in lib/ethercat-conf.xml) ----------
 net     mql-drive-ready             lcec.0.MQL.stm-ready        => mql.drive-ready

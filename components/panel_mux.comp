@@ -628,9 +628,16 @@ FUNCTION(_) {
     else if (axis < 0) SAY("choose an axis first\n");
     else FIRE(P_ZERO + axis);
   }
-  /* a tool can drop out: only after a long press. The locks are in lib/atc.hal. */
-  if (held[K_RELEASE] >= RELEASE_HOLD && held[K_RELEASE] < RELEASE_HOLD + 1.5 * dt && (!running || tool_change))
-    FIRE(P_RELEASE);
+  /* a tool can drop out: the real key acts at once, like the button at the Z axis, the key on the screen only
+     after a long press. The locks are in lib/atc.hal. */
+  {
+    int by_panel = rise[K_RELEASE] && phys[K_RELEASE] && phys_armed[K_RELEASE];
+    int by_screen = virt_held[K_RELEASE] >= RELEASE_HOLD && virt_held[K_RELEASE] < RELEASE_HOLD + 1.5 * dt;
+    if (by_panel || by_screen) {
+      if (!running || tool_change) FIRE(P_RELEASE);
+      else SAY("RELEASE TOOL ignored, a program or command is running\n");
+    }
+  }
 
   for (i = 1; i < KEYS; i++)
     if (rise[i] && no_function(i)) {
