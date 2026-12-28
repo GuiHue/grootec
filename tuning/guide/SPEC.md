@@ -207,6 +207,37 @@ At most 3 parameters per step (both filters count as one, P1.062 and feedforward
 Trouble: taken back, control run, the same values are refused from then on. A part ends with `done`, after 15 (X, Y) or 20 (xy) rounds or 4 recordings with trouble. xy ends with the values of the best clean recording that
 programs x and y confirm too, goal missed: GATE `goal`.
 
+### Rule version 2 (sessions created from Dec 28, 2026; `init` carries `"engine": 2`)
+
+Sessions with `"engine": 1` decide exactly as before; `replay` accepts both. Found in session xy-3, where Y made 7 runs without progress:
+
+- Overshoot before CHECK is judged against the **largest** value of the clean recordings so far plus repeat_contour_um, not against the smallest. Y2 scattered 18 to 33 µm with unchanged values;
+  measured against the best value, runs failed that had changed nothing for the worse.
+- Trouble that is overshoot alone sets no limit for P2.004 × (1 + P1.037). In xy-3 one such run limited the gain of Y to 742 while the drives stood at 848, so the speed loop could never be made stiffer.
+- When Claude's change is taken back, no control run follows: the values that apply again have a clean recording. The SET has no test run, the next proposal starts from them. (The fixed rules keep their control run.)
+- From the inside out, on a single axis (`lead["inner"]` = measured inertia ratio): P2.000 and P2.089 are not raised while P1.037 is further than 20 % of (1 + measured) from the measured value [5.6.2, 5.7.5.1];
+  P2.089 is not raised while P2.000 > P2.004 / 4 [5.6].
+
+### Large steps (event `lead` or `init` with `"steps": "large"`; `"small"` switches back; only the user decides)
+
+On a single axis (x, y, z, a), never in the common part XY. `lead["steps"]` = {"params", "gain"} then replaces the two limits of the table above, `engine.LARGE` the factors:
+
+| | per step | why |
+|---|---|---|
+| P2.004 × (1 + P1.037) | +60 % while the last recording was calm (vibration at most half of vib_pct) and the real bandwidth after the step stays below 65 % of speed_bw_target_hz; otherwise +25 % | 60 % is what the fixed rules have always taken per round (inertia_step). Real bandwidth = P2.004 / 2π × (1 + P1.037) / (1 + measured ratio) [5.6] |
+| 1 + P1.037 | up to × 3, only with a measured inertia, and never beyond measured + 20 % | with P2.004 lowered in the same step the product, and with it the loop, stays the same |
+| P2.004, P2.006, P2.000, filters | × 1.6 / ÷ 1.6 | they follow the speed loop by the rules of the manual |
+| P2.089 | × 2, at most 2 × P2.000 | outside the loops; its limits are overshoot and 2 × P2.000 [5.7.5.3] |
+| parameters per step | 6 | one knob with what follows it |
+
+The rules of the manual are judged with the old values converted to the new P1.037 (same product = same loop), so correcting P1.037 doesn't count as breaking P2.000 <= P2.004 / 4.
+`write_params.py` takes these steps only for a plan of a session whose ledger holds the choice, and then also limits the product to +60 % per call. By hand the writer stays at +25 %.
+
+`lead["calc"]` (`Run.calc`) is the next step by calculation, shown beside the proposal of the fixed rules; Claude may take, change or ignore it. Real gain up by the allowed factor towards speed_bw_target_hz;
+P1.037 = measured; P2.006 = max(present, bandwidth) [5.5.9.3]; filters 1000 / (8 bw); P2.000 = P2.004 / 4, not lowered on the way up; P2.089 only once P2.000 fits, then towards the lag that is wanted
+(session for one axis: its target; Y: the lag of X) by lag = 1000 / P2.089 + t0, t0 = mean of (lag − 1000 / P2.089) over the clean recordings of the axis (groot: 1.95 ms on X and Y), at most
+real P2.004 / 3.3 (the ratio X runs with, an estimate) and 2 × P2.000. With the Y values of Dec 28 (3.2 / 163 / 40 / 30, measured 7.6) that is 4 rounds: P2.004 127, 203, 253, 314 at P1.037 7.6.
+
 Order: SETUP, then BASELINE to SPEED for X alone, GATE `squared` (gantry squared by hand and checked against the reference square; asked once), the same for Y, then BASELINE xy and everything from POSITION on for both.
 
 1. SETUP. All required parameters of all three drives known. Fix first, in one step per item: P2.032 = 0 if it is not 0, 2 or 3 (the other modes change values while measuring); P2.047 digit X = 0 in mode 0;
