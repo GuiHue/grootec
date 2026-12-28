@@ -1,0 +1,31 @@
+{
+ "reason": "Y1 and Y2: P1.037 = 4.2. Claude: Finding: Y1 and Y2 overshoot by about 28 um at the stop and do not settle inside 10 um while they stand still. The measured load inertia ratio is 6.9 and 8.3, the drives are set to 3.2. Cause in the loop: The speed loop is too weak: with the inertia value too small, the drive gives only about half the torque it should for a speed error. Friction can then hold the axis beside its target. Friction itself is the other candidate. Why turn this: P1.037 comes first because every other gain is scaled by it. P2.004 would add the same stiffness but leave the wrong inertia in place, and P2.089 would make the axis faster on a loop that is still soft. 4.2 is the largest step allowed. What to see or hear afterwards: Less overshoot at the stop, about 23 um, and a smaller drift between Y1 and Y2; the lag stays near 35 ms. More overshoot, humming or a louder squeal of Y1 would show that this is wrong. Prediction: lag_y = 35.3, overshoot_y = 23.0, vib_y = 0.6. The fixed rules would: Y1 + Y2 P1.037 3.2 -> 5.7.",
+ "changes": [
+  "y1:P1.037=3.2:4.2",
+  "y2:P1.037=3.2:4.2"
+ ],
+ "session": "xy-3",
+ "decision": "14355d0af482a0f1ba48822616214a364b4122fcd2dd3e3eaff56ed1c55fb745",
+ "run": {
+  "program": "nc/guide_y.ngc",
+  "program_sha256": "0da4817014657e93a94a3a7e797d69c6e4be3e2bbfd45bab88d1673c3851b82a",
+  "axes": "Y1 + Y2. Before that X and Y move at 50 mm/s to X336 Y627",
+  "max_feed": "9000 mm/min",
+  "area_abs_mm": {
+   "x": [
+    326,
+    346
+   ],
+   "y": [
+    517,
+    737
+   ],
+   "z": [
+    -0.5,
+    0.5
+   ]
+  },
+  "before": "Table clear, no tool in the spindle, Z at the top. E-stop in hand",
+  "after": "After a complete recording X and Y move at 100 mm/s to X10 Y10, for this the range from 5 mm applies"
+ }
+}
