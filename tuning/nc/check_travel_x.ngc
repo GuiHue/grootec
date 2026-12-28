@@ -1,0 +1,69 @@
+( Travel test of X, program 21 "travel_x", version 1. About 5 minutes. )
+( LARGE RANGE: only after a clean play test, check_play.ngc. )
+( WHAT MOVES: first X to 336 and Y to 627 - the middle -, then only X between 40 and 630. Machine coordinates. )
+(             Never faster than 4500 mm/min. )
+( BEFORE: start run-xy.sh, Home All - Z goes up first -, check that Z is up. The whole table must be clear: )
+(         no workpiece, clamps or tools anywhere X and Y can reach. Hand on the E-stop. )
+( FIRST TIME: run it once at 10 to 20 % feed override without recording and watch it to the end. )
+( MEASURING: check/travel.py run x  in a second terminal, then this program at exactly 100 % feed override. )
+( Don't edit it: recordings only compare if the program is the same. A change needs a new version number below. )
+
+G17 G21 G40 G49 G61 G80 G90 G94
+M68 E0 Q0          ( segment 0 = not measured )
+M68 E2 Q1          ( program version )
+M68 E1 Q21         ( program number )
+
+F3000
+G53 G1 X336 Y627
+G53 G1 X40
+
+( --- loosen up over the whole travel, not measured --- )
+F4500
+#<n> = 0
+o100 while [#<n> LT 2]
+  G53 G1 X630
+  G53 G1 X40
+  #<n> = [#<n> + 1]
+o100 endwhile
+
+( --- 1: friction map, twice there and back over the whole travel --- )
+G4 P0.5
+M68 E0 Q1
+F1200
+#<n> = 0
+o110 while [#<n> LT 2]
+  G53 G1 X630
+  G4 P0.5
+  G53 G1 X40
+  G4 P0.5
+  #<n> = [#<n> + 1]
+o110 endwhile
+M68 E0 Q0
+
+( --- 11 .. 16: five slow swings of 4 mm at 6 places. 107 mm apart, so that the screw - 10 mm pitch - stands at another angle each time --- )
+#<k> = 1
+o120 while [#<k> LE 6]
+  #<a> = [-59 + 107 * #<k>]
+  F3000
+  G53 G1 X#<a>
+  G4 P0.5
+  M68 E0 Q[10 + #<k>]
+  F120
+  #<n> = 0
+  o130 while [#<n> LT 5]
+    G53 G1 X[#<a> + 4]
+    G53 G1 X#<a>
+    #<n> = [#<n> + 1]
+  o130 endwhile
+  G4 P0.5
+  M68 E0 Q0
+  #<k> = [#<k> + 1]
+o120 endwhile
+
+F3000
+G53 G1 X336
+G4 P0.5
+
+M68 E0 Q0          ( tells record.sh that the program is finished )
+M68 E1 Q0
+M2
