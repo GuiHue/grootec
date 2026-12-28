@@ -33,7 +33,7 @@ AXES = ("x", "y1", "y2")
 COLS = ["sample", "prog", "ver", "seg"] + [f"{a}_{c}" for a in AXES
                                            for c in ("pos_cmd", "pos_fb", "ferr_drive", "vel_rpm", "torque_pct")]
 SOLO = ("z", "a")                            # recorded alone
-PROGRAMS = {"x": 1, "y": 2, "xy": 3, "validate": 4, "x_large": 5, "y_large": 6, "z": 7, "z_large": 8, "a": 9, "a_large": 10, "play": 20}
+PROGRAMS = {"x": 1, "y": 2, "xy": 3, "validate": 4, "x_large": 5, "y_large": 6, "z": 7, "z_large": 8, "a": 9, "a_large": 10, "play": 20, "travel_x": 21, "travel_y": 22}
 VERSION = 2
 MS = 1e-3
 SUB = 4                                  # inner steps per ms
@@ -70,13 +70,15 @@ def default_plant():
     y = {"ratio": 5.5, "coulomb_pct": 3.2, "stribeck_pct": 0.3, "stribeck_mm_s": 1.0, "viscous_pct": 0.02,
          "presliding_mm": 0.006, "res_hz": 150.0, "res_zeta": 0.007, "res_mass": 0.36, "res_soft_pct": 40.0,
          "ripple_pct": 0.8, "torque_noise_pct": 0.25, "rumble_pct": 0.1, "run_spread": 0.02, "torque_limit_pct": 300.0,
-         "play_mm": 0.0, "motor_coulomb_pct": 0.0}
+         "play_mm": 0.0, "play_range": None, "motor_coulomb_pct": 0.0, "spots": []}
     x = {**y, "ratio": 36.9, "coulomb_pct": 11.8, "stribeck_pct": 1.5, "viscous_pct": 0.02, "res_hz": 187.0, "res_mass": 0.47, "rumble_pct": 0.4}
     return {
         "x": x,             # ratio = load / rotor inertia; viscous_pct per mm/s; res_mass = mass behind / in front of the spring;
                             # res_soft_pct = torque amplitude from which the damping of the resonance grows (else ringing
                             # would always end in the torque limit)
                             # play_mm = free travel between motor and load; motor_coulomb_pct = friction in front of it, which stays
+                            # play_range = [from, to]: the play is only there (mm, machine), fading out over 20 mm; None = everywhere
+                            # spots = [[at, width, pct], ...]: more friction in places (mm, mm, % rated torque), a bell curve
         "y1": y, "y2": dict(y),
         # everything about Z is assumed, the motor is taken to be the same as on X; gravity_pct = torque that only holds the spindle
         "z": {**y, "ratio": 24.0, "coulomb_pct": 8.0, "res_hz": 210.0, "gravity_pct": 25.0},
@@ -223,6 +225,29 @@ def _play(p):
         p.line(336.0, 627.0, 3000)
 
 
+def _travel(p, y_axis):
+    """nc/check_travel_x.ngc, check_travel_y.ngc"""
+    lo, hi, first, step, n = (40.0, 1210.0, 50.0, 187.0, 7) if y_axis else (40.0, 630.0, 50.0, 107.0, 6)
+
+    def swing(a, b, feed, n, dwell):
+        def go():
+            for _ in range(n):
+                for q in (b, a):
+                    p.line(*((336.0, q) if y_axis else (q, 627.0)), feed)
+                    p.dwell(dwell)
+        return go
+    at = (lambda q: (336.0, q)) if y_axis else (lambda q: (q, 627.0))
+    p.line(336.0, 627.0, 3000)
+    p.line(*at(lo), 3000)
+    swing(lo, hi, 4500, 2, 0)()
+    p.test(1, at(lo), swing(lo, hi, 1200, 2, 0.5), end=0)
+    for k in range(n):
+        c = first + step * k
+        p.test(11 + k, at(c - 2), swing(c - 2, c + 2, 120, 5, 0), approach=3000)
+    p.line(336.0, 627.0, 3000)
+    p.dwell(0.5)
+
+
 def _solo(p, a, b, mid, scan, vmax):
     """guide_z*.ngc, guide_a*.ngc; the axis is the first coordinate of the path."""
     way = 1 if b > a else -1
@@ -261,7 +286,7 @@ def trajectory(program):
     """(xy[n, 2], marks[n, 3] = prog, ver, seg)"""
     p = Path(acc=(ACC_SOLO[program[0]],) * 2) if program[0] in SOLO else Path()
     p.dwell(1.0)
-    p.prog, p.ver = PROGRAMS[program], 1 if program == "play" else VERSION
+    p.prog, p.ver = PROGRAMS[program], 1 if program == "play" or program.startswith("travel") else VERSION
     ends = {"x": (236.0, 436.0), "y": (527.0, 727.0), "x_large": (100.0, 570.0), "y_large": (200.0, 1050.0)}
     if program[0] == "z":
         _solo(p, -20.0, {"z": -90.0, "z_large": -180.0}[program], -55.0, 1200, 6000)
@@ -271,6 +296,8 @@ def trajectory(program):
         _single(p, program[0] == "y", *ends[program])
     elif program == "play":
         _play(p)
+    elif program.startswith("travel"):
+        _travel(p, program == "travel_y")
     elif program == "xy":
         p.line(336.0, 627.0, 3000)
         for seg in (110, 111, 120, 121, 112, *range(201, 211)):
@@ -358,7 +385,8 @@ def _axis(p, m, start, refs, dist, w_mm):
     visc = m["viscous_pct"] * TRATED / 100 * w_mm        # per rad/s
     vs2 = (m["stribeck_mm_s"] / w_mm) ** 2
     slide = w_mm / m["presliding_mm"]
-    gap, coul1, z1 = m["play_mm"] / 2 / w_mm, m["motor_coulomb_pct"] * TRATED / 100, 0.0
+    full_gap, where = m["play_mm"] / 2 / w_mm, m["play_range"]
+    gap, coul1, z1 = full_gap, m["motor_coulomb_pct"] * TRATED / 100, 0.0
     lim = m["torque_limit_pct"] * TRATED / 100
 
     js = JM * (1 + p["P1.037"])
@@ -378,6 +406,8 @@ def _axis(p, m, start, refs, dist, w_mm):
     ext = yield
     for block, d in zip(rows, dist):
         d -= ext
+        if where:
+            gap = full_gap * max(0.0, min(1.0, (min(p1 * w_mm - where[0], where[1] - p1 * w_mm)) / 20 + 1))
         for r, vf, tf in block:
             wf += a_sp * (w1 - wf)
             e = kpp * (r - p1) + vf - wf
@@ -436,6 +466,9 @@ def _disturbance(m, rng, pos, cmd_rev, fight):
     spec = np.fft.rfft(rng.standard_normal(n)) * ((f > 0.5) & (f < 6))
     rumble = np.fft.irfft(spec, n)
     a = 2 * np.pi * cmd_rev
+    moving = np.sign(np.gradient(pos))
+    for at, width, pct in m["spots"]:
+        fight = fight + moving * pct * np.exp(-0.5 * ((pos - at) / (width / 2)) ** 2)
     return (m["torque_noise_pct"] * rng.standard_normal(n) + m["rumble_pct"] * rumble / rumble.std()
             + m["ripple_pct"] * (np.sin(a + 0.7) + 0.4 * np.sin(2 * a)) + fight) * TRATED / 100
 
