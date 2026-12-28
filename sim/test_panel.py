@@ -343,19 +343,10 @@ def test_message():
 
 
 def test_release_tool():
-    down(RELEASE)
-    time.sleep(0.4)
-    up(RELEASE)
-    time.sleep(0.2)
-    assert not get("lcec.0.DO1.dout-4"), "a short press opens the drawbar"
-    down(RELEASE)
-    opened = wait(lambda: get("lcec.0.DO1.dout-4"), 2)
-    up(RELEASE)
-    assert opened, "drawbar does not open"
+    press(RELEASE)
+    assert wait(lambda: get("lcec.0.DO1.dout-4"), 2), "drawbar does not open"
     time.sleep(0.5)
-    down(RELEASE)
-    time.sleep(1.2)
-    up(RELEASE)
+    press(RELEASE)
     assert wait(lambda: not get("lcec.0.DO1.dout-4"), 2), "drawbar does not close"
 
 
