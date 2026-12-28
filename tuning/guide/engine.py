@@ -13,7 +13,9 @@ import copy
 import json
 import math
 
-ENGINE = 1                       # raise when a rule changes: `replay` of an older session then shows differences
+ENGINE = 2                       # raise when a rule changes. A session keeps the rules of the version in its `init`, so `replay` of an older one shows no difference
+ENGINES = (1, 2)                 # 2 (Dec 28, 2026): overshoot is judged against the scatter seen so far, not against the best value; Claude's change that
+#                                  is taken back needs no control run; overshoot alone doesn't limit the speed gain. Reason: session xy-3, see SPEC.md
 PROGRAM_VERSION = 2              # version of nc/guide_*.ngc the rules were written for
 DRIVES = ("x", "y1", "y2")
 GROUPS = {"x": ("x",), "y": ("y1", "y2")}
@@ -97,6 +99,22 @@ LEAD = {
     "rounds": {"x": 15, "y": 15, "xy": 20, "z": 15, "a": 15},
     "trouble": 4,                # recordings with trouble per part, then it ends with the best clean values
 }
+# Large steps (event `lead` with "steps": "large"), on a single axis only; the common part XY keeps LEAD. The speed loop is treated as ONE knob,
+# the real gain P2.004 * (1 + P1.037), and everything else follows it by the rules of the manual, so more values may change at once.
+# "gain" 1.6 is what the fixed rules have always taken per round (limits.json, inertia_step). It holds while the recording before was calm
+# (vibration at most "calm" * vib_pct) and the result stays below "fine" * speed_bw_target_hz of real bandwidth; else LEAD["gain"].
+# P1.037 may go straight to the measured value: with P2.004 lowered in the same step the machine sees the same gain. P2.089 is outside the
+# loop (it shapes the command), its limits are 2 x P2.000 and overshoot, so it may double.
+LARGE = {
+    "up": {"P1.037": 3.0, "P2.004": 1.6, "P2.006": 1.6, "P2.000": 1.6, "P2.089": 2.0, "P2.025": 1.6, "P2.049": 1.6, "P2.026": 1.6},
+    "down": 1.6,
+    "gain": 1.6,
+    "params": 6,
+    "fine": 0.65,
+    "calm": 0.5,
+    "crg": 3.3,                  # calc() only: P2.089 at most real P2.004 / this, the ratio X runs with cleanly (295 / 90, overshoot 0.5 um)
+}
+STEPS = ("small", "large")
 LEAD_AXIS = ("P1.037", "P2.004", "P2.006", "P2.025", "P2.049", "P2.000", "P2.089")
 SAME = ("P2.002", "P2.091", "P2.092")                 # the same on all drives, or the contour is distorted [5.8.3]
 MODES = ("2dof", "feedforward")
@@ -246,6 +264,15 @@ def check_goal(um, feed):
         raise StateError("The goal must be between 1 and 1000 µm.")
 
 
+def steps_of(ev):
+    """{"steps": ...} if this `init` or `lead` event chooses the size of Claude's steps. Events without it change nothing: older sessions decide as before."""
+    if ev.get("steps") is None:
+        return {}
+    if ev["steps"] not in STEPS:
+        raise StateError(f"Steps are {' or '.join(STEPS)}.")
+    return {"steps": ev["steps"]}
+
+
 def apply(state, ev, n):
     """state after event number n (1 = first). Doesn't change the state it gets."""
     t = ev.get("type")
@@ -258,11 +285,14 @@ def apply(state, ev, n):
             raise StateError(f"There is no session for the axis '{ev['axis']}' alone.")
         if ev.get("axis") in ABSENT and ev.get("mode") != "feedforward":
             raise StateError(f"The drive of {NAME[ev['axis']]} has no 2DOF. The session needs the mode feedforward.")
+        steps_of(ev)
+        if ev.get("engine") not in ENGINES:
+            raise StateError(f"This session was made with rule version {ev.get('engine')}, known are {', '.join(map(str, ENGINES))}.")
         want = ev.get("lag")
         if want is not None and (isinstance(want, bool) or not isinstance(want, (int, float)) or not 1 <= want <= 100):
             raise StateError("The wanted lag must be between 1 and 100 ms.")
         return {"lag": want, "engine": ev["engine"], "mode": ev.get("mode", "2dof"), "limits": copy.deepcopy(ev["limits"]), "goals": copy.deepcopy(ev["limits"]["goals"]),
-                "params": {d: {} for d in (MEMBERS[ev["axis"]] if ev.get("axis") else DRIVES)}, "log": [{"k": "lead", "n": n, "on": True}] if ev.get("lead") == "claude" else [], "n": n}
+                "params": {d: {} for d in (MEMBERS[ev["axis"]] if ev.get("axis") else DRIVES)}, "log": [{"k": "lead", "n": n, "on": True} | steps_of(ev)] if ev.get("lead") == "claude" else [], "n": n}
     s = {**state, "log": list(state["log"]), "n": n}
     log = s["log"]
     if t == "params":
@@ -323,7 +353,7 @@ def apply(state, ev, n):
     elif t == "lead":
         if ev.get("who") not in ("claude", "rules"):
             raise StateError("Only 'claude' or 'rules' can lead.")
-        log.append({"k": "lead", "n": n, "on": ev["who"] == "claude"})
+        log.append({"k": "lead", "n": n, "on": ev["who"] == "claude"} | steps_of(ev))
     elif t == "propose":
         if not str(ev.get("reason") or "").strip():
             raise StateError("A proposal needs a reason.")
@@ -462,6 +492,7 @@ def check_proposal(lead, ev):
         if bool(ev["two_dof"]) == lead["two_dof"]:
             return ["2DOF is already set like that."]
         return [] if lead["base"]["x"]["P2.000"] == lead["base"]["y"]["P2.000"] else ["P2.000 must be equal on all axes before that [5.8.3]."]
+    c = lead.get("steps") or LEAD
     bad, new = [], {g: {**lead["base"][g], **ev["set"].get(g, {})} for g in lead["base"]}
     changed = {(g, p) for g, c in ev["set"].items() for p, v in c.items() if v != lead["base"][g][p]}
     if not changed:
@@ -472,17 +503,27 @@ def check_proposal(lead, ev):
             bad.append(f"{p} of {NAME[g]} is not released in this part.")
         elif not r[0] <= new[g][p] <= r[1]:
             bad.append(f"{NAME[g]} {p} = {show(p, new[g][p])}: in this step only {show(p, r[0])} to {show(p, r[1])}.")
-    if len({p if p in SAME else (g, "filter" if p in ("P2.025", "P2.049") else p) for g, p in changed}) > LEAD["params"]:
-        bad.append(f"At most {LEAD['params']} parameters per step, otherwise nobody can tell what had the effect.")
+    if len({p if p in SAME else (g, "filter" if p in ("P2.025", "P2.049") else p) for g, p in changed}) > c["params"]:
+        bad.append(f"At most {c['params']} parameters per step, otherwise nobody can tell what had the effect.")
     for g in new:
         old = lead["base"][g]
         gain = new[g]["P2.004"] * (1 + new[g]["P1.037"]) / (old["P2.004"] * (1 + old["P1.037"]))
-        if gain > LEAD["gain"] * (1 + 1e-9):
-            bad.append(f"{NAME[g]}: P2.004 × (1 + P1.037) rises by {de(100 * gain - 100, 0)} %, allowed are {de(100 * LEAD['gain'] - 100, 0)} %.")
+        if gain > c["gain"] * (1 + 1e-9):
+            bad.append(f"{NAME[g]}: P2.004 × (1 + P1.037) rises by {de(100 * gain - 100, 0)} %, allowed are {de(100 * c['gain'] - 100, 0)} %.")
         if gain > 1 and new[g]["P2.004"] * (1 + new[g]["P1.037"]) > lead["gain_max"][g]:
             bad.append(f"{NAME[g]}: according to the measurements so far, P2.004 × (1 + P1.037) may be at most {de(lead['gain_max'][g], 0)}.")
+        if lead.get("steps"):      # judge the old values at the new inertia value: (P1.037, P2.004) with the same product are the same loop
+            old = {**old, "P2.004": old["P2.004"] * (1 + old["P1.037"]) / (1 + new[g]["P1.037"])}
         had = broken_rules(old, lead["two_dof"])
         bad += [f"{NAME[g]}: {text}" for rule, (far, text) in broken_rules(new[g], lead["two_dof"]).items() if far > had.get(rule, (1, ""))[0] + 1e-9]
+    for g, m in (lead.get("inner") or {}).items():       # from the inside out: speed loop, then position loop, then command response
+        old, n = lead["base"][g], new[g]
+        if (n["P2.000"] > old["P2.000"] or n.get("P2.089", 0) > old.get("P2.089", 0)) and m is not None and abs(n["P1.037"] - m) > LEAD["inertia"] * (1 + m):
+            bad.append(f"{NAME[g]}: the speed loop comes first. P1.037 = {show('P1.037', n['P1.037'])} is too far from the measured inertia {de(m)}; "
+                       "until it fits, P2.000 and P2.089 are not raised [5.6.2, 5.7.5.1].")
+        if n.get("P2.089", 0) > old.get("P2.089", 0) and n["P2.000"] > n["P2.004"] / 4 + 1e-9:
+            bad.append(f"{NAME[g]}: the position loop comes before the command response. P2.000 = {n['P2.000']} is more than P2.004 / 4 = "
+                       f"{down(n['P2.004'] / 4)}; until that fits, P2.089 is not raised [5.6].")
     if len(new) == 2:
         bad += [f"{p} must be equal on all axes [5.8.3]." for p in SAME + (() if lead["two_dof"] else ("P2.000", *FF_ONLY)) if new["x"].get(p) != new["y"].get(p)]
     if new in lead["failed"]:
@@ -580,6 +621,7 @@ def make_step(stage, kind, title, reason, set=None, record=None, checks=(), gate
 class Run:
     def __init__(self, state):
         self.L = state["limits"]
+        self.v2 = state["engine"] >= 2
         self.drives = tuple(state["params"])
         self.groups = {g: on for g, on in MEMBERS.items() if on[0] in self.drives}
         self.solo = self.drives[0] if self.drives[0] in SOLO else None        # a session for this axis alone
@@ -592,7 +634,7 @@ class Run:
         self.given = {d: set() for d in self.drives}
         self.caps = {g: {} for g in self.groups}           # values that caused trouble; survive a restart
         self.timeline = []
-        self.jl_noted = self.squared = self.bearing = self.lead = False
+        self.jl_noted = self.squared = self.bearing = self.lead = self.large = False
         self.verdicts = []                       # what Claude predicted and what came out
         self.ana = None                          # newest System Analysis of X with the loop values it was made with
         self.reset()
@@ -617,6 +659,10 @@ class Run:
         if e["k"] == "lead":
             self.lead = e["on"]
             self.note("From here on Claude chooses the values." if self.lead else "From here on the fixed rules choose the values.")
+            if "steps" in e:
+                self.large = e["steps"] == "large"
+                self.note("On a single axis Claude may take large steps: the speed loop as one knob, P1.037 straight to the measured value."
+                          if self.large else "Claude takes small steps again.")
         if e["k"] == "analysis":
             self.ana = {"loop": self.loop(), "v": e["values"], "gain": self.v("x", "P2.004") * (1 + self.v("x", "P1.037"))}
             self.timeline.append({"type": "analysis", "stage": "LEAD" if callable(step) else step["stage"], "n": e["n"], "drive": e["drive"], "values": e["values"],
@@ -757,7 +803,7 @@ class Run:
         if stage == "BASELINE":
             return {d: math.inf for d in self.drives}
         seen = [r["m"]["axes"] for r in self.recs if r["program"] == program and not r["trouble"]]
-        return {d: min(a[d]["overshoot_um"] for a in seen) + self.L["repeat_contour_um"] for d in self.drives
+        return {d: (max if self.v2 else min)(a[d]["overshoot_um"] for a in seen) + self.L["repeat_contour_um"] for d in self.drives
                 if seen and (seen[0].get(d) or {}).get("overshoot_um") is not None}
 
     def clean(self, program, strict=False):
@@ -1526,6 +1572,9 @@ class Run:
     def lead_range(self, g, part):
         """{param: [low, high]} for the next step of this group."""
         L, b, c, out = LEAD, self.cur[self.groups[g][0]], self.caps[g], {}
+        if self.large and part != "xy":
+            L = {**LEAD, "down": LARGE["down"],
+                 "up": LARGE["up"] if self.measured_inertia(g) is not None else {**LARGE["up"], "P1.037": LEAD["up"]["P1.037"]}}
         names = LEAD_AXIS + (("P1.062",) if part == "xy" else ())
         if part == "xy":
             names += ("P2.091", "P2.092") if self.two_dof() else ("P2.002", "P2.026")
@@ -1564,6 +1613,57 @@ class Run:
         ax = [self.last(g)["m"]["axes"][d] for d in self.groups[g]]
         return sum(a["inertia_ratio"] for a in ax) / len(ax) if all(a.get("inertia_ok") for a in ax) else None
 
+    def gain_step(self, g):
+        """Largest factor for P2.004 * (1 + P1.037) in a large step: LARGE["gain"] while the last recording was calm and the real
+        bandwidth stays in the lower part of the way, else the small one."""
+        now, m = self.clean(g)[-1]["m"]["axes"], self.measured_inertia(g)
+        if any(now[d]["vib_pct"] > LARGE["calm"] * self.L["vib_pct"] for d in self.groups[g]):
+            return LEAD["gain"]
+        fine = LARGE["fine"] * 2 * math.pi * self.L["speed_bw_target_hz"] * (1 + (self.v(g, "P1.037") if m is None else m))
+        return round(max(LEAD["gain"], min(LARGE["gain"], fine / (self.v(g, "P2.004") * (1 + self.v(g, "P1.037"))))), 4)
+
+    def dead_time(self, g):
+        """ms the lag has on top of 1000 / P2.089 with 2DOF, mean over the clean recordings of this axis; None if unknown.
+        On groot X and Y both show 1.95 ms at every P2.089 tried (30, 75, 90)."""
+        d = self.groups[g][0]
+        t = [lag(r["m"], g) - 1000 / r["values"][d]["P2.089"] for r in self.recs
+             if r["program"] == g and not r["trouble"] and r["m"]["axes"] and r["values"][d]["P2.094"] & TWO_DOF]
+        return sum(t) / len(t) if t else None
+
+    def calc(self, g, rng, gain):
+        """The next step by calculation. One knob, the real gain P2.004 * (1 + P1.037), goes up by `gain` towards speed_bw_target_hz; the rest
+        follows: P1.037 = measured, P2.006 = bandwidth [5.5.9.3], filters 1000 / (8 bw) [5.7.2], P2.000 = P2.004 / kvp_kpp_ratio [5.6], and
+        P2.089 from the lag that is wanted (a session for one axis: its target; Y: the lag of X), as far as 2 * P2.000 and LARGE["crg"] allow,
+        and only once P2.000 fits the speed loop. P2.000 is not lowered on the way up: on Y that made the stop worse (xy-3, recording 37).
+        Returns {"set", "predict", "bw": [real bandwidth now, then]}; Claude may take it, change it or ignore it."""
+        v, m, unit = {p: self.v(g, p) for p in rng if p in LEAD_AXIS}, self.measured_inertia(g), lambda p: 0.1 if PARAMS[p][2] == "dec" else 1
+        clip = lambda p, x: min(max(x, rng[p][0]), rng[p][1])
+        j = v["P1.037"] if m is None else clip("P1.037", half_up(m * 10) / 10)
+        true, real = 1 + (v["P1.037"] if m is None else m), v["P2.004"] * (1 + v["P1.037"])
+        want = min(real * gain, 2 * math.pi * self.L["speed_bw_target_hz"] * true, self.gain_cap(g), self.gm_cap(g))
+        kvp = clip("P2.004", int(want / (1 + j) + 1e-9))
+        while kvp * (1 + j) > real * gain and j > v["P1.037"] and j - 0.1 >= rng["P1.037"][0] - 1e-9:      # P2.004 can't fall far enough in one step
+            j = half_up((j - 0.1) * 10) / 10
+        b = bw(kvp)
+        new = {"P1.037": j, "P2.004": kvp, "P2.006": clip("P2.006", min(max(v["P2.006"], half_up(b)), down(1.5 * b))),
+               **{p: clip(p, x) for p, x in self.filters(kvp, v).items()}}
+        quarter = max(1, down(kvp / self.L["kvp_kpp_ratio"]))
+        new["P2.000"] = clip("P2.000", quarter if want < real else max(v["P2.000"], quarter))      # never softer while the speed loop gets stiffer
+        t0, out = self.dead_time(g), {}
+        if "P2.089" in rng:
+            x = self.last("x") if g == "y" and "x" in self.groups and any(r["program"] == "x" and r["m"]["axes"] for r in self.recs) else None
+            goal = self.target or (lag(x["m"], "x") if x and x["values"]["x"] == self.cur["x"] else None)
+            crg = 1000 / (goal - t0) if goal and t0 is not None and goal - t0 > 1 else self.v("x", "P2.089") if g == "y" and "x" in self.groups else v["P2.089"]
+            stiff = kvp * (1 + j) / true                  # P2.004 as it would read with the right inertia value
+            if new["P2.000"] > stiff / self.L["kvp_kpp_ratio"] + 1e-9:      # the position loop is still too sharp for the speed loop: a sharper command only adds overshoot
+                crg = v["P2.089"]
+            crg = max(min(half_up(crg), down(stiff / LARGE["crg"])), min(v["P2.089"], half_up(crg)))
+            new["P2.089"] = clip("P2.089", min(crg, max(1, down(self.L["p2089_kpp_max"] * new["P2.000"]))))
+            if t0 is not None:
+                out = {f"lag_{g}": half_up(10 * (1000 / new["P2.089"] + t0)) / 10}
+        return {"set": {g: {p: x for p, x in new.items() if x != v[p]}}, "predict": out,
+                "bw": [half_up(10 * bw(real / true)) / 10, half_up(10 * bw(kvp * (1 + j) / true)) / 10]}
+
     def rule_proposal(self, part):
         """What the fixed rules would do now: they run on a copy up to their first request."""
         c = copy.copy(self)
@@ -1601,6 +1701,13 @@ class Run:
                 "gain_max": {g: min(self.gain_cap(g), self.gm_cap(g), 1e9) for g in groups},
                 "proven": [r["n"] for r in proven], "failed": [{g: {p: f[self.groups[g][0]][p] for p in names} for g in groups} for f in failed],
                 "rule": self.rule_proposal(part), "open": open_}
+        if self.v2 and part != "xy":
+            lead["inner"] = {part: None if (m := self.measured_inertia(part)) is None else half_up(m * 100) / 100}
+        if self.large and part != "xy":
+            lead["steps"] = {"params": LARGE["params"], "gain": self.gain_step(part)}
+            calc = self.calc(part, lead["range"][part], lead["steps"]["gain"])
+            if calc["set"][part] and not check_proposal(lead, calc):
+                lead["calc"] = calc
         if self.target:
             lead["lag"] = self.target
         text = f"Round {rounds + 1} of at most {LEAD['rounds'][part]}. "
@@ -1675,9 +1782,14 @@ class Run:
                 a, b = old[self.groups[g][0]], self.cur[self.groups[g][0]]
                 raised = [p for p in b if p in LEAD["up"] | LEAD["add"] and b[p] > a[p]]
                 if b["P2.004"] * (1 + b["P1.037"]) > a["P2.004"] * (1 + a["P1.037"]):
-                    self.cap(g, "gain", b["P2.004"] * (1 + b["P1.037"]))
+                    if not (self.v2 and all("overshoot" in t for t in r["trouble"])):      # overshoot is no sign of a loop near its limit
+                        self.cap(g, "gain", b["P2.004"] * (1 + b["P1.037"]))
                 elif len(raised) == 1 and raised[0] in ("P2.000", "P2.089", "P1.062", "P2.002"):
                     self.cap(g, raised[0], b[raised[0]])
+            if self.v2:        # the old values have a clean recording already: running them again shows nothing new and costs a round
+                self.set(s, "Take Claude's change back", "; ".join(r["trouble"]) + f" (recording {r['n']}). The last clean values apply again. "
+                         "They were recorded before, so no control run follows; the next proposal starts from them.", old)
+                continue
             self.set(s, "Take Claude's change back", "; ".join(r["trouble"]) + f" (recording {r['n']}). The last clean values apply again.",
                      old, then=part)
             v = self.record(s, part, "Check after taking back", "Checks whether the trouble is gone.")

@@ -19,6 +19,7 @@
                                                  Claude's next values with the explanation for the user, refused beyond the limits per step
     guide/tune.py propose --back 23 | --done   (each with --reason)     --two-dof on|off   (explained like values)
     guide/tune.py lead claude|rules              who picks the values from the next part on (new sessions: claude)
+    guide/tune.py lead claude --steps large      the user's decision: larger steps on a single axis, with a calculated proposal (small = back)
     guide/tune.py plan                           write the plan file for the next step and show the command that needs the user's yes
     guide/tune.py step PLAN.json --write         after that yes: values into the drives, wait for homing, record and evaluate
                                                  the ONE test run that the user starts
@@ -337,12 +338,21 @@ def rule_text(rule):
 def lead_text(lead):
     rows = [(NAME[g], p, show(p, lead["base"][g][p]), f"{show(p, lo)} to {show(p, hi)}", PARAMS[p][3])
             for g, c in lead["range"].items() for p, (lo, hi) in c.items()]
-    c = engine.LEAD
+    c = lead.get("steps") or engine.LEAD
+    calc = []
+    if lead.get("calc"):
+        k, g = lead["calc"], lead["part"]
+        calc = [f"Calculated next step (real speed bandwidth {de(k['bw'][0])} -> {de(k['bw'][1])} Hz): "
+                + ", ".join(f"{p} {show(p, lead['base'][g][p])} -> {show(p, v)}" for p, v in k["set"][g].items())
+                + "".join(f"; expected {n} = {de(v)} ms" for n, v in k["predict"].items()) + ".",
+                "  The speed loop is one knob here, the other values follow it by the rules of the manual. Take it, change it or ignore it:",
+                f"     guide/tune.py propose {' '.join(f'{g}:{p}={show(p, v)}' for p, v in k['set'][g].items())}"
+                + "".join(f" --predict {n}={v:g}" for n, v in k["predict"].items()) + " --see ... --cause ... --why ... --after ...", ""]
     return ["Allowed in this step:", ""] + table(rows, ("Axis", "Parameter", "now", "allowed", "Meaning")) + [
         "", f"At most {c['params']} parameters per step (P2.025 and P2.049 count as one). P2.004 × (1 + P1.037) rises by at most {de(100 * c['gain'] - 100, 0)} %"
         + "".join(f", {NAME[g]} to at most {de(v, 0)}" for g, v in lead["gain_max"].items() if v < 1e8) + ".",
         f"Clean recordings to go back to: {', '.join(map(str, lead['proven']))}. Trouble still allowed: {lead['trouble_left']}.", "",
-        "The fixed rules would: " + rule_text(lead["rule"]), "  Reason: " + lead["rule"]["reason"], "",
+        *calc, "The fixed rules would: " + rule_text(lead["rule"]), "  Reason: " + lead["rule"]["reason"], "",
         f"     guide/tune.py propose {(g := next(iter(lead['base'])))}:P2.004=... --predict lag_{g}=... --see \"finding\" --cause \"cause\" --why \"why this parameter\" --after \"what to see or hear afterwards\"",
         f"     Predictions: {', '.join(engine.predictable(lead['base']))} (ms, {engine.UM.get(next(iter(lead["base"])), "µm")}, %{', % of the goal' if 'x' in lead['base'] else ''})",
         "     guide/tune.py propose --back <recording> | --done, each with --reason" + ("" if lead["part"] != "xy" else ", or --two-dof on|off, explained like values"), ""]
@@ -451,7 +461,7 @@ def cmd_new(o):
     (s.dir / "metrics").mkdir(parents=True)
     if not (SESSIONS / ".gitignore").exists():
         write_file(SESSIONS / ".gitignore", IGNORE)
-    _, t = s.append([], {"type": "init", "engine": engine.ENGINE, "limits": limits, **({} if o.rules else {"lead": "claude"}),
+    _, t = s.append([], {"type": "init", "engine": engine.ENGINE, "limits": limits, **({} if o.rules else {"lead": "claude"} | ({"steps": o.steps} if o.steps else {})),
                          **({"mode": o.mode} if o.mode != "2dof" else {}),
                          **({"axis": o.axis} if o.axis else {}), **({"lag": o.lag} if o.lag else {}), **({"motor": motor} if motor else {})})
     write_file(SESSIONS / ".current", o.name + "\n")
@@ -923,7 +933,11 @@ def cmd_approve(o):
 
 
 def cmd_lead(o):
-    return simple({"type": "lead", "who": o.who}, "From the next part on " + ("Claude chooses the values." if o.who == "claude" else "the script chooses the values by fixed rules."))
+    if o.steps and o.who != "claude":
+        raise Refused("--steps belongs to 'lead claude': the fixed rules have their own steps.")
+    return simple({"type": "lead", "who": o.who} | ({"steps": o.steps} if o.steps else {}),
+                  "From the next part on " + ("Claude chooses the values." if o.who == "claude" else "the script chooses the values by fixed rules.")
+                  + ({"large": " On a single axis it may take large steps, from the next proposal on.", "small": " It takes small steps again."}.get(o.steps, "")))
 
 
 def cmd_propose(o):
@@ -985,7 +999,7 @@ def cmd_replay(o):
     for ev in evs:
         n = ev["n"]
         if state is None:
-            if ev.get("engine") != engine.ENGINE:
+            if ev.get("engine") not in engine.ENGINES:
                 bad.append(f"The session was made with rule version {ev.get('engine')}, now {engine.ENGINE} applies.")
         else:
             if "asked" not in ev:                     # until Dec 23, 2026 the hash covered the German wording as well
@@ -1050,6 +1064,7 @@ def main(argv=None):
     c.add_argument("--lag", type=float, metavar="MS", help="with --axis: the lag X and Y have, so that surfaces fit")
     c.add_argument("--motor", metavar="NM:KGM2", help="with --axis: rated torque and rotor inertia (with brake) from the data sheet; without it the inertia ratio isn't measured")
     c.add_argument("--rules", action="store_true", help="the fixed rules choose the values, not Claude")
+    c.add_argument("--steps", choices=engine.STEPS, help="large: on a single axis Claude may change the speed loop as one knob in steps of up to 60 %")
     add("use", cmd_use).add_argument("name")
     add("status", cmd_status)
     add("next", cmd_next)
@@ -1075,7 +1090,9 @@ def main(argv=None):
     c = add("approve", cmd_approve)
     c.add_argument("gate")
     c.add_argument("choice")
-    add("lead", cmd_lead).add_argument("who", choices=["claude", "rules"])
+    c = add("lead", cmd_lead)
+    c.add_argument("who", choices=["claude", "rules"])
+    c.add_argument("--steps", choices=engine.STEPS, help="with claude: size of its steps on a single axis; only the user decides this")
     c = add("propose", cmd_propose)
     c.add_argument("values", nargs="*", metavar="x:P2.004=250")
     c.add_argument("--predict", nargs="+", metavar="lag_x=14")

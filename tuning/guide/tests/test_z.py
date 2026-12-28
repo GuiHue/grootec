@@ -110,7 +110,7 @@ class Z(Solo):
         self.assertEqual(self.follow()["kind"], "PROPOSE")
         self.assertEqual(self.p["P2.089"], 66)
         # a proposal that ends in trouble is taken back
-        self.cli("propose", "z:P2.006=30", "--predict", "lag_z=13", *WHY)
+        self.cli("propose", "z:P2.006=44", "--predict", "lag_z=13", *WHY)
         s = self.follow(("RECORD",))
         self.cli("abort", "--reason", "noise")
         self.assertEqual(self.follow()["kind"], "PROPOSE")
