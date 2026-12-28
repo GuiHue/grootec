@@ -89,6 +89,25 @@ check/travel.py run x                                 # nur X (oder: y)
 
 `check/travel.py show` rechnet den letzten Test neu aus, `check/travel.py send` holt das Senden nach.
 
+## Raster: Fehlerkarten über den ganzen Tisch
+
+```
+check/grid.py run --note "nach dem XY-Tuning"         # LinuxCNC läuft mit ./run-xy.sh, X etwa 10 und Y etwa 13 Minuten
+check/grid.py run y                                   # nur Y (oder: x)
+```
+
+**Fährt fast den ganzen Tisch mit bis zu 9 m/min: X 40 bis 630, Y 40 bis 1210.** Erst nach einem sauberen großen Lauf mit denselben Antriebswerten.
+Beim ersten Mal `nc/check_grid_x.ngc` und `nc/check_grid_y.ngc` ohne Aufnahme mit 10 bis 20 % Vorschub zusehen.
+
+- X fährt auf 7 Linien (Y 40, 235, ... 1210), Y auf 5 Linien (X 40, 187,5, ... 630), je einmal hin und zurück mit 2250, 4500, 6750 und 9000 mm/min.
+  Das sind die Vorschübe des großen Laufs.
+- Der große Lauf misst jede Achse nur auf einer Linie. Das Raster zeigt, ob sich Y anders verhält, wenn die Spindel links oder rechts steht.
+- Auf der Maschine wird nur geprüft, ob die Aufnahme vollständig ist, dazu Nachlauf und größtes Moment je Linie. Die Karten rechnet toolcrib (*Axes*, *Error maps*).
+- Jeder Vorschub fährt jede Linie nur einmal hin und zurück. Wie stark die Messung streut, zeigt deshalb erst ein zweites Raster.
+- Gemessen wird nur am Motor: keine Geradheit, keine Winkligkeit, kein Steigungsfehler der Spindeln.
+
+`check/grid.py send` holt das Senden nach.
+
 ## Ohne Netz
 
 Jeder Check liegt in `check/runs/`. Ist toolcrib nicht erreichbar, bleibt er dort, und `check/check.py send` liefert ihn nach.
@@ -96,5 +115,5 @@ Jeder Check liegt in `check/runs/`. Ist toolcrib nicht erreichbar, bleibt er dor
 ## Stand
 
 Mit simulierten Aufnahmen und einem echten toolcrib getestet, noch nicht in LinuxCNC und nicht an der Maschine.
-Der Streckentest nur mit simulierten Aufnahmen.
+Streckentest und Raster nur mit simulierten Aufnahmen.
 Tests: `python3 -m unittest discover -s check/tests` (etwa 4 Minuten).

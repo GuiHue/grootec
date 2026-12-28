@@ -33,7 +33,7 @@ AXES = ("x", "y1", "y2")
 COLS = ["sample", "prog", "ver", "seg"] + [f"{a}_{c}" for a in AXES
                                            for c in ("pos_cmd", "pos_fb", "ferr_drive", "vel_rpm", "torque_pct")]
 SOLO = ("z", "a")                            # recorded alone
-PROGRAMS = {"x": 1, "y": 2, "xy": 3, "validate": 4, "x_large": 5, "y_large": 6, "z": 7, "z_large": 8, "a": 9, "a_large": 10, "play": 20, "travel_x": 21, "travel_y": 22}
+PROGRAMS = {"x": 1, "y": 2, "xy": 3, "validate": 4, "x_large": 5, "y_large": 6, "z": 7, "z_large": 8, "a": 9, "a_large": 10, "play": 20, "travel_x": 21, "travel_y": 22, "grid_x": 23, "grid_y": 24}
 VERSION = 2
 MS = 1e-3
 SUB = 4                                  # inner steps per ms
@@ -248,6 +248,32 @@ def _travel(p, y_axis):
     p.dwell(0.5)
 
 
+def _grid(p, y_axis):
+    """nc/check_grid_x.ngc, check_grid_y.ngc"""
+    lo, hi, lines = (40.0, 1210.0, [40 + 147.5 * i for i in range(5)]) if y_axis else (40.0, 630.0, [40.0 + 195 * i for i in range(7)])
+
+    def at(q, line):
+        return (line, q) if y_axis else (q, line)
+
+    def there_and_back(line, feed):
+        def go():
+            for q in (hi, lo):
+                p.line(*at(q, line), feed)
+                p.dwell(0.5)
+        return go
+    mid = 336.0 if y_axis else 627.0
+    p.line(336.0, 627.0, 3000)
+    p.line(*at(lo, mid), 3000)
+    for _ in range(2):
+        p.line(*at(hi, mid), 4500)
+        p.line(*at(lo, mid), 4500)
+    for i, line in enumerate(lines, 1):
+        for k in (1, 2, 3, 4):
+            p.test(10 * i + k, at(lo, line), there_and_back(line, 2250 * k), approach=3000, end=0)
+    p.line(336.0, 627.0, 3000)
+    p.dwell(0.5)
+
+
 def _solo(p, a, b, mid, scan, vmax):
     """guide_z*.ngc, guide_a*.ngc; the axis is the first coordinate of the path."""
     way = 1 if b > a else -1
@@ -286,7 +312,7 @@ def trajectory(program):
     """(xy[n, 2], marks[n, 3] = prog, ver, seg)"""
     p = Path(acc=(ACC_SOLO[program[0]],) * 2) if program[0] in SOLO else Path()
     p.dwell(1.0)
-    p.prog, p.ver = PROGRAMS[program], 1 if program == "play" or program.startswith("travel") else VERSION
+    p.prog, p.ver = PROGRAMS[program], 1 if program == "play" or program.startswith(("travel", "grid")) else VERSION
     ends = {"x": (236.0, 436.0), "y": (527.0, 727.0), "x_large": (100.0, 570.0), "y_large": (200.0, 1050.0)}
     if program[0] == "z":
         _solo(p, -20.0, {"z": -90.0, "z_large": -180.0}[program], -55.0, 1200, 6000)
@@ -298,6 +324,8 @@ def trajectory(program):
         _play(p)
     elif program.startswith("travel"):
         _travel(p, program == "travel_y")
+    elif program.startswith("grid"):
+        _grid(p, program == "grid_y")
     elif program == "xy":
         p.line(336.0, 627.0, 3000)
         for seg in (110, 111, 120, 121, 112, *range(201, 211)):
