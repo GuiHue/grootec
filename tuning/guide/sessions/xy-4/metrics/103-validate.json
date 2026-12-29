@@ -1,0 +1,455 @@
+{
+ "method": 1,
+ "program": "validate",
+ "range": "large",
+ "version": 2,
+ "file": "rec-validate-xy-4-20261228-115257.csv",
+ "sha256": "ebfb76ca043ded34b2dc544dc2aebbdc7516ff4cf0a0dcbf5dde8509a0c22961",
+ "duration_s": 314.1,
+ "notes": [],
+ "axes": {
+  "x": {
+   "lag_ms": 15.28,
+   "lcnc_lag_ms": 18.28,
+   "lag_by_speed": [
+    {
+     "speed": 17.7,
+     "lag_ms": 15.28
+    },
+    {
+     "speed": 70.7,
+     "lag_ms": 15.28
+    }
+   ],
+   "overshoot_um": null,
+   "settle_ms": null,
+   "vib_pct": 0.5487,
+   "vib_hz": 22.56,
+   "peak_torque_pct": 71.7,
+   "rms_torque_pct": 16.42,
+   "friction_pct": null,
+   "inertia_ratio": null,
+   "inertia_se": null,
+   "inertia_ok": null
+  },
+  "y1": {
+   "lag_ms": 15.29,
+   "lcnc_lag_ms": 18.29,
+   "lag_by_speed": [
+    {
+     "speed": 17.7,
+     "lag_ms": 15.29
+    },
+    {
+     "speed": 70.7,
+     "lag_ms": 15.29
+    }
+   ],
+   "overshoot_um": null,
+   "settle_ms": null,
+   "vib_pct": 0.3898,
+   "vib_hz": 98.52,
+   "peak_torque_pct": 43.0,
+   "rms_torque_pct": 19.68,
+   "friction_pct": null,
+   "inertia_ratio": null,
+   "inertia_se": null,
+   "inertia_ok": null
+  },
+  "y2": {
+   "lag_ms": 15.28,
+   "lcnc_lag_ms": 18.27,
+   "lag_by_speed": [
+    {
+     "speed": 17.7,
+     "lag_ms": 15.28
+    },
+    {
+     "speed": 70.7,
+     "lag_ms": 15.28
+    }
+   ],
+   "overshoot_um": null,
+   "settle_ms": null,
+   "vib_pct": 0.7254,
+   "vib_hz": 10.8,
+   "peak_torque_pct": 47.8,
+   "rms_torque_pct": 20.95,
+   "friction_pct": null,
+   "inertia_ratio": null,
+   "inertia_se": null,
+   "inertia_ok": null
+  }
+ },
+ "gantry": {
+  "skew_um": 25.67,
+  "fight_pct": null
+ },
+ "contour": {
+  "lines": [
+   {
+    "seg": 1110,
+    "place": 1,
+    "angle": 45,
+    "feed": 6000,
+    "max_um": 6.258,
+    "rms_um": 2.816
+   },
+   {
+    "seg": 1111,
+    "place": 1,
+    "angle": -45,
+    "feed": 6000,
+    "max_um": 7.574,
+    "rms_um": 2.939
+   },
+   {
+    "seg": 1112,
+    "place": 1,
+    "angle": 45,
+    "feed": 1500,
+    "max_um": 4.39,
+    "rms_um": 1.531
+   },
+   {
+    "seg": 2110,
+    "place": 2,
+    "angle": 45,
+    "feed": 6000,
+    "max_um": 7.242,
+    "rms_um": 2.92
+   },
+   {
+    "seg": 2111,
+    "place": 2,
+    "angle": -45,
+    "feed": 6000,
+    "max_um": 7.324,
+    "rms_um": 2.475
+   },
+   {
+    "seg": 2112,
+    "place": 2,
+    "angle": 45,
+    "feed": 1500,
+    "max_um": 4.827,
+    "rms_um": 1.649
+   },
+   {
+    "seg": 3110,
+    "place": 3,
+    "angle": 45,
+    "feed": 6000,
+    "max_um": 7.429,
+    "rms_um": 2.658
+   },
+   {
+    "seg": 3111,
+    "place": 3,
+    "angle": -45,
+    "feed": 6000,
+    "max_um": 7.769,
+    "rms_um": 2.918
+   },
+   {
+    "seg": 3112,
+    "place": 3,
+    "angle": 45,
+    "feed": 1500,
+    "max_um": 6.099,
+    "rms_um": 1.65
+   }
+  ],
+  "circles": [
+   {
+    "seg": 1203,
+    "place": 1,
+    "radius": 25,
+    "feed": 1500,
+    "dir": "G3",
+    "max_um": 4.394,
+    "min_um": -4.999,
+    "rms_um": 1.384,
+    "mean_um": -0.539,
+    "roundness_um": 9.332,
+    "lag2_um": -0.1029,
+    "amp2_um": -0.2978,
+    "quad_x_um": -1.018,
+    "quad_y_um": 2.33
+   },
+   {
+    "seg": 1204,
+    "place": 1,
+    "radius": 25,
+    "feed": 1500,
+    "dir": "G2",
+    "max_um": 5.427,
+    "min_um": -4.976,
+    "rms_um": 1.466,
+    "mean_um": -0.5355,
+    "roundness_um": 10.34,
+    "lag2_um": -0.0998,
+    "amp2_um": -0.2393,
+    "quad_x_um": -0.9876,
+    "quad_y_um": 2.906
+   },
+   {
+    "seg": 1205,
+    "place": 1,
+    "radius": 25,
+    "feed": 6000,
+    "dir": "G3",
+    "max_um": -0.4152,
+    "min_um": -20.22,
+    "rms_um": 11.46,
+    "mean_um": -10.73,
+    "roundness_um": 19.68,
+    "lag2_um": -1.304,
+    "amp2_um": -4.777,
+    "quad_x_um": 2.322,
+    "quad_y_um": 3.445
+   },
+   {
+    "seg": 1206,
+    "place": 1,
+    "radius": 25,
+    "feed": 6000,
+    "dir": "G2",
+    "max_um": -0.2971,
+    "min_um": -19.62,
+    "rms_um": 11.47,
+    "mean_um": -10.72,
+    "roundness_um": 19.11,
+    "lag2_um": -1.265,
+    "amp2_um": -4.654,
+    "quad_x_um": 2.067,
+    "quad_y_um": 2.469
+   },
+   {
+    "seg": 1207,
+    "place": 1,
+    "radius": 50,
+    "feed": 6000,
+    "dir": "G3",
+    "max_um": 2.724,
+    "min_um": -14.12,
+    "rms_um": 5.934,
+    "mean_um": -5.344,
+    "roundness_um": 16.74,
+    "lag2_um": -0.3936,
+    "amp2_um": -2.588,
+    "quad_x_um": 1.8,
+    "quad_y_um": -2.988
+   },
+   {
+    "seg": 1208,
+    "place": 1,
+    "radius": 50,
+    "feed": 6000,
+    "dir": "G2",
+    "max_um": 1.497,
+    "min_um": -12.5,
+    "rms_um": 5.896,
+    "mean_um": -5.341,
+    "roundness_um": 13.81,
+    "lag2_um": -0.3834,
+    "amp2_um": -2.588,
+    "quad_x_um": 1.883,
+    "quad_y_um": -2.473
+   },
+   {
+    "seg": 2203,
+    "place": 2,
+    "radius": 25,
+    "feed": 1500,
+    "dir": "G3",
+    "max_um": 3.254,
+    "min_um": -4.928,
+    "rms_um": 1.327,
+    "mean_um": -0.5542,
+    "roundness_um": 8.128,
+    "lag2_um": -0.0564,
+    "amp2_um": -0.1221,
+    "quad_x_um": 0.9638,
+    "quad_y_um": 2.373
+   },
+   {
+    "seg": 2204,
+    "place": 2,
+    "radius": 25,
+    "feed": 1500,
+    "dir": "G2",
+    "max_um": 4.781,
+    "min_um": -6.493,
+    "rms_um": 1.417,
+    "mean_um": -0.553,
+    "roundness_um": 11.14,
+    "lag2_um": -0.0827,
+    "amp2_um": -0.2261,
+    "quad_x_um": 1.192,
+    "quad_y_um": 1.938
+   },
+   {
+    "seg": 2205,
+    "place": 2,
+    "radius": 25,
+    "feed": 6000,
+    "dir": "G3",
+    "max_um": 2.032,
+    "min_um": -19.05,
+    "rms_um": 11.68,
+    "mean_um": -10.84,
+    "roundness_um": 20.7,
+    "lag2_um": -1.57,
+    "amp2_um": -4.708,
+    "quad_x_um": 3.126,
+    "quad_y_um": 5.002
+   },
+   {
+    "seg": 2206,
+    "place": 2,
+    "radius": 25,
+    "feed": 6000,
+    "dir": "G2",
+    "max_um": -0.2594,
+    "min_um": -19.0,
+    "rms_um": 11.64,
+    "mean_um": -10.9,
+    "roundness_um": 18.41,
+    "lag2_um": -1.352,
+    "amp2_um": -4.45,
+    "quad_x_um": 2.71,
+    "quad_y_um": 4.298
+   },
+   {
+    "seg": 2207,
+    "place": 2,
+    "radius": 50,
+    "feed": 6000,
+    "dir": "G3",
+    "max_um": 2.719,
+    "min_um": -13.24,
+    "rms_um": 5.995,
+    "mean_um": -5.386,
+    "roundness_um": 15.68,
+    "lag2_um": -0.2914,
+    "amp2_um": -2.306,
+    "quad_x_um": 1.344,
+    "quad_y_um": 4.295
+   },
+   {
+    "seg": 2208,
+    "place": 2,
+    "radius": 50,
+    "feed": 6000,
+    "dir": "G2",
+    "max_um": 2.727,
+    "min_um": -12.81,
+    "rms_um": 6.021,
+    "mean_um": -5.384,
+    "roundness_um": 15.18,
+    "lag2_um": -0.2926,
+    "amp2_um": -2.393,
+    "quad_x_um": 1.588,
+    "quad_y_um": 3.32
+   },
+   {
+    "seg": 3203,
+    "place": 3,
+    "radius": 25,
+    "feed": 1500,
+    "dir": "G3",
+    "max_um": 10.08,
+    "min_um": -4.243,
+    "rms_um": 1.603,
+    "mean_um": -0.508,
+    "roundness_um": 14.25,
+    "lag2_um": -0.1094,
+    "amp2_um": -0.1607,
+    "quad_x_um": 1.144,
+    "quad_y_um": 5.322
+   },
+   {
+    "seg": 3204,
+    "place": 3,
+    "radius": 25,
+    "feed": 1500,
+    "dir": "G2",
+    "max_um": 13.0,
+    "min_um": -4.717,
+    "rms_um": 1.699,
+    "mean_um": -0.5037,
+    "roundness_um": 17.67,
+    "lag2_um": -0.1624,
+    "amp2_um": -0.1342,
+    "quad_x_um": 1.088,
+    "quad_y_um": 6.341
+   },
+   {
+    "seg": 3205,
+    "place": 3,
+    "radius": 25,
+    "feed": 6000,
+    "dir": "G3",
+    "max_um": 4.653,
+    "min_um": -20.52,
+    "rms_um": 11.72,
+    "mean_um": -10.67,
+    "roundness_um": 24.97,
+    "lag2_um": -1.827,
+    "amp2_um": -4.504,
+    "quad_x_um": 2.388,
+    "quad_y_um": 6.795
+   },
+   {
+    "seg": 3206,
+    "place": 3,
+    "radius": 25,
+    "feed": 6000,
+    "dir": "G2",
+    "max_um": 4.892,
+    "min_um": -18.38,
+    "rms_um": 11.66,
+    "mean_um": -10.72,
+    "roundness_um": 23.01,
+    "lag2_um": -1.744,
+    "amp2_um": -4.412,
+    "quad_x_um": 2.375,
+    "quad_y_um": 7.514
+   },
+   {
+    "seg": 3207,
+    "place": 3,
+    "radius": 50,
+    "feed": 6000,
+    "dir": "G3",
+    "max_um": 2.003,
+    "min_um": -12.1,
+    "rms_um": 5.93,
+    "mean_um": -5.278,
+    "roundness_um": 13.96,
+    "lag2_um": -0.2973,
+    "amp2_um": -2.485,
+    "quad_x_um": 1.855,
+    "quad_y_um": 3.776
+   },
+   {
+    "seg": 3208,
+    "place": 3,
+    "radius": 50,
+    "feed": 6000,
+    "dir": "G2",
+    "max_um": 2.099,
+    "min_um": -12.16,
+    "rms_um": 5.888,
+    "mean_um": -5.298,
+    "roundness_um": 14.12,
+    "lag2_um": -0.3373,
+    "amp2_um": -2.599,
+    "quad_x_um": 1.978,
+    "quad_y_um": 3.535
+   }
+  ],
+  "square": null
+ }
+}

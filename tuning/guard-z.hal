@@ -1,0 +1,14 @@
+# Real-time guard for the guided tuning of Z (components/tune_guard.comp). Loaded by tune-z.ini after tuning.hal.
+# Same guard as in guard.hal, with Z on its input 0. So LinuxCNC's own message says "X" when Z trips; guide/tune.py says Z.
+# The inputs for Y1, Y2 and pos-z stay free: they read 0 and never trip. After a trip the servo is off and the brake of the motor holds Z.
+loadrt  tune_guard
+addf    tune-guard              servo-thread
+
+net     tune-guard-on           motion.motion-enabled           => tune-guard.machine-on
+net     tune-guard-reset        iocontrol.0.user-request-enable => tune-guard.reset
+net     tune-guard-ok           tune-guard.ok                   => motion.enable groot-error.estop-pendant
+
+net     z-torque-pct            => tune-guard.torque-0
+net     z-ferr-drive            => tune-guard.ferr-0
+net     tune-guard-vel-z        joint.3.vel-cmd                 => tune-guard.vel-0
+net     tune-guard-pos-z        joint.3.pos-fb                  => tune-guard.pos-0

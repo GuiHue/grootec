@@ -25,7 +25,7 @@ encoders can't: belt stretch, backlash, screw error.
 ## Recording
 
 One config `tune-xy.ini` (`run-xy.sh`) for all steps: Z homes to the top first, then Y1 + Y2, then X; Z and A are pinned.
-`record.sh <x|y|xy|validate|x_large|y_large> [label]` writes `rec-<program>-<label>-<YYYYmmdd-HHMMSS>.csv`, space separated, 1 row per ms:
+`record.sh <x|y|xy|validate|x_large|y_large|z|z_large|a|a_large|play> [label]` writes `rec-<program>-<label>-<YYYYmmdd-HHMMSS>.csv`, space separated, 1 row per ms:
 
     sample prog ver seg x_pos_cmd x_pos_fb x_ferr_drive x_vel_rpm x_torque_pct y1_pos_cmd ... y1_torque_pct y2_pos_cmd ... y2_torque_pct
 
@@ -108,6 +108,26 @@ proposed when it was added, so `replay` finds an edited line and a changed decis
   Because they ran together, the limit of +25 % per write doesn't apply to X and Y; absolute ranges, Y1 = Y2, P2.089 <= 2 x P2.000 (with 2DOF) and the roll-back do. Z keeps the step limit.
 - `runner.check_program` compares positions, feeds and the ending of the program file with REACH at every plan. Lines it can't read are refused.
 
+## Session for one axis (Z, A)
+
+- `init` carries `"axis": "z"`, `"lag"` (target in ms, normally the lag of X) and optionally `"motor"` (rated torque, rotor inertia). Without `axis` the session is XY; old ledgers decide exactly as before.
+- Programs, version 2: 7 `guide_z.ngc` (Z -20..-90) and 8 `guide_z_large.ngc` (-20..-180), segments as in program 1: 10 scan at 1200; 21..24 strokes at 1500/3000/4500/6000;
+  30 ten short moves of 30 mm at 6000; 40 five slow reversals of 2 mm at 200. First move to Z-55. No parking at the end.
+- 3.846 mm per motor rev (screw 5 mm, belt 40:52). `record.sh` writes only the columns of Z.
+- Metrics in addition: torque, lag and overshoot up and down; `gravity_pct` = half the difference of the torque up and down at constant speed. Without `motor` there is no inertia ratio and P1.037 stays.
+- Gate `bearing` (stage BEARING) comes once, before the first recording of Z. Like `squared` it survives a restart.
+- POSITION brings the lag to the target +-0.5 ms. No XY stages, no circles, no ANALYSIS stage. After that the gate `large`, then DONE.
+- `tune-z.ini` loads `guard-z.hal`: the same component `tune_guard`, Z wired to its input 0. So LinuxCNC's message names X; `runner.py` translates it.
+
+A, in addition:
+
+- `"axis": "a"` needs `"mode": "feedforward"`. The drive is an ASDA-A2: `engine.ABSENT` lists the parameters it lacks or uses differently (no 2DOF; P2.049 is a code 0x00 to 0x1F). They count as switched
+  off, are never read, written or proposed. Units and ranges: ASDA-A2 manual, chapter 8. P2.032 other than 0 goes to 0 before the baseline; by the manual the A2 keeps its gains then.
+- Programs, version 2: 9 `guide_a.ngc` (0..90 deg) and 10 `guide_a_large.ngc` (0..720). 10 scan at 1800 deg/min; 21..24 at 3000/6000/9000/12000; 30 ten moves of 30 deg at 12000; 40 five reversals of
+  2 deg at 200. 9 deg per motor rev (1:40). Keys of the metrics stay `_um`, for A they are 0.001 deg.
+- `tune-a.ini` limits A to -40..760 (the main config lets it turn endlessly) and has `guard-a.hal`, thresholds 0.5 deg + 40 ms * speed. FERROR 40, MIN_FERROR 10: in simulation an untuned A was 4.7 deg
+  behind after braking from 200 deg/s.
+
 ## Texts
 
 All texts are English; they also go to toolcrib. The labels of a proposal ("Finding", "Cause in the loop", "Why turn this", "What to see or hear afterwards", "Prediction", "The fixed rules would") are split there, so
@@ -186,6 +206,37 @@ anything is shown for approval. Limits (`engine.LEAD`; estimates, not from the m
 At most 3 parameters per step (both filters count as one, P1.062 and feedforward only in xy). Down is 20 %, not more, because write_params.py takes at most 25 % upwards and the way back must fit in one write.
 Trouble: taken back, control run, the same values are refused from then on. A part ends with `done`, after 15 (X, Y) or 20 (xy) rounds or 4 recordings with trouble. xy ends with the values of the best clean recording that
 programs x and y confirm too, goal missed: GATE `goal`.
+
+### Rule version 2 (sessions created from Dec 28, 2026; `init` carries `"engine": 2`)
+
+Sessions with `"engine": 1` decide exactly as before; `replay` accepts both. Found in session xy-3, where Y made 7 runs without progress:
+
+- Overshoot before CHECK is judged against the **largest** value of the clean recordings so far plus repeat_contour_um, not against the smallest. Y2 scattered 18 to 33 µm with unchanged values;
+  measured against the best value, runs failed that had changed nothing for the worse.
+- Trouble that is overshoot alone sets no limit for P2.004 × (1 + P1.037). In xy-3 one such run limited the gain of Y to 742 while the drives stood at 848, so the speed loop could never be made stiffer.
+- When Claude's change is taken back, no control run follows: the values that apply again have a clean recording. The SET has no test run, the next proposal starts from them. (The fixed rules keep their control run.)
+- From the inside out, on a single axis (`lead["inner"]` = measured inertia ratio): P2.000 and P2.089 are not raised while P1.037 is further than 20 % of (1 + measured) from the measured value [5.6.2, 5.7.5.1];
+  P2.089 is not raised while P2.000 > P2.004 / 4 [5.6].
+
+### Large steps (event `lead` or `init` with `"steps": "large"`; `"small"` switches back; only the user decides)
+
+On a single axis (x, y, z, a), never in the common part XY. `lead["steps"]` = {"params", "gain"} then replaces the two limits of the table above, `engine.LARGE` the factors:
+
+| | per step | why |
+|---|---|---|
+| P2.004 × (1 + P1.037) | +60 % while the last recording was calm (vibration at most half of vib_pct) and the real bandwidth after the step stays below 65 % of speed_bw_target_hz; otherwise +25 % | 60 % is what the fixed rules have always taken per round (inertia_step). Real bandwidth = P2.004 / 2π × (1 + P1.037) / (1 + measured ratio) [5.6] |
+| 1 + P1.037 | up to × 3, only with a measured inertia, and never beyond measured + 20 % | with P2.004 lowered in the same step the product, and with it the loop, stays the same |
+| P2.004, P2.006, P2.000, filters | × 1.6 / ÷ 1.6 | they follow the speed loop by the rules of the manual |
+| P2.089 | × 2, at most 2 × P2.000 | outside the loops; its limits are overshoot and 2 × P2.000 [5.7.5.3] |
+| parameters per step | 6 | one knob with what follows it |
+
+The rules of the manual are judged with the old values converted to the new P1.037 (same product = same loop), so correcting P1.037 doesn't count as breaking P2.000 <= P2.004 / 4.
+`write_params.py` takes these steps only for a plan of a session whose ledger holds the choice, and then also limits the product to +60 % per call. By hand the writer stays at +25 %.
+
+`lead["calc"]` (`Run.calc`) is the next step by calculation, shown beside the proposal of the fixed rules; Claude may take, change or ignore it. Real gain up by the allowed factor towards speed_bw_target_hz;
+P1.037 = measured; P2.006 = max(present, bandwidth) [5.5.9.3]; filters 1000 / (8 bw); P2.000 = P2.004 / 4, not lowered on the way up; P2.089 only once P2.000 fits, then towards the lag that is wanted
+(session for one axis: its target; Y: the lag of X) by lag = 1000 / P2.089 + t0, t0 = mean of (lag − 1000 / P2.089) over the clean recordings of the axis (groot: 1.95 ms on X and Y), at most
+real P2.004 / 3.3 (the ratio X runs with, an estimate) and 2 × P2.000. With the Y values of Dec 28 (3.2 / 163 / 40 / 30, measured 7.6) that is 4 rounds: P2.004 127, 203, 253, 314 at P1.037 7.6.
 
 Order: SETUP, then BASELINE to SPEED for X alone, GATE `squared` (gantry squared by hand and checked against the reference square; asked once), the same for Y, then BASELINE xy and everything from POSITION on for both.
 

@@ -6,6 +6,8 @@ if [ $# -eq 0 ] && [ -s .waiting-program ] && ! flock -n .waiting-program true; 
     read -r prog < .waiting-program
     case "$prog" in
         *[!a-z_.]*) ;;
+        guide_z*) echo "The waiting step tunes Z. Start ./run-z.sh instead." >&2; exit 1 ;;
+        guide_a*) echo "The waiting step tunes A. Start ./run-a.sh instead." >&2; exit 1 ;;
         guide_*.ngc) [ -f "nc/$prog" ] && set -- "nc/$prog" ;;
     esac
 fi

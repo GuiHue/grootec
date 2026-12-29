@@ -1,0 +1,39 @@
+{
+ "reason": "Y1 and Y2: P2.000 = 73, P2.004 = 297, P2.006 = 47, P2.025 = 2.6, P2.049 = 2.6. Claude: Finding: P2.089 = 60 brings the lag to 18.6 ms as calculated. The worst overshoot rose from 6 and 5 to 14 and 12 um, 9 um was predicted. The sides overshoot once by 7 to 11 um about 40 ms after the command stops, stay there for 100 ms and then creep back to 0; X overshoots 0.2 um at the same place. Cause in the loop: Stage 2 and 3 are still a little too soft for a faster command: friction holds the axis where it overshot until the integrator P2.006 has worked it off. There is one swing and no ringing, so it is not the limit of the loop. Other candidate: friction itself, which X compensates with P1.062; that belongs to the common part XY. Why turn this: Going on to P2.089 = 90 now would add overshoot. X runs 90 with P2.004 = 295 and P2.000 = 73. Y gets the same ratio: real gain +20 %, real bandwidth 47 Hz, inside the wanted 40 to 50 Hz; P2.006, the filters and P2.000 follow it. This is the calculated step, taken a little smaller (297 instead of 312), and it is the last raise of the speed loop. P2.089 stays. What to see or hear afterwards: If right: overshoot about 10 um, a quicker return to 0, lag 18.6 ms. Sign of the limit: Y1 at 55 Hz above 0.87 % or at 110 Hz above 0.36 %, which is more than the gain explains, several swings after the stop, or new noise. Then the speed loop goes back to 247 and stays there. Prediction: lag_y = 18.6, overshoot_y = 10.0, vib_y = 0.9. The fixed rules would: Y1 + Y2 P2.004 247 -> 296; Y1 + Y2 P2.006 39 -> 47; Y1 + Y2 P2.025 3.1 -> 2.6; Y1 + Y2 P2.049 3.1 -> 2.6.",
+ "changes": [
+  "y1:P2.000=61:73",
+  "y1:P2.004=247:297",
+  "y1:P2.006=39:47",
+  "y1:P2.025=3.1:2.6",
+  "y1:P2.049=3.1:2.6",
+  "y2:P2.000=61:73",
+  "y2:P2.004=247:297",
+  "y2:P2.006=39:47",
+  "y2:P2.025=3.1:2.6",
+  "y2:P2.049=3.1:2.6"
+ ],
+ "session": "xy-4",
+ "decision": "0d07b0b6971152a9fae0c35eeb02d333e06dd6705a950f14adf0ec9baa6dc12a",
+ "run": {
+  "program": "nc/guide_y.ngc",
+  "program_sha256": "0da4817014657e93a94a3a7e797d69c6e4be3e2bbfd45bab88d1673c3851b82a",
+  "axes": "Y1 + Y2. Before that X and Y move at 50 mm/s to X336 Y627",
+  "max_feed": "9000 mm/min",
+  "area_abs_mm": {
+   "x": [
+    326,
+    346
+   ],
+   "y": [
+    517,
+    737
+   ],
+   "z": [
+    -0.5,
+    0.5
+   ]
+  },
+  "before": "Table clear, no tool in the spindle, Z at the top. E-stop in hand",
+  "after": "After a complete recording X and Y move at 100 mm/s to X10 Y10, for this the range from 5 mm applies"
+ }
+}

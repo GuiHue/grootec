@@ -1056,6 +1056,187 @@ class Lead(unittest.TestCase):
         self.assertFalse([x for x in s.steps if x["kind"] == "PROPOSE"])
 
 
+class Large(Lead):
+    """Large steps on a single axis: the user's choice, with a calculated proposal."""
+
+    @staticmethod
+    def take(s, lead):
+        """Claude takes what was calculated, and ends the part when nothing is calculated any more."""
+        if lead.get("calc"):
+            return {"set": lead["calc"]["set"], "predict": lead["calc"]["predict"] or {f"vib_{lead['part']}": 1}}
+        return Lead.follow(s, lead)
+
+    def large(self, plant=None, **kw):
+        if plant is None:
+            plant = Plant(j={"x": 36.9, "y": 7.6})
+            plant.lag = lambda g, p: 1000 / p["P2.089"] + 1.95          # what groot shows
+        s = self.session(plant, who=self.take, **kw)
+        s.ev = [{**s.ev[0], "steps": "large"}]
+        s.state = engine.fold(s.ev)
+        return s
+
+    def rounds(self, s, part):
+        return [t["lead"] for t in s.steps if t["kind"] == "PROPOSE" and t["lead"]["part"] == part and t["lead"].get("calc")]
+
+    def test_sessions_without_the_choice_are_as_before(self):
+        lead = self.first("y")[1]
+        self.assertNotIn("steps", lead)
+        self.assertNotIn("calc", lead)
+
+    def test_y_arrives_in_few_rounds(self):
+        s = self.large()
+        s.run(lambda t: t["kind"] == "PROPOSE" and t["lead"]["part"] == "xy")
+        y, first = s.p["y1"], self.rounds(s, "y")[0]
+        self.assertLessEqual(len(self.rounds(s, "y")), 5)
+        self.assertEqual(first["calc"]["set"]["y"]["P1.037"], 7.6)                 # straight to the measured value ...
+        self.assertLess(first["calc"]["set"]["y"]["P2.004"], first["base"]["y"]["P2.004"])        # ... with P2.004 lowered along
+        self.assertEqual(first["calc"]["bw"], [12.7, 20.2])
+        self.assertEqual(y["P2.089"], s.p["x"]["P2.089"])
+        self.assertEqual((y["P1.037"], y["P2.004"], y["P2.000"]), (7.6, 314, 78))
+        self.assertEqual(s.p["y1"], s.p["y2"])
+        gains = [t["set"]["y1"] for t in s.sets("LEAD") if "y1" in t["set"]]
+        real = [163 * 4.2] + [g["P2.004"][1] * (1 + g.get("P1.037", [0, 7.6])[1]) for g in gains if "P2.004" in g]
+        self.assertTrue(all(b <= a * 1.6 * (1 + 1e-9) for a, b in zip(real, real[1:])), real)
+
+    def test_small_steps_need_more_rounds(self):
+        small = self.session(Plant(j={"x": 36.9, "y": 7.6}))
+        small.run(lambda t: t["kind"] == "PROPOSE" and t["lead"]["part"] == "xy")
+        large = self.large()
+        large.run(lambda t: t["kind"] == "PROPOSE" and t["lead"]["part"] == "xy")
+        count = lambda s: len([t for t in s.steps if t["kind"] == "RECORD" and t["record"] == "y"])
+        self.assertLess(count(large), count(small))
+
+    def test_the_lag_is_calculated(self):
+        s = self.large()
+        s.run(lambda t: t["kind"] == "PROPOSE" and t["lead"]["part"] == "xy")
+        for v in engine.trace(s.state)["verdicts"]:
+            if "lag_y" in v["predict"]:
+                self.assertAlmostEqual(v["predict"]["lag_y"], v["got"]["lag_y"], delta=0.06)
+        self.assertTrue(any("lag_y" in v["predict"] for v in engine.trace(s.state)["verdicts"]))
+
+    def test_restless_axis_keeps_the_small_gain_step(self):
+        s = self.large(Plant(j={"x": 36.9, "y": 7.6}, jitter=lambda: 3.0))
+        lead = s.run(lambda t: t["kind"] == "PROPOSE" and t["lead"]["part"] == "y")["lead"]
+        self.assertEqual(lead["steps"]["gain"], engine.LEAD["gain"])
+
+    def test_near_the_target_the_gain_step_is_small(self):
+        s = self.large()
+        s.run(lambda t: t["kind"] == "PROPOSE" and t["lead"]["part"] == "xy")
+        last = self.rounds(s, "y")[-1]
+        self.assertEqual(last["steps"]["gain"], engine.LEAD["gain"])
+        self.assertEqual(self.rounds(s, "y")[0]["steps"]["gain"], engine.LARGE["gain"])
+
+    def test_limits_still_hold(self):
+        s = self.large()
+        lead = s.run(lambda t: t["kind"] == "PROPOSE" and t["lead"]["part"] == "y")["lead"]
+        b = lead["base"]["y"]
+        self.refuse(lead, {"y": {"P2.004": lead["range"]["y"]["P2.004"][1] + 1}}, "only")
+        self.refuse(lead, {"y": {"P1.037": 7.6}}, "rises by")
+        self.refuse(lead, {"y": {"P2.089": 2 * b["P2.089"] + 1}}, "only")
+        self.refuse(lead, {"y": {"P2.089": 2 * b["P2.089"], "P2.000": 25}}, "2 × P2.000")
+        self.assertEqual(engine.check_proposal(lead, {"set": {"y": {"P1.037": 7.6, "P2.004": 110}}}), [])
+
+    def test_unsure_inertia_keeps_the_small_step_of_p1037(self):
+        s = self.large(Plant(j={"x": 36.9, "y": 7.6}, inertia_ok=False))
+        lead = s.run(lambda t: t["kind"] == "PROPOSE" and t["lead"]["part"] == "y")["lead"]
+        self.assertEqual(lead["range"]["y"]["P1.037"][1], 4.2)
+        self.assertNotIn("P1.037", (lead.get("calc") or {"set": {"y": {}}})["set"]["y"])
+
+    def test_not_in_the_common_part(self):
+        s = self.large()
+        lead = s.run(lambda t: t["kind"] == "PROPOSE" and t["lead"]["part"] == "xy")["lead"]
+        self.assertNotIn("steps", lead)
+        self.assertNotIn("calc", lead)
+
+    def test_switched_in_a_running_session(self):
+        s = self.session(Plant(j={"x": 36.9, "y": 7.6}))
+        s.run(lambda t: t["kind"] == "PROPOSE" and t["lead"]["part"] == "y")
+        self.assertNotIn("steps", s.step()["lead"])
+        s.add({"type": "lead", "who": "claude", "steps": "large"})
+        self.assertEqual(s.step()["lead"]["steps"], {"params": 6, "gain": 1.6})
+        s.add({"type": "lead", "who": "claude", "steps": "small"})
+        self.assertNotIn("steps", s.step()["lead"])
+        self.assertIn("Steps are", engine.admissible(s.state, {"type": "lead", "who": "claude", "steps": "huge"}))
+
+    def test_trouble_is_taken_back(self):
+        s = self.large(Plant(j={"x": 36.9, "y": 7.6}, max_gain={"x": math.inf, "y": 150}))
+        end = s.run(lambda t: t["kind"] == "PROPOSE" and t["lead"]["part"] == "xy")
+        self.assertEqual(end["kind"], "PROPOSE", end["reason"])
+        self.assertLess(s.p["y1"]["P2.004"] * 8.6 / 8.6, 150)
+        self.assertIn("Take Claude's change back", " ".join(t["title"] for t in s.sets("LEAD")))
+
+
+class Version2(Lead):
+    """Rules of engine version 2, found in session xy-3: overshoot against the scatter, no control run, no gain limit from overshoot."""
+
+    def scatter(self, engine_version):
+        """Y overshoots 25 to 40 um with nothing changed, more than the 30 um limit, as on groot. Claude raises P1.037 once."""
+        shots = iter([40, 25, 35, 34, 38, 37, 36, 35, 34, 33])
+        plant = Plant(j={"x": 36.9, "y": 7.6})
+        inner = plant.__call__
+
+        def measure(program, params):
+            m = inner(program, params)
+            if program == "y":
+                o = next(shots)
+                for d in ("y1", "y2"):
+                    m["axes"][d]["overshoot_um"] = o
+            return m
+        s = self.session(params=drive_params(y={"P2.032": 0}), who=lambda s, lead: Lead.follow(s, lead) if lead["part"] == "x" else {"set": {"y": {"P1.037": 4.2}}, "predict": {"vib_y": 1}})
+        s.plant = measure
+        s.plant.noise, s.plant.j = plant.noise, plant.j
+        s.ev = [{**s.ev[0], "engine": engine_version}]
+        s.state = engine.fold(s.ev)
+        s.run(lambda t: t["kind"] == "PROPOSE" and t["lead"]["part"] == "y")
+        s.once()                                    # the proposal
+        s.run(lambda t: t["kind"] == "PROPOSE" or t["kind"] == "STOP")
+        return s
+
+    def test_scatter_is_no_trouble(self):
+        s = self.scatter(2)
+        self.assertNotIn("Take Claude's change back", " ".join(t["title"] for t in s.sets()))
+        self.assertEqual(s.step()["lead"]["gain_max"]["y"], 1e9)
+
+    def test_version_1_decides_as_before(self):
+        s = self.scatter(1)
+        self.assertIn("Take Claude's change back", " ".join(t["title"] for t in s.sets()))
+        self.assertIn("Check after taking back", " ".join(t["title"] for t in s.steps))
+        self.assertLess(0.7 * engine.trace(s.state)["caps"]["y"]["gain"], 163 * 5.2)        # the trap of xy-3: Y may never get stiffer again
+
+    def test_no_control_run_after_taking_back(self):
+        s = self.session(Plant(j={"x": 36.9, "y": 3.3}, max_crg={"x": math.inf, "y": 33}),
+                         who=lambda s, lead: Lead.follow(s, lead) if lead["part"] == "x" else {"set": {"y": {"P2.089": 37 if lead["base"]["y"]["P2.089"] == 30 and not lead["failed"] else 32}}, "predict": {"vib_y": 1}})
+        s.run(lambda t: t["kind"] == "PROPOSE" and t["lead"]["part"] == "y")
+        runs = lambda: len([t for t in s.steps if t["kind"] == "RECORD"])
+        s.once()
+        before = runs()
+        s.run(lambda t: t["kind"] == "PROPOSE")
+        back = s.sets()[-1]
+        self.assertEqual((back["title"], back["record"]), ("Take Claude's change back", None))
+        self.assertEqual(runs() - before, 1)                         # the run with trouble, nothing after it
+        self.assertEqual(s.step()["lead"]["base"]["y"]["P2.089"], 30)
+        self.assertEqual(len(s.step()["lead"]["failed"]), 1)
+        s.once()                                                     # another value follows at once
+        s.run(lambda t: t["kind"] == "PROPOSE")
+        self.assertEqual(s.p["y1"]["P2.089"], 32)
+
+    def test_from_the_inside_out(self):
+        s = self.session(Plant(j={"x": 36.9, "y": 7.6}))
+        lead = s.run(lambda t: t["kind"] == "PROPOSE" and t["lead"]["part"] == "y")["lead"]
+        self.assertEqual(lead["inner"], {"y": 7.6})
+        self.refuse(lead, {"y": {"P2.089": 37}}, "speed loop comes first")
+        self.refuse(lead, {"y": {"P2.000": 41}}, "speed loop comes first")
+        self.assertEqual(engine.check_proposal(lead, {"set": {"y": {"P1.037": 4.2}}}), [])
+        lead["inner"] = {"y": 3.2}                      # the inertia value fits, but the position loop is too sharp for the speed loop
+        lead["base"]["y"]["P2.000"] = 45
+        self.refuse(lead, {"y": {"P2.089": 37}}, "position loop comes before")
+        self.assertEqual(engine.check_proposal(lead, {"set": {"y": {"P2.089": 37, "P2.000": 40}}}), [])
+
+    def test_unknown_version_is_refused(self):
+        with self.assertRaises(engine.StateError):
+            engine.fold([{"type": "init", "engine": 3, "limits": LIMITS}])
+
+
 class Feedforward(unittest.TestCase):
     """Sessions without 2DOF."""
 
@@ -1107,7 +1288,7 @@ class Cli(unittest.TestCase):
         fake = types.ModuleType("metrics")
         fake.Unusable = type("Unusable", (Exception,), {})
 
-        def evaluate(path):
+        def evaluate(path, motor=None):
             data = Path(path).read_bytes()
             if b"overrun" in data:
                 raise fake.Unusable("samples were lost")
@@ -1290,8 +1471,8 @@ class Cli(unittest.TestCase):
         for name, (reach, _feed) in runner.REACH.items():
             xy, _ = sim.trajectory(name)
             a = runner.area(name)
-            for i, ax in enumerate("xy"):
-                inside = xy[(xy[:, i] >= reach[ax][0] - 1e-6).argmax():, i]
+            for i, ax in enumerate(reach):
+                inside = xy[((xy[:, i] >= reach[ax][0] - 1e-6) & (xy[:, i] <= reach[ax][1] + 1e-6)).argmax():, i]
                 self.assertLessEqual(inside.max(), reach[ax][1] + 1e-6)
                 self.assertLess(a[ax][0], reach[ax][0])
                 self.assertGreater(a[ax][1], reach[ax][1])

@@ -1,0 +1,32 @@
+{
+ "reason": "X: P2.089 = 75; Y1 and Y2: P1.062 = 2. Claude: Finding: The two valid runs agree within 2 um. X lags 13.1 ms, Y 15.3 ms: the 45 deg line at F6000 is 119 um off and the circles are oval by 114 um (lag2). Separately, circles bump out by 34 to 44 um where Y reverses, but only by 1 to 4 um where X reverses. The square is off by 15 um. Cause in the loop: Two independent causes. The oval circles and the lines come from the different command response P2.089, 90 on X and 75 on Y. The bump is friction at the reversal of Y: X has a friction compensation P1.062 of 8 %, Y has 0. Why turn this: P2.089 of X goes to 75, the common value agreed with the user; Y can't follow X upwards with reserve. P1.062 of Y goes to 2 %, the largest step allowed. Both in one run because they show up in different numbers: the lag in lag2 and the lines, the friction in the bump at the reversal of Y. What to see or hear afterwards: If right: X lags 15.3 ms, the 45 deg line at F6000 falls from 119 to below 25 um, lag2 near 0, and the bump of Y falls from about 34 to about 30 um at F1500. If the lines stay bad, the lag is not the cause. If the bump grows or turns inward, P1.062 is wrong for Y. Prediction: error = 105.0, lag_x = 15.3, lag_y = 15.3. The fixed rules would: X P2.000 73 -> 52; X P2.089 90 -> 52; Y1 + Y2 P2.089 75 -> 52.",
+ "changes": [
+  "x:P2.089=90:75",
+  "y1:P1.062=0:2",
+  "y2:P1.062=0:2"
+ ],
+ "session": "xy-4",
+ "decision": "66d6c943cca9b985387f208da1af173948124d44ffd2812905bc16c6cecaf501",
+ "run": {
+  "program": "nc/guide_xy.ngc",
+  "program_sha256": "3936999dcdea241dd488c61323f8453af85f874e2f713b6878acabbf8c0df21d",
+  "axes": "X, Y1 + Y2",
+  "max_feed": "8000 mm/min",
+  "area_abs_mm": {
+   "x": [
+    276,
+    396
+   ],
+   "y": [
+    567,
+    687
+   ],
+   "z": [
+    -0.5,
+    0.5
+   ]
+  },
+  "before": "Table clear, no tool in the spindle, Z at the top. E-stop in hand",
+  "after": "After a complete recording X and Y move at 100 mm/s to X10 Y10, for this the range from 5 mm applies"
+ }
+}

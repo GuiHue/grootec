@@ -1,0 +1,28 @@
+( Sound check of Z: strokes for a phone recording. No measurement, no value is changed. Run in run-z.sh, homed. )
+( WHAT MOVES: only Z, between -20 and -90, machine coordinates. X and Y stand still. )
+( BEFORE: no tool in the spindle, nothing under the spindle nose down to Z-100. Hand on the E-stop. Feed override 100 %. )
+( IN THE SOUND FILE: pause of 1 s after each way DOWN, 2 s after each way UP, 4 s before each new speed. )
+( Speeds in this order: 1500, 3000, 4500, 6000 mm/min, twice down and up each. )
+
+G17 G21 G40 G49 G61 G80 G90 G94
+#<top> = -20
+#<low> = -90
+
+F1000
+G53 G1 Z#<top>
+
+#<k> = 1
+o100 while [#<k> LE 4]
+  G4 P4
+  F[1500 * #<k>]
+  #<n> = 0
+  o110 while [#<n> LT 2]
+    G53 G1 Z#<low>
+    G4 P1
+    G53 G1 Z#<top>
+    G4 P2
+    #<n> = [#<n> + 1]
+  o110 endwhile
+  #<k> = [#<k> + 1]
+o100 endwhile
+M2

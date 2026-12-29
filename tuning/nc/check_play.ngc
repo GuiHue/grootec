@@ -1,0 +1,118 @@
+( Play test of X and the gantry Y1+Y2, program 20 "play", version 1. About 5 minutes. )
+( WHAT MOVES: first X to 336 and Y to 627 - the middle -, then only X between 236 and 436, then only Y between 527 and 727. )
+(             Machine coordinates. Never faster than 4500 mm/min, so it may run before Y is tuned. )
+( BEFORE: start run-xy.sh, Home All - Z goes up first -, check that Z is up. The whole table must be clear: )
+(         no workpiece, clamps or tools anywhere X and Y can reach. Hand on the E-stop. )
+( FIRST TIME: run it once at 10 to 20 % feed override without recording and watch it to the end. )
+( MEASURING: check/play.py run  in a second terminal, then this program at exactly 100 % feed override. )
+( Don't edit it: recordings only compare if the program is the same. A change needs a new version number below. )
+
+G17 G21 G40 G49 G61 G80 G90 G94
+M68 E0 Q0          ( segment 0 = not measured )
+M68 E2 Q1          ( program version )
+M68 E1 Q20         ( program number )
+
+F3000
+G53 G1 X336 Y627
+
+( ================ X ================ )
+( --- loosen up, not measured --- )
+F4500
+#<n> = 0
+o100 while [#<n> LT 4]
+  G53 G1 X436
+  G53 G1 X236
+  #<n> = [#<n> + 1]
+o100 endwhile
+
+( --- 101 .. 103: seven slow swings of 4 mm at three places --- )
+#<k> = 1
+o110 while [#<k> LE 3]
+  #<a> = [174 + 80 * #<k>]
+  F3000
+  G53 G1 X#<a>
+  G4 P0.5
+  M68 E0 Q[100 + #<k>]
+  F120
+  #<n> = 0
+  o120 while [#<n> LT 7]
+    G53 G1 X[#<a> + 4]
+    G53 G1 X#<a>
+    #<n> = [#<n> + 1]
+  o120 endwhile
+  G4 P0.5
+  M68 E0 Q0
+  #<k> = [#<k> + 1]
+o110 endwhile
+
+( --- 110: ten brisk swings of 30 mm in the middle: which mass does the motor feel --- )
+F3000
+G53 G1 X321
+G4 P0.5
+M68 E0 Q110
+F4500
+#<n> = 0
+o130 while [#<n> LT 10]
+  G53 G1 X351
+  G4 P0.3
+  G53 G1 X321
+  G4 P0.3
+  #<n> = [#<n> + 1]
+o130 endwhile
+G4 P0.5
+M68 E0 Q0
+F3000
+G53 G1 X336
+
+( ================ Y ================ )
+F4500
+#<n> = 0
+o200 while [#<n> LT 4]
+  G53 G1 Y727
+  G53 G1 Y527
+  #<n> = [#<n> + 1]
+o200 endwhile
+
+( --- 201 .. 203 --- )
+#<k> = 1
+o210 while [#<k> LE 3]
+  #<a> = [465 + 80 * #<k>]
+  F3000
+  G53 G1 Y#<a>
+  G4 P0.5
+  M68 E0 Q[200 + #<k>]
+  F120
+  #<n> = 0
+  o220 while [#<n> LT 7]
+    G53 G1 Y[#<a> + 4]
+    G53 G1 Y#<a>
+    #<n> = [#<n> + 1]
+  o220 endwhile
+  G4 P0.5
+  M68 E0 Q0
+  #<k> = [#<k> + 1]
+o210 endwhile
+
+( --- 210 --- )
+F3000
+G53 G1 Y612
+G4 P0.5
+M68 E0 Q210
+F4500
+#<n> = 0
+o230 while [#<n> LT 10]
+  G53 G1 Y642
+  G4 P0.3
+  G53 G1 Y612
+  G4 P0.3
+  #<n> = [#<n> + 1]
+o230 endwhile
+G4 P0.5
+M68 E0 Q0
+F3000
+G53 G1 Y627
+G4 P0.5
+
+M68 E0 Q0          ( tells record.sh that the program is finished )
+M68 E1 Q0
+M2
