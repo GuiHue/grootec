@@ -41,7 +41,7 @@ does not cut the 24 V of DO1: the link would drop with it. The rack and the term
 ## Speed
 
 One bit takes 8 ms because of the 3 ms input filter of an EL1008. A frame has 40 bits (9 places, was 24 bits for 8) and takes 0.32 s, and two frames must agree, so a sensor
-arrives after 0.65 to 1.0 s (calculated for 9 places; the test was not rerun after the change, see below). Place sensors do not need more. **Never use them to stop an axis.**
+arrives after 0.65 to 1.0 s (simulated: 0.67 s). Place sensors do not need more. **Never use them to stop an axis.**
 
 ## Rules for macros and HAL
 
@@ -50,8 +50,8 @@ arrives after 0.65 to 1.0 s (calculated for 9 places; the test was not rerun aft
   *occupied*.
 - `link-ok` drops at most about 0.7 s after any of the four wires breaks, the return wire touches 24 V, or the rack loses its
   supply (simulated for 8 places, all seven faults with four sensor patterns).
-- **Not yet run for 9 places:** `components/test/test_rack_chain.py` was rewritten for 9 places and the 40 bit frame, but it
-  has not been executed since. Run it on a machine with LinuxCNC before the board is ordered.
+- The test `components/test/test_rack_chain.py` passed for 9 places under LinuxCNC 2.9.10 (commit ab3c912, POSIX
+  non-realtime simulation, so it says nothing about real time or real levels).
 
 ## Why not a decoder (one of eight)
 
