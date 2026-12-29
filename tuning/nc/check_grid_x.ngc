@@ -1,0 +1,55 @@
+( Grid of X, program 23 "grid_x", version 1. About 10 minutes. )
+( LARGE RANGE: only after a clean large run, check_x_large.ngc or guide_x_large.ngc, with the same values. )
+( WHAT MOVES: first X to 336 and Y to 627 - the middle -, then X between 40 and 630 on 7 lines, Y 40 to 1210. Machine coordinates. )
+(             Nearly the whole table, up to 9000 mm/min. )
+( BEFORE: start run-xy.sh, Home All - Z goes up first -, check that Z is up. The whole table must be clear: )
+(         no workpiece, clamps or tools anywhere X and Y can reach. Hand on the E-stop. )
+( FIRST TIME: run it once at 10 to 20 % feed override without recording and watch it to the end. )
+( MEASURING: check/grid.py run x  in a second terminal, then this program at exactly 100 % feed override. )
+( Don't edit it: recordings only compare if the program is the same. A change needs a new version number below. )
+
+G17 G21 G40 G49 G61 G80 G90 G94
+M68 E0 Q0          ( segment 0 = not measured )
+M68 E2 Q1          ( program version )
+M68 E1 Q23         ( program number )
+
+F3000
+G53 G1 X336 Y627
+G53 G1 X40
+
+( --- loosen up over the whole travel, not measured --- )
+F4500
+#<n> = 0
+o100 while [#<n> LT 2]
+  G53 G1 X630
+  G53 G1 X40
+  #<n> = [#<n> + 1]
+o100 endwhile
+
+( --- segment 10 x line + feed: on each line there and back at 2250, 4500, 6750 and 9000, the feeds of the large run --- )
+#<i> = 1
+o110 while [#<i> LE 7]
+  F3000
+  G53 G1 Y[40 + 195 * [#<i> - 1]]
+  #<k> = 1
+  o120 while [#<k> LE 4]
+    F[2250 * #<k>]
+    G4 P0.5
+    M68 E0 Q[10 * #<i> + #<k>]
+    G53 G1 X630
+    G4 P0.5
+    G53 G1 X40
+    G4 P0.5
+    M68 E0 Q0
+    #<k> = [#<k> + 1]
+  o120 endwhile
+  #<i> = [#<i> + 1]
+o110 endwhile
+
+F3000
+G53 G1 X336 Y627
+G4 P0.5
+
+M68 E0 Q0          ( tells record.sh that the program is finished )
+M68 E1 Q0
+M2

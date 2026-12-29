@@ -1,0 +1,20 @@
+{
+ "reason": "Initial state, program z (1 of 2). The program runs twice without a change. This shows the present state and how well the measurement repeats.",
+ "changes": [],
+ "session": "z-1",
+ "decision": "3cc4ef2c8892ea755d6499215be1535eb8a7cb3ed5f6054eb7f289cd7255b974",
+ "run": {
+  "program": "nc/guide_z.ngc",
+  "program_sha256": "1b803293c961cbc44e3c23e99e0fc612334ffd8f545dac12a90068dd5c875a3c",
+  "axes": "Z. X and Y stay where they are, their motors hold",
+  "max_feed": "6000 mm/min",
+  "area_abs_mm": {
+   "z": [
+    -100,
+    -10
+   ]
+  },
+  "before": "No tool in the spindle, nothing under the spindle nose down to Z-100. E-stop in hand",
+  "after": "Z stops at Z-20"
+ }
+}

@@ -475,7 +475,7 @@ class Reject(Base):
         self.assertEqual(M.evaluate(f)["program"], "xy")
 
     def test_program(self):
-        for col, val, text in (("prog", 7, "unknown program"), ("ver", 1, "version 1"), ("seg", 21, "does not belong")):
+        for col, val, text in (("prog", 99, "unknown program"), ("prog", 7, "doesn't hold this axis"), ("ver", 1, "version 1"), ("seg", 21, "does not belong")):
             b = self.good.copy()
             i = b[:, 3] > 0
             b[i, self.col(col)] = val

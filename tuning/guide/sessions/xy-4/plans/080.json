@@ -1,0 +1,31 @@
+{
+ "reason": "Y1 and Y2: P1.062 = 6. Claude: Finding: The bump where Y reverses fell from 22-25 to 12-15 um at F1500 and from 27-29 to 14-16 um at F6000. The largest error is 22.4 um up to F1500 (goal 30, circle R10) and 19 um up to F6000 (goal 100). No new line in the torque, at standstill nothing changed. Cause in the loop: Still friction at the reversal of Y. The bump shrinks nearly evenly, 12 um for the first 2 % and 8 to 12 um for the second, and it still points outward, so Y is still compensated too little. Why turn this: P1.062 of Y goes from 4 to 6 %, below the 8 % of X and well below the measured friction of 14 %. At the present rate 6 to 7 % would remove the bump; more would push it inward. It is meant as the last step in friction: afterwards less than 5 % per step can be gained. What to see or hear afterwards: If right: the bump of Y is about 5 um and the largest error about 16 um. If the bump turns inward by more than 5 um, or Y ticks or gets restless at the reversal, it goes back to 4 %. Prediction: error = 55.0, lag_x = 15.3, lag_y = 15.3. The fixed rules would: X P2.000 73 -> 52; X P2.089 75 -> 52; Y1 + Y2 P2.089 75 -> 52.",
+ "changes": [
+  "y1:P1.062=4:6",
+  "y2:P1.062=4:6"
+ ],
+ "session": "xy-4",
+ "decision": "0eb3b8e127e3716e99aadf5ce3221c70a7a71dca5372941b07131c1b3917e463",
+ "run": {
+  "program": "nc/guide_xy.ngc",
+  "program_sha256": "3936999dcdea241dd488c61323f8453af85f874e2f713b6878acabbf8c0df21d",
+  "axes": "X, Y1 + Y2",
+  "max_feed": "8000 mm/min",
+  "area_abs_mm": {
+   "x": [
+    276,
+    396
+   ],
+   "y": [
+    567,
+    687
+   ],
+   "z": [
+    -0.5,
+    0.5
+   ]
+  },
+  "before": "Table clear, no tool in the spindle, Z at the top. E-stop in hand",
+  "after": "After a complete recording X and Y move at 100 mm/s to X10 Y10, for this the range from 5 mm applies"
+ }
+}

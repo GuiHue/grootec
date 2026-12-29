@@ -1,0 +1,31 @@
+{
+ "reason": "Y1 and Y2: P1.062 = 4. Claude: Finding: Both goals are reached: 27.6 um up to F1500 (goal 30) and 31.2 um up to F6000 (goal 100). The 45 deg line at F6000 fell from 119 to 8 um, lag2 from 114 to 3 um. What is left is the bump where Y reverses: 22 to 25 um at F1500 (34 before) and 27 to 29 um at F6000 (42 to 44 before); X has 1 to 4 um there. Cause in the loop: Friction at the reversal of Y. The lags are equal now, X 15.3 and Y 15.3 ms, so the lag plays no part any more. Why turn this: P1.062 of Y goes from 2 to 4 %. The first 2 % took about 12 um off the bump, more than the 4 um predicted, so another 2 % should bring it near 11 um. X runs with 8 %, the measured friction of Y is 14 %, so 4 % is still careful. Nothing else needs to change; the goal is met at 92 %, which is no reserve yet. What to see or hear afterwards: If right: the bump of Y falls to about 11 um at F1500, the largest error to about 16 um. If it turns inward (negative) or Y gets restless at standstill or at the reversal, 4 % is too much and it goes back to 2 %. Prediction: error = 55.0, lag_x = 15.3, lag_y = 15.3. The fixed rules would: X P2.000 73 -> 52; X P2.089 75 -> 52; Y1 + Y2 P2.089 75 -> 52.",
+ "changes": [
+  "y1:P1.062=2:4",
+  "y2:P1.062=2:4"
+ ],
+ "session": "xy-4",
+ "decision": "55bd6477201ca2a4c388999ab63cd124b4fa3234cb34ea673a74b117a189a03a",
+ "run": {
+  "program": "nc/guide_xy.ngc",
+  "program_sha256": "3936999dcdea241dd488c61323f8453af85f874e2f713b6878acabbf8c0df21d",
+  "axes": "X, Y1 + Y2",
+  "max_feed": "8000 mm/min",
+  "area_abs_mm": {
+   "x": [
+    276,
+    396
+   ],
+   "y": [
+    567,
+    687
+   ],
+   "z": [
+    -0.5,
+    0.5
+   ]
+  },
+  "before": "Table clear, no tool in the spindle, Z at the top. E-stop in hand",
+  "after": "After a complete recording X and Y move at 100 mm/s to X10 Y10, for this the range from 5 mm applies"
+ }
+}

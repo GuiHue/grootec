@@ -1,5 +1,5 @@
 # =====================================================================================
-#  groot - AXES-ONLY postgui HAL: drive alarm panel (lib/axes-only/panel.xml)
+#  groot - AXES-ONLY postgui HAL: drive alarm panel (lib/axes-only/panel.xml) and pendant
 # =====================================================================================
 
 # Alarm LEDs
@@ -20,3 +20,6 @@ unlinkp lcec.0.a-axis.srv-fault-reset
 net     machine-is-on           => drive-reset-or.in0
 net     drive-alarm-reset-btn   pyvcp.alarm-reset => drive-reset-or.in1
 net     drive-fault-reset       drive-reset-or.out => lcec.0.x-axis.srv-fault-reset lcec.0.y1-axis.srv-fault-reset lcec.0.y2-axis.srv-fault-reset lcec.0.z-axis.srv-fault-reset lcec.0.a-axis.srv-fault-reset
+
+# Wireless pendant
+source  lib/axes-only/pendant.hal
