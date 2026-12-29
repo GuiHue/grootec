@@ -4,6 +4,7 @@ Abgeleitet aus dem 8er-Rack (`../quellen`): Teilung 73 mm, der Sensor sitzt auf 
 
 - `src9.py ../quellen quellen` erzeugt die Quellen, `make9.py quellen rack.json` die Bauschritte, `soll.py rack.json` die Sollwerte.
 - `coll.py` prueft Ueberschneidungen und den Haubenschwenk, `gap.py` die Abstaende von Spindel und Werkzeugen (OCP).
+- `screws.py` setzt die 58 Linsenschrauben als Koerper ein und prueft Koepfe und Schaefte, geschlossen und ueber den Schwenk.
 - `chk.py` prueft den Verschlussblock (deckt bei geschlossener Haube beide Laserfenster ab) und die verlaengerte Unterlage ueber den Schwenk.
 - In Fusion: `../bau.py` laden und `bauen(<dieser Ordner>, g)` wiederholen, bis `ALLE` erscheint.
 

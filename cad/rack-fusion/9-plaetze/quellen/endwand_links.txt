@@ -8,18 +8,18 @@ part "Endwand links" {
   wall = extrude(wall_s, 2.60 mm)
   sketch ledge_s on yz(-355.10 mm) { p = polygon([[-117.47 mm, -28.78 mm], [-98.46 mm, 58.90 mm], [-39.22 mm, 58.90 mm], [-24.76 mm, 11.78 mm], [-27.06 mm, 11.07 mm], [-41.00 mm, 56.50 mm], [-96.53 mm, 56.50 mm], [-115.12 mm, -29.29 mm]]) }
   ledge = extrude(ledge_s, 10.20 mm)
-  boss_f1 = tube(along: [[-349.90 mm, -103.85 mm, 34.03 mm], [-349.90 mm, -97.11 mm, 32.56 mm]], d: 9.0 mm)
-  boss_f2 = tube(along: [[-349.90 mm, -115.50 mm, -19.73 mm], [-349.90 mm, -108.76 mm, -21.19 mm]], d: 9.0 mm)
-  boss_r1 = tube(along: [[-349.90 mm, -70.50 mm, 58.90 mm], [-349.90 mm, -70.50 mm, 52.00 mm]], d: 9.0 mm)
-  boss_b1 = tube(along: [[-349.90 mm, -31.25 mm, 32.91 mm], [-349.90 mm, -37.84 mm, 30.89 mm]], d: 9.0 mm)
+  boss_f1 = tube(along: [[-349.90 mm, -103.85 mm, 34.03 mm], [-349.90 mm, -95.84 mm, 32.28 mm]], d: 9.0 mm)
+  boss_f2 = tube(along: [[-349.90 mm, -115.50 mm, -19.73 mm], [-349.90 mm, -107.49 mm, -21.47 mm]], d: 9.0 mm)
+  boss_r1 = tube(along: [[-349.90 mm, -70.50 mm, 58.90 mm], [-349.90 mm, -70.50 mm, 50.70 mm]], d: 9.0 mm)
+  boss_b1 = tube(along: [[-349.90 mm, -31.25 mm, 32.91 mm], [-349.90 mm, -39.08 mm, 30.51 mm]], d: 9.0 mm)
   sketch n1_s on yz(-343.90 mm) { p = polygon([[-99.91 mm, 57.41 mm], [-99.35 mm, 60.00 mm], [-96.70 mm, 60.00 mm], [-96.70 mm, 59.05 mm], [-86.70 mm, 59.05 mm], [-86.70 mm, 56.55 mm], [-96.57 mm, 56.55 mm], [-98.66 mm, 46.91 mm], [-101.10 mm, 47.44 mm], [-98.98 mm, 57.21 mm]]) }
   n1 = cut(n1_s, depth: 11.00 mm)
   sketch n2_s on yz(-343.90 mm) { p = polygon([[-41.06 mm, 60.00 mm], [-38.41 mm, 60.00 mm], [-37.63 mm, 57.47 mm], [-38.54 mm, 57.19 mm], [-35.61 mm, 47.63 mm], [-38.00 mm, 46.89 mm], [-40.96 mm, 56.55 mm], [-51.06 mm, 56.55 mm], [-51.06 mm, 59.05 mm], [-41.06 mm, 59.05 mm]]) }
   n2 = cut(n2_s, depth: 11.00 mm)
-  ins_f1 = cut(along: [[-349.90 mm, -104.93 mm, 34.26 mm], [-349.90 mm, -97.89 mm, 32.73 mm]], d: 4.0 mm)
-  ins_f2 = cut(along: [[-349.90 mm, -116.58 mm, -19.50 mm], [-349.90 mm, -109.54 mm, -21.02 mm]], d: 4.0 mm)
-  ins_r1 = cut(along: [[-349.90 mm, -70.50 mm, 60.00 mm], [-349.90 mm, -70.50 mm, 52.80 mm]], d: 4.0 mm)
-  ins_b1 = cut(along: [[-349.90 mm, -30.20 mm, 33.23 mm], [-349.90 mm, -37.08 mm, 31.12 mm]], d: 4.0 mm)
+  ins_f1 = cut(along: [[-349.90 mm, -104.93 mm, 34.26 mm], [-349.90 mm, -96.62 mm, 32.45 mm]], d: 4.0 mm)
+  ins_f2 = cut(along: [[-349.90 mm, -116.58 mm, -19.50 mm], [-349.90 mm, -108.27 mm, -21.29 mm]], d: 4.0 mm)
+  ins_r1 = cut(along: [[-349.90 mm, -70.50 mm, 60.00 mm], [-349.90 mm, -70.50 mm, 51.50 mm]], d: 4.0 mm)
+  ins_b1 = cut(along: [[-349.90 mm, -30.20 mm, 33.23 mm], [-349.90 mm, -38.32 mm, 30.74 mm]], d: 4.0 mm)
   frame hub = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
   frame print_bed = place(origin: [-298.50 mm, 0, 0], z: [-1, 0, 0], x: [0, 1, 0])
 }

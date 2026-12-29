@@ -30,8 +30,8 @@ part "Riemenkasten" {
   cap = extrude(cap_plan, 4.6 mm)
   sketch cap_room_plan on yz(-19.5 mm) { room = polygon([[30.4 mm, 50 mm], [44.1 mm, 50 mm], [44.1 mm, 92.4 mm], [30.4 mm, 92.4 mm]]) }
   cap_room = cut(cap_room_plan, depth: 5.5 mm)
-  // Two M3 countersunk into the bearing plate
-  screws = hole(shell.right, at: [[10.4 mm, 28 mm, 66 mm], [10.4 mm, 46 mm, 60 mm]], d: 3.4 mm, countersink_d: 6.2 mm)
+  // Two M3x8 button heads into the bearing plate
+  screws = hole(shell.right, at: [[10.4 mm, 28.4 mm, 66 mm], [10.4 mm, 41.3 mm, 57.3 mm]], d: 3.4 mm)
   frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
   frame print_bed = place(origin: [0, 0, 150 mm], z: [0, 0, 1], x: [1, 0, 0])
 }

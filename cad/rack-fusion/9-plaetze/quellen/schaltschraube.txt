@@ -1,11 +1,11 @@
 partdown 3
-part "Schaltschraube M4x10" {
+part "Schaltschraube M4x12" {
   material "1018 steel"
   color "#9aa1a8"
   bought
-  sketch h on xy { head = circle(d: 7 mm) }
-  head = extrude(h, 4 mm)
+  sketch h on xy { head = circle(d: 7.6 mm) }
+  head = extrude(h, 2.2 mm)
   sketch s on xy { shank = circle(d: 3.9 mm) }
-  shank = extrude(s, 9 mm, down: true)
+  shank = extrude(s, 11.8 mm, down: true)
   frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
 }

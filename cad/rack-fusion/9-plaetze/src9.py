@@ -310,6 +310,42 @@ part "Rack-Platine, 9 Plätze, liegend" {{
 }}
 '''
 T['stecker_hinten']=T['stecker_hinten'].replace('-146.6 mm','-159.5 mm').replace('-183.8 mm','-196.7 mm').replace('[46.9 mm, 16.4 mm]',f'[{DX:g} mm, {DZ:g} mm]')
+# ---- fewer screw types (Guido, Dec 29): button heads ISO 7380 M3x8, M3x12, M4x12, M6x16, M6x20
+def longer(f,name,e):
+    """moves the end of a cut/tube along its own direction by e"""
+    n=lambda v:f'{v:.2f}'
+    pat=re.compile(r'(  '+name+r' = (?:cut|tube)\(along: \[\[)([^\]]*)(\], \[)([^\]]*)(\]\])'); m=pat.search(T[f]); assert m,(f,name)
+    p,q=[[float(x.replace('mm','')) for x in g.split(',')] for g in (m[2],m[4])]; L=sum((a-c)**2 for a,c in zip(p,q))**.5
+    T[f]=pat.sub(lambda m:m[1]+m[2]+m[3]+', '.join(n(c+(c-a)/L*e)+' mm' for a,c in zip(p,q))+m[5],T[f],1)
+for f in('endwand_links','endwand_rechts'):
+    for x in('f1','f2','r1','b1'): longer(f,'boss_'+x,1.3); longer(f,'ins_'+x,1.3)
+for f,x in(('arm',(0,)),('arm_links',(0,1)),('arm_rechts',(0,1))):
+    for i in x: longer(f,f'bb{i}',1.3); longer(f,f'ins_b{i}',1.3)
+longer('leiste_hinten_l','b',1.3); longer('leiste_hinten_l','ins',1.3)
+r('motorhalter','  motor_holes = cut(motor_plan, depth: 7 mm)\n','  motor_holes = cut(motor_plan, depth: 7 mm)\n  // Heads and washers of the four M3x8 lie 1.5 mm deep, 3.5 mm plate stay\n  sketch pocket_plan on yz(-15 mm) { pockets = rect(7.6 mm, 13.8 mm, center: [35 mm, 11.75 mm], corner: 3.7 mm) + rect(7.6 mm, 13.8 mm, center: [66 mm, 11.75 mm], corner: 3.7 mm) + rect(7.6 mm, 13.8 mm, center: [35 mm, 42.75 mm], corner: 3.7 mm) + rect(7.6 mm, 13.8 mm, center: [66 mm, 42.75 mm], corner: 3.7 mm) }\n  pockets = cut(pocket_plan, depth: 1.5 mm)\n')
+r('motorhalter',', countersink_d: 12.6 mm',''); r('lagerplatte',', countersink_d: 12.6 mm',''); r('halter_offen',', countersink_d: 12.6 mm',''); r('halter_zu',', countersink_d: 12.6 mm','')
+r('lagerplatte','[2.3 mm, ','[1.8 mm, ',2)
+r('riemenkasten',', countersink_d: 6.2 mm',''); r('riemenkasten','Two M3 countersunk','Two M3x8 button heads')
+r('klemmplatte',', countersink_d: 6.2 mm',''); r('klemmplatte','two countersunk M3x12','two M3x12 button heads')
+r('gabelkappe','82 mm]], d: 3.4 mm)\n','82 mm]], d: 3.4 mm)\n  head_room = cut(along: [[349 mm, 10 mm, 95 mm], [349 mm, 10 mm, 92.4 mm]], d: 6.5 mm)\n')
+for y in(70,40): r('verschlussblock',f'[336.5 mm, -{y} mm, 113 mm]',f'[335.9 mm, -{y} mm, 113 mm]')
+r('verschlussblock','  insert_1 =','  head_1 = cut(along: [[324 mm, -70 mm, 113 mm], [326.8 mm, -70 mm, 113 mm]], d: 6.5 mm)\n  head_2 = cut(along: [[324 mm, -40 mm, 113 mm], [326.8 mm, -40 mm, 113 mm]], d: 6.5 mm)\n  insert_1 =')
+longer('arm_links','insert_zu',2.5); longer('arm_rechts','insert_offen',2.5)
+for f in('arm_links','arm_rechts'): r(f,'Steel screws M4x10','Steel screws M4x12')
+r('schaltschraube','M4x10','M4x12'); r('schaltschraube','circle(d: 7 mm)','circle(d: 7.6 mm)'); r('schaltschraube','extrude(h, 4 mm)','extrude(h, 2.2 mm)'); r('schaltschraube','extrude(s, 9 mm','extrude(s, 11.8 mm')
+for f in('fuss_links','fuss_a','fuss_b','fuss_rechts'):
+    ux=-2.5 if f=='fuss_links' else 0      # hole() counts x from behind
+    r(f,'[0, 60 mm]], d: 8.4 mm)',f'[{-ux:g} mm, 60 mm]], d: 6.6 mm)\n  // Heads and washers of the M6x20 lie 5 mm deep, 7 mm of plastic stay under them\n  bolt_low = cut(along: [[0, 13 mm, 20 mm], [0, 7 mm, 20 mm]], d: 13 mm)\n  bolt_high = cut(along: [[{ux:g} mm, 13 mm, 60 mm], [{ux:g} mm, 7 mm, 60 mm]], d: 13 mm)')
+    T[f]=T[f].replace('M8','M6')
+for f in('lagerplatte','riemenkasten'): T[f]=T[f].replace('46 mm, 60 mm]','41.3 mm, 57.3 mm]').replace('28 mm, 66 mm]','28.4 mm, 66 mm]')     # head stays clear of the rear cover
+r('lagerplatte','[[16 mm, 25 mm, 60 mm], [16 mm, 25 mm, 20 mm]]','[[16.6 mm, 25 mm, 60 mm], [16.6 mm, 25 mm, 20 mm]]')
+r('platinenkasten','  screws = cut(m6_plan, depth: 5 mm)\n','  screws = cut(m6_plan, depth: 5 mm)\n  // Room for the two upper heads, the roof of the wire room bulges 1.2 mm there\n  sketch bulge_plan on xz(-33 mm) { bulge = rect(14.4 mm, 2.2 mm, center: [64 mm, 66.1 mm]) + rect(14.4 mm, 2.2 mm, center: [89 mm, 66.1 mm]) }\n  bulge = extrude(bulge_plan, 13 mm)\n  sketch head_plan on xz(-24 mm) { heads = rect(11.6 mm, 3 mm, center: [64 mm, 64.3 mm]) + rect(11.6 mm, 3 mm, center: [89 mm, 64.3 mm]) }\n  head_room = cut(head_plan, depth: 9.5 mm)\n')
+# third hole of the arms sat 1.3 mm beside the hole of the front sheet: the sheet follows the arms
+for x in('-294.00','15.00','332.00'): r('blech_vorn',f'[{x} mm, -105.91 mm, 34.47 mm], [{x} mm, -103.37 mm, 33.92 mm]',f'[{x} mm, -105.64 mm, 35.72 mm], [{x} mm, -103.10 mm, 35.17 mm]')
+r('platinenkasten','pcb_inserts = cut(insert_plan, depth: 6 mm)','pcb_inserts = cut(insert_plan, depth: 6.3 mm)')      # M3x8 with a plastic washer
+# flats as long as the filing jig cuts them
+T['welle'],n=re.subn(r'depth: 13\.\d* mm','depth: 20.8 mm',T['welle']); assert n==3
+r('welle','flat_left_plan on yz(-297.2 mm)','flat_left_plan on yz(-290.2 mm)'); r('welle','flat_mid_plan on yz(18.5 mm)','flat_mid_plan on yz(22.4 mm)')
 json=None
 for k,v in T.items(): open(f'{B}/{k}.txt','w').write(v)
 print(len(T))

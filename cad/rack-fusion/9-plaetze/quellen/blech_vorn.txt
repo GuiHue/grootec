@@ -6,11 +6,11 @@ part "Blech vorn 1 mm" {
   // Flat, 591.4 x 94.5 mm
   sketch sheet_s on yz(-354.70 mm) { p = polygon([[-119.94 mm, -35.00 mm], [-99.92 mm, 57.36 mm], [-98.94 mm, 57.15 mm], [-118.96 mm, -35.21 mm]]) }
   sheet = extrude(sheet_s, 709.40 mm)
-  f0_0 = cut(along: [[-294.00 mm, -105.91 mm, 34.47 mm], [-294.00 mm, -103.37 mm, 33.92 mm]], d: 3.4 mm)
+  f0_0 = cut(along: [[-294.00 mm, -105.64 mm, 35.72 mm], [-294.00 mm, -103.10 mm, 35.17 mm]], d: 3.4 mm)
   f0_1 = cut(along: [[-294.00 mm, -117.56 mm, -19.28 mm], [-294.00 mm, -115.02 mm, -19.83 mm]], d: 3.4 mm)
-  f1_0 = cut(along: [[15.00 mm, -105.91 mm, 34.47 mm], [15.00 mm, -103.37 mm, 33.92 mm]], d: 3.4 mm)
+  f1_0 = cut(along: [[15.00 mm, -105.64 mm, 35.72 mm], [15.00 mm, -103.10 mm, 35.17 mm]], d: 3.4 mm)
   f1_1 = cut(along: [[15.00 mm, -117.56 mm, -19.28 mm], [15.00 mm, -115.02 mm, -19.83 mm]], d: 3.4 mm)
-  f2_0 = cut(along: [[332.00 mm, -105.91 mm, 34.47 mm], [332.00 mm, -103.37 mm, 33.92 mm]], d: 3.4 mm)
+  f2_0 = cut(along: [[332.00 mm, -105.64 mm, 35.72 mm], [332.00 mm, -103.10 mm, 35.17 mm]], d: 3.4 mm)
   f2_1 = cut(along: [[332.00 mm, -117.56 mm, -19.28 mm], [332.00 mm, -115.02 mm, -19.83 mm]], d: 3.4 mm)
   f3_0 = cut(along: [[-349.90 mm, -105.91 mm, 34.47 mm], [-349.90 mm, -103.37 mm, 33.92 mm]], d: 3.4 mm)
   f3_1 = cut(along: [[-349.90 mm, -117.56 mm, -19.28 mm], [-349.90 mm, -115.02 mm, -19.83 mm]], d: 3.4 mm)

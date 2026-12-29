@@ -26,7 +26,7 @@ pl.update(fuss_links=[M(-267,20,0)],fuss_a=[M(-156,20,0)],fuss_b=[M(144,20,0)],f
 pl['kugellager']=[M(x,11.5,114,X) for x in(-286.9,-141.1,158.9,313.9)]
 q=P[:9]
 pl.update(aufnahme=[M(x,-62,80) for x in q[:8]],aufnahme_9=[M(q[8],-62,80)],tpu_ring=[M(x+d,0,81.6) for x in q for d in(-18,18)],schraube_m6=[M(x+d,0,80) for x in q for d in(-18,18)],
- sensor_m8=[M(x,-38.4,88.3,FW) for x in q]+[M(-292.1,-30,92),M(AR,40,66.3)],madenschraube=[M(x,-8.8,92.3) for x in q],led5=[M(x+(28.9 if x<q[8] else -28.9),-23,89.8,FW) for x in q],
+ sensor_m8=[M(x,-38.4,88.3,FW) for x in q]+[M(-292.1,-30,93.8),M(AR,40,68.1)],madenschraube=[M(x,-8.8,92.3) for x in q],led5=[M(x+(28.9 if x<q[8] else -28.9),-23,89.8,FW) for x in q],
  nbt30=[M(x,-62,83.4) for x in q],winkel=[M(x+8*s,0,0) for x,s in zip(q,S)],blasduese_r=[M(x,0,0) for x,s in zip(q,S) if s>0],blasduese_l=[M(x,0,0) for x,s in zip(q,S) if s<0])
 sz,so=old['Schaltschraube M4x10']; sz=[list(r) for r in sz]; so=[list(r) for r in so]; sz[0][3]=-292.1; so[0][3]=AR
 pl.update(schaltschraube=[sz,so],gummi_zu=[M(-292.3,-16.5,102.6)],gummi_offen=[M(AR,58,55.7)],halter_zu=[M(-292.1,0,0)],halter_offen=[M(AR,20,0)],kanal=[M(0,20,0)],kanal_rechts=[M(0,20,0)])

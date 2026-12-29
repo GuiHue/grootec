@@ -22,12 +22,12 @@ part "Arm links" {
   back_flange = extrude(back_flange_s, 20.00 mm)
   sketch back_rib_s on yz(-3.30 mm) { p = polygon([[-38.12 mm, 59.04 mm], [-23.71 mm, 12.10 mm], [-26.58 mm, 11.22 mm], [-40.98 mm, 58.16 mm]]) }
   back_rib = extrude(back_rib_s, 6.60 mm)
-  bb0 = tube(along: [[-7.00 mm, -31.25 mm, 32.91 mm], [-7.00 mm, -37.84 mm, 30.89 mm]], d: 7.8 mm)
-  bb1 = tube(along: [[7.00 mm, -31.25 mm, 32.91 mm], [7.00 mm, -37.84 mm, 30.89 mm]], d: 7.8 mm)
+  bb0 = tube(along: [[-7.00 mm, -31.25 mm, 32.91 mm], [-7.00 mm, -39.08 mm, 30.51 mm]], d: 7.8 mm)
+  bb1 = tube(along: [[7.00 mm, -31.25 mm, 32.91 mm], [7.00 mm, -39.08 mm, 30.51 mm]], d: 7.8 mm)
   // Bosses for the brass inserts, 2.5 mm of plastic around each
   sketch boss_plan on yz(-4.5 mm) { boss = polygon([[-83.00 mm, 46.00 mm], [-73.00 mm, 46.00 mm], [-73.00 mm, 56.90 mm], [-83.00 mm, 56.90 mm]]) + polygon([[-68.00 mm, 46.00 mm], [-58.00 mm, 46.00 mm], [-58.00 mm, 56.90 mm], [-68.00 mm, 56.90 mm]]) + polygon([[-102.76 mm, 29.99 mm], [-100.64 mm, 39.76 mm], [-90.47 mm, 37.56 mm], [-92.59 mm, 27.78 mm]]) + polygon([[-114.67 mm, -25.01 mm], [-112.55 mm, -15.24 mm], [-102.39 mm, -17.44 mm], [-104.51 mm, -27.22 mm]]) }
   boss = extrude(boss_plan, 9 mm)
-  // Steel screws M4x10 in brass inserts switch the two sensors: lower one for closed (left arm), upper one for open (right arm)
+  // Steel screws M4x12 in brass inserts switch the two sensors: lower one for closed (left arm), upper one for open (right arm)
   sketch flag_zu_plan on yz(-2.6 mm) { flag = rect(9 mm, 20 mm, center: [-41.5 mm, -6.8 mm]) }
   flag_zu = extrude(flag_zu_plan, 9 mm)
   // Clamp on the outer side: the shaft lies in this half shell, an aluminium plate presses on the shaft's flat from below. No hole through the shaft
@@ -37,8 +37,8 @@ part "Arm links" {
   notch_front = cut(notch_front_s, depth: 41 mm)
   sketch notch_back_s on yz(30 mm) { p = polygon([[-41.06 mm, 60.00 mm], [-38.41 mm, 60.00 mm], [-37.63 mm, 57.47 mm], [-38.54 mm, 57.19 mm], [-35.61 mm, 47.63 mm], [-38.00 mm, 46.89 mm], [-40.96 mm, 56.55 mm], [-51.06 mm, 56.55 mm], [-51.06 mm, 59.05 mm], [-41.06 mm, 59.05 mm]]) }
   notch_back = cut(notch_back_s, depth: 41 mm)
-  ins_b0 = cut(along: [[-7.00 mm, -30.20 mm, 33.23 mm], [-7.00 mm, -37.08 mm, 31.12 mm]], d: 4.0 mm)
-  ins_b1 = cut(along: [[7.00 mm, -30.20 mm, 33.23 mm], [7.00 mm, -37.08 mm, 31.12 mm]], d: 4.0 mm)
+  ins_b0 = cut(along: [[-7.00 mm, -30.20 mm, 33.23 mm], [-7.00 mm, -38.32 mm, 30.74 mm]], d: 4.0 mm)
+  ins_b1 = cut(along: [[7.00 mm, -30.20 mm, 33.23 mm], [7.00 mm, -38.32 mm, 30.74 mm]], d: 4.0 mm)
   clamp_insert_1 = cut(along: [[-11.4 mm, -9.3 mm, -5 mm], [-11.4 mm, -9.3 mm, 3.2 mm]], d: 4.0 mm)
   clamp_insert_2 = cut(along: [[-11.4 mm, 9.3 mm, -5 mm], [-11.4 mm, 9.3 mm, 3.2 mm]], d: 4.0 mm)
   sketch bore_plan on yz(30 mm) { bore = circle(d: 12.1 mm) }
@@ -54,7 +54,7 @@ part "Arm links" {
   landing_4 = cut(along: [[0, -103.45 mm, -22.33 mm], [0, -99.54 mm, -23.18 mm]], d: 10.0 mm)
   insert_4 = cut(along: [[0, -102.47 mm, -22.54 mm], [0, -109.31 mm, -21.06 mm]], d: 4.0 mm)
   way_4 = cut(along: [[0, -103.45 mm, -22.33 mm], [0, -117.13 mm, -19.36 mm]], d: 3.4 mm)
-  insert_zu = cut(along: [[1.9 mm, -41.5 mm, -17 mm], [1.9 mm, -41.5 mm, -7 mm]], d: 5.6 mm)
+  insert_zu = cut(along: [[1.9 mm, -41.5 mm, -17 mm], [1.90 mm, -41.50 mm, -4.50 mm]], d: 5.6 mm)
   frame zu = place(origin: [1.9 mm, -41.5 mm, -16.8 mm], z: [0, 0, -1], x: [1, 0, 0])
   frame hub = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
   frame print_bed = place(origin: [10 mm, 0, 0], z: [1, 0, 0], x: [0, 1, 0])

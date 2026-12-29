@@ -26,7 +26,7 @@ part "Sensorhalter Haube offen" {
   port = cut(port_plan, depth: 5 mm)
   grub_way = cut(along: [[10 mm, 20 mm, 50 mm], [0, 20 mm, 50 mm]], d: 3.2 mm)
   grub_insert = cut(along: [[10 mm, 20 mm, 50 mm], [4.5 mm, 20 mm, 50 mm]], d: 4 mm)
-  m6 = hole(plate.back, at: [[15.8 mm, 5 mm, 20 mm]], d: 6.6 mm, countersink_d: 12.6 mm)
+  m6 = hole(plate.back, at: [[15.8 mm, 5 mm, 20 mm]], d: 6.6 mm)
   frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
   frame stop = place(origin: [0, 38 mm, 55.7 mm], z: [0, 0, 1], x: [1, 0, 0])
   frame sensor = place(origin: [0, 20 mm, 66.3 mm], z: [0, 0, 1], x: [1, 0, 0])

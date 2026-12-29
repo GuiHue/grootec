@@ -25,7 +25,7 @@ part "Sensorhalter Haube zu" {
   // M3 insert and grub screw hold the sensor, its height sets the switching point
   grub_way = cut(along: [[0, -41 mm, 68 mm], [0, -30 mm, 68 mm]], d: 3.2 mm)
   grub_insert = cut(along: [[0, -41 mm, 68 mm], [0, -34.9 mm, 68 mm]], d: 4 mm)
-  m6 = hole(tongue.front, at: [[0, -30 mm, 20 mm]], d: 6.6 mm, countersink_d: 12.6 mm)
+  m6 = hole(tongue.front, at: [[0, -30 mm, 20 mm]], d: 6.6 mm)
   frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
   frame stop = place(origin: [-0.2 mm, -16.5 mm, 102.6 mm], z: [0, 0, 1], x: [1, 0, 0])
   frame sensor = place(origin: [0, -30 mm, 92 mm], z: [0, 0, 1], x: [1, 0, 0])

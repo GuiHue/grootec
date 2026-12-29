@@ -30,9 +30,12 @@ part "Fuß ganz links" {
   air_way = cut(air_plan)
   sketch bore_plan on yz(25 mm) { bore = circle(d: 17 mm, center: [shaft_y, shaft_z]) }
   shaft_bore = cut(bore_plan)
-  // M8 into the two rear grooves
-  profile_holes = hole(back.back, at: [[0, 20 mm], [0, 60 mm]], d: 8.4 mm)
-  // Tunnel for the cables behind the profile, between the two M8 screws
+  // M6 into the two rear grooves
+  profile_holes = hole(back.back, at: [[0, 20 mm], [2.5 mm, 60 mm]], d: 6.6 mm)
+  // Heads and washers of the M6x20 lie 5 mm deep, 7 mm of plastic stay under them
+  bolt_low = cut(along: [[0, 13 mm, 20 mm], [0, 7 mm, 20 mm]], d: 13 mm)
+  bolt_high = cut(along: [[-2.5 mm, 13 mm, 60 mm], [-2.5 mm, 7 mm, 60 mm]], d: 13 mm)
+  // Tunnel for the cables behind the profile, between the two M6 screws
   sketch tunnel_plan on yz(25 mm) { tunnel = rect(9.8 mm, 21 mm, center: [4.9 mm, 40 mm], corner: 0.4 mm) }
   tunnel = cut(tunnel_plan)
   // Wires of place 2 come down here. No ear on this side, the next foot carries the shaft 16 mm further on

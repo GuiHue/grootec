@@ -8,11 +8,11 @@ part "Lagerplatte" {
   plate = extrude(plate_plan, 3.2 mm)
   sketch base_plan on xz(-25 mm) { base = rect(18.6 mm, 27 mm, center: [14.7 mm, 65.5 mm]) + rect(18.6 mm, 23 mm, center: [14.7 mm, 17.5 mm]) }
   base = extrude(base_plan, 5 mm)
-  sketch boss_plan on yz(1.9 mm) { bosses = circle(d: 8 mm, center: [28 mm, 66 mm]) + circle(d: 8 mm, center: [46 mm, 60 mm]) }
+  sketch boss_plan on yz(1.9 mm) { bosses = circle(d: 8 mm, center: [28.4 mm, 66 mm]) + circle(d: 8 mm, center: [41.3 mm, 57.3 mm]) }
   bosses = extrude(boss_plan, 4 mm)
-  m6 = hole(base.back, at: [[16 mm, 25 mm, 60 mm], [16 mm, 25 mm, 20 mm]], d: 6.6 mm, countersink_d: 12.6 mm)
-  insert_1 = cut(along: [[9 mm, 28 mm, 66 mm], [2.3 mm, 28 mm, 66 mm]], d: 4 mm)
-  insert_2 = cut(along: [[9 mm, 46 mm, 60 mm], [2.3 mm, 46 mm, 60 mm]], d: 4 mm)
+  m6 = hole(base.back, at: [[16.6 mm, 25 mm, 60 mm], [16.6 mm, 25 mm, 20 mm]], d: 6.6 mm)
+  insert_1 = cut(along: [[9 mm, 28.4 mm, 66 mm], [1.8 mm, 28.4 mm, 66 mm]], d: 4 mm)
+  insert_2 = cut(along: [[9 mm, 41.3 mm, 57.3 mm], [1.8 mm, 41.3 mm, 57.3 mm]], d: 4 mm)
   sketch axle_plan on yz(9 mm) { axle = polygon([[35.42 mm, 81.15 mm], [36.23 mm, 80.50 mm], [37.22 mm, 80.21 mm], [38.25 mm, 80.32 mm], [39.16 mm, 80.81 mm], [39.81 mm, 81.62 mm], [40.10 mm, 82.61 mm], [39.99 mm, 83.64 mm], [39.50 mm, 84.54 mm], [37.58 mm, 86.85 mm], [36.77 mm, 87.50 mm], [35.78 mm, 87.79 mm], [34.75 mm, 87.68 mm], [33.84 mm, 87.19 mm], [33.19 mm, 86.38 mm], [32.90 mm, 85.39 mm], [33.01 mm, 84.36 mm], [33.50 mm, 83.46 mm]]) }
   axle_slot = cut(axle_plan, depth: 5 mm)
   frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])

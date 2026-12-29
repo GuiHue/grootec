@@ -35,9 +35,12 @@ part "Fuß Mitte rechts" {
   sb1 = tube(along: [[15.60 mm, 76.76 mm, 25.52 mm], [15.60 mm, 69.87 mm, 25.05 mm]], d: 8.4 mm)
   si0 = cut(along: [[15.60 mm, 19.00 mm, 74.90 mm], [15.60 mm, 11.04 mm, 70.71 mm]], d: 4.0 mm)
   si1 = cut(along: [[15.60 mm, 79.35 mm, 25.70 mm], [15.60 mm, 70.37 mm, 25.09 mm]], d: 4.0 mm)
-  // M8 into the two rear grooves
-  profile_holes = hole(back.back, at: [[0, 20 mm], [0, 60 mm]], d: 8.4 mm)
-  // Tunnel for the cables behind the profile, between the two M8 screws
+  // M6 into the two rear grooves
+  profile_holes = hole(back.back, at: [[0, 20 mm], [0 mm, 60 mm]], d: 6.6 mm)
+  // Heads and washers of the M6x20 lie 5 mm deep, 7 mm of plastic stay under them
+  bolt_low = cut(along: [[0, 13 mm, 20 mm], [0, 7 mm, 20 mm]], d: 13 mm)
+  bolt_high = cut(along: [[0 mm, 13 mm, 60 mm], [0 mm, 7 mm, 60 mm]], d: 13 mm)
+  // Tunnel for the cables behind the profile, between the two M6 screws
   sketch tunnel_plan on yz(25 mm) { tunnel = rect(9.8 mm, 21 mm, center: [4.9 mm, 40 mm], corner: 0.4 mm) }
   tunnel = cut(tunnel_plan)
   // M6 into the table, slotted 8 mm to square the rack. 4.75 mm off the middle, so the 50 mm grid still fits
