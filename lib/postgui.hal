@@ -4,6 +4,7 @@
 
 source  lib/pendant_whb.hal
 source  lib/mql_postgui.hal
+source  lib/panel_postgui.hal
 # lib/estop.hal is now a regular HALFILE (see [HAL] in grootec.ini)
 #source  archive/lib/post_console.hal   (archived, see archive/README.md)
 

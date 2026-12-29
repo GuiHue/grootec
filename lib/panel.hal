@@ -1,0 +1,326 @@
+# ---------- SIEMENS PANEL (EasyCAT, slave 15) AND WHB PENDANT TOGETHER ----------
+# components/panel_mux.comp decides who moves the axes and who sets the overrides, so that neither device makes
+# a jump. Nothing else may write to axis.L.jog-*, halui.*-override.counts or halui.mode.manual.
+# The pendant side is connected in lib/pendant_whb.hal, the page of Probe Basic in lib/panel_postgui.hal.
+# Description and the first check at the panel: docs/PANEL.md
+
+# ---------- set-up from [PANEL] in grootec.ini ----------
+setp    panel-mux.counts-per-click      [PANEL]COUNTS_PER_CLICK
+setp    panel-mux.wheel-direction       [PANEL]WHEEL_DIRECTION
+setp    panel-mux.wheel-max             [PANEL]WHEEL_MAX
+setp    panel-mux.inc-var               [PANEL]INC_VAR
+setp    panel-mux.volume-reverse        [PANEL]VOLUME_REVERSE
+setp    panel-mux.preflow-reverse       [PANEL]PREFLOW_REVERSE
+
+# ---------- inputs, pressed = 0 ----------
+net     panel-oper      lcec.0.EasyCAT.slave-oper       => panel-mux.oper
+net     panel-wheel     lcec.0.EasyCAT.enc1             => panel-mux.enc
+# [PANEL]VOLUME_KNOB and PREFLOW_KNOB say which potentiometer is which
+net     panel-volume    lcec.0.EasyCAT.analog[PANEL](VOLUME_KNOB)       => panel-mux.analog-volume
+net     panel-preflow   lcec.0.EasyCAT.analog[PANEL](PREFLOW_KNOB)      => panel-mux.analog-preflow
+# JOG
+net     panel-in-01     lcec.0.EasyCAT.in-1     => panel-mux.in-01
+# REPOS
+net     panel-in-02     lcec.0.EasyCAT.in-2     => panel-mux.in-02
+# REF POINT
+net     panel-in-03     lcec.0.EasyCAT.in-3     => panel-mux.in-03
+# TEACH IN
+net     panel-in-04     lcec.0.EasyCAT.in-4     => panel-mux.in-04
+# INC VAR
+net     panel-in-05     lcec.0.EasyCAT.in-5     => panel-mux.in-05
+# INC 1
+net     panel-in-06     lcec.0.EasyCAT.in-6     => panel-mux.in-06
+# MDA
+net     panel-in-07     lcec.0.EasyCAT.in-7     => panel-mux.in-07
+# INC 10
+net     panel-in-08     lcec.0.EasyCAT.in-8     => panel-mux.in-08
+# INC 100
+net     panel-in-09     lcec.0.EasyCAT.in-9     => panel-mux.in-09
+# AUTO
+net     panel-in-10     lcec.0.EasyCAT.in-10    => panel-mux.in-10
+# INC 1000
+net     panel-in-11     lcec.0.EasyCAT.in-11    => panel-mux.in-11
+# INC 10000
+net     panel-in-12     lcec.0.EasyCAT.in-12    => panel-mux.in-12
+# RESET
+net     panel-in-13     lcec.0.EasyCAT.in-13    => panel-mux.in-13
+# SINGLE BLOCK
+net     panel-in-14     lcec.0.EasyCAT.in-14    => panel-mux.in-14
+# NC STOP
+net     panel-in-15     lcec.0.EasyCAT.in-15    => panel-mux.in-15
+# NC START
+net     panel-in-16     lcec.0.EasyCAT.in-16    => panel-mux.in-16
+# MEASURE TOOL
+net     panel-in-17     lcec.0.EasyCAT.in-17    => panel-mux.in-17
+# RELEASE TOOL
+net     panel-in-18     lcec.0.EasyCAT.in-18    => panel-mux.in-18
+# M6
+net     panel-in-19     lcec.0.EasyCAT.in-19    => panel-mux.in-19
+# STORE TOOL
+net     panel-in-20     lcec.0.EasyCAT.in-20    => panel-mux.in-20
+# GET TOOL
+net     panel-in-21     lcec.0.EasyCAT.in-21    => panel-mux.in-21
+# OPEN TC
+net     panel-in-22     lcec.0.EasyCAT.in-22    => panel-mux.in-22
+# AIR
+net     panel-in-23     lcec.0.EasyCAT.in-23    => panel-mux.in-23
+# MQL
+net     panel-in-24     lcec.0.EasyCAT.in-24    => panel-mux.in-24
+# VAC
+net     panel-in-25     lcec.0.EasyCAT.in-25    => panel-mux.in-25
+# PRE -
+net     panel-in-26     lcec.0.EasyCAT.in-26    => panel-mux.in-26
+# blank
+net     panel-in-27     lcec.0.EasyCAT.in-27    => panel-mux.in-27
+# PRE +
+net     panel-in-28     lcec.0.EasyCAT.in-28    => panel-mux.in-28
+# VOL -
+net     panel-in-29     lcec.0.EasyCAT.in-29    => panel-mux.in-29
+# FAST PUMP
+net     panel-in-30     lcec.0.EasyCAT.in-30    => panel-mux.in-30
+# VOL +
+net     panel-in-31     lcec.0.EasyCAT.in-31    => panel-mux.in-31
+# X
+net     panel-in-32     lcec.0.EasyCAT.in-32    => panel-mux.in-32
+# Y
+net     panel-in-33     lcec.0.EasyCAT.in-33    => panel-mux.in-33
+# Z
+net     panel-in-34     lcec.0.EasyCAT.in-34    => panel-mux.in-34
+# A (blank key below X)
+net     panel-in-35     lcec.0.EasyCAT.in-35    => panel-mux.in-35
+# ZERO
+net     panel-in-36     lcec.0.EasyCAT.in-36    => panel-mux.in-36
+# PROBE Z
+net     panel-in-37     lcec.0.EasyCAT.in-37    => panel-mux.in-37
+# POS TC
+net     panel-in-38     lcec.0.EasyCAT.in-38    => panel-mux.in-38
+# POS MHOME
+net     panel-in-39     lcec.0.EasyCAT.in-39    => panel-mux.in-39
+# SAFE Z
+net     panel-in-40     lcec.0.EasyCAT.in-40    => panel-mux.in-40
+# HOME
+net     panel-in-41     lcec.0.EasyCAT.in-41    => panel-mux.in-41
+# blank
+net     panel-in-42     lcec.0.EasyCAT.in-42    => panel-mux.in-42
+# MACHINE ON
+net     panel-in-43     lcec.0.EasyCAT.in-43    => panel-mux.in-43
+# -
+net     panel-in-44     lcec.0.EasyCAT.in-44    => panel-mux.in-44
+# rapid
+net     panel-in-45     lcec.0.EasyCAT.in-45    => panel-mux.in-45
+# +
+net     panel-in-46     lcec.0.EasyCAT.in-46    => panel-mux.in-46
+# SPINDLE STOP
+net     panel-in-47     lcec.0.EasyCAT.in-47    => panel-mux.in-47
+# SPINDLE START
+net     panel-in-48     lcec.0.EasyCAT.in-48    => panel-mux.in-48
+# FEED STOP
+net     panel-in-49     lcec.0.EasyCAT.in-49    => panel-mux.in-49
+# FEED START
+net     panel-in-50     lcec.0.EasyCAT.in-50    => panel-mux.in-50
+# key switch left
+net     panel-in-51     lcec.0.EasyCAT.in-51    => panel-mux.in-51
+# key switch top
+net     panel-in-52     lcec.0.EasyCAT.in-52    => panel-mux.in-52
+# key switch right
+net     panel-in-53     lcec.0.EasyCAT.in-53    => panel-mux.in-53
+# key switch bottom
+net     panel-in-54     lcec.0.EasyCAT.in-54    => panel-mux.in-54
+# spindle switch
+net     panel-in-55     lcec.0.EasyCAT.in-55    => panel-mux.in-55
+# spindle switch
+net     panel-in-56     lcec.0.EasyCAT.in-56    => panel-mux.in-56
+# spindle switch
+net     panel-in-57     lcec.0.EasyCAT.in-57    => panel-mux.in-57
+# spindle switch
+net     panel-in-58     lcec.0.EasyCAT.in-58    => panel-mux.in-58
+# feed switch
+net     panel-in-59     lcec.0.EasyCAT.in-59    => panel-mux.in-59
+# feed switch
+net     panel-in-60     lcec.0.EasyCAT.in-60    => panel-mux.in-60
+# feed switch
+net     panel-in-61     lcec.0.EasyCAT.in-61    => panel-mux.in-61
+# feed switch
+net     panel-in-62     lcec.0.EasyCAT.in-62    => panel-mux.in-62
+# feed switch
+net     panel-in-63     lcec.0.EasyCAT.in-63    => panel-mux.in-63
+
+# ---------- LEDs. RESET (13) and the rapid key (45) have none ----------
+net     panel-lamp-01   panel-mux.lamp-01    => lcec.0.EasyCAT.out-1
+net     panel-lamp-02   panel-mux.lamp-02    => lcec.0.EasyCAT.out-2
+net     panel-lamp-03   panel-mux.lamp-03    => lcec.0.EasyCAT.out-3
+net     panel-lamp-04   panel-mux.lamp-04    => lcec.0.EasyCAT.out-4
+net     panel-lamp-05   panel-mux.lamp-05    => lcec.0.EasyCAT.out-5
+net     panel-lamp-06   panel-mux.lamp-06    => lcec.0.EasyCAT.out-6
+net     panel-lamp-07   panel-mux.lamp-07    => lcec.0.EasyCAT.out-7
+net     panel-lamp-08   panel-mux.lamp-08    => lcec.0.EasyCAT.out-8
+net     panel-lamp-09   panel-mux.lamp-09    => lcec.0.EasyCAT.out-9
+net     panel-lamp-10   panel-mux.lamp-10    => lcec.0.EasyCAT.out-10
+net     panel-lamp-11   panel-mux.lamp-11    => lcec.0.EasyCAT.out-11
+net     panel-lamp-12   panel-mux.lamp-12    => lcec.0.EasyCAT.out-12
+net     panel-lamp-14   panel-mux.lamp-14    => lcec.0.EasyCAT.out-14
+net     panel-lamp-15   panel-mux.lamp-15    => lcec.0.EasyCAT.out-15
+net     panel-lamp-16   panel-mux.lamp-16    => lcec.0.EasyCAT.out-16
+net     panel-lamp-17   panel-mux.lamp-17    => lcec.0.EasyCAT.out-17
+net     panel-lamp-18   panel-mux.lamp-18    => lcec.0.EasyCAT.out-18
+net     panel-lamp-19   panel-mux.lamp-19    => lcec.0.EasyCAT.out-19
+net     panel-lamp-20   panel-mux.lamp-20    => lcec.0.EasyCAT.out-20
+net     panel-lamp-21   panel-mux.lamp-21    => lcec.0.EasyCAT.out-21
+net     panel-lamp-22   panel-mux.lamp-22    => lcec.0.EasyCAT.out-22
+net     panel-lamp-23   panel-mux.lamp-23    => lcec.0.EasyCAT.out-23
+net     panel-lamp-24   panel-mux.lamp-24    => lcec.0.EasyCAT.out-24
+net     panel-lamp-25   panel-mux.lamp-25    => lcec.0.EasyCAT.out-25
+net     panel-lamp-26   panel-mux.lamp-26    => lcec.0.EasyCAT.out-26
+net     panel-lamp-27   panel-mux.lamp-27    => lcec.0.EasyCAT.out-27
+net     panel-lamp-28   panel-mux.lamp-28    => lcec.0.EasyCAT.out-28
+net     panel-lamp-29   panel-mux.lamp-29    => lcec.0.EasyCAT.out-29
+net     panel-lamp-30   panel-mux.lamp-30    => lcec.0.EasyCAT.out-30
+net     panel-lamp-31   panel-mux.lamp-31    => lcec.0.EasyCAT.out-31
+net     panel-lamp-32   panel-mux.lamp-32    => lcec.0.EasyCAT.out-32
+net     panel-lamp-33   panel-mux.lamp-33    => lcec.0.EasyCAT.out-33
+net     panel-lamp-34   panel-mux.lamp-34    => lcec.0.EasyCAT.out-34
+net     panel-lamp-35   panel-mux.lamp-35    => lcec.0.EasyCAT.out-35
+net     panel-lamp-36   panel-mux.lamp-36    => lcec.0.EasyCAT.out-36
+net     panel-lamp-37   panel-mux.lamp-37    => lcec.0.EasyCAT.out-37
+net     panel-lamp-38   panel-mux.lamp-38    => lcec.0.EasyCAT.out-38
+net     panel-lamp-39   panel-mux.lamp-39    => lcec.0.EasyCAT.out-39
+net     panel-lamp-40   panel-mux.lamp-40    => lcec.0.EasyCAT.out-40
+net     panel-lamp-41   panel-mux.lamp-41    => lcec.0.EasyCAT.out-41
+net     panel-lamp-42   panel-mux.lamp-42    => lcec.0.EasyCAT.out-42
+net     panel-lamp-43   panel-mux.lamp-43    => lcec.0.EasyCAT.out-43
+net     panel-lamp-44   panel-mux.lamp-44    => lcec.0.EasyCAT.out-44
+net     panel-lamp-46   panel-mux.lamp-46    => lcec.0.EasyCAT.out-46
+net     panel-lamp-47   panel-mux.lamp-47    => lcec.0.EasyCAT.out-47
+net     panel-lamp-48   panel-mux.lamp-48    => lcec.0.EasyCAT.out-48
+net     panel-lamp-49   panel-mux.lamp-49    => lcec.0.EasyCAT.out-49
+net     panel-lamp-50   panel-mux.lamp-50    => lcec.0.EasyCAT.out-50
+
+# ---------- state of the machine ----------
+net     SYS-machine-is-enabled          => panel-mux.machine-on
+net     panel-estopped                  halui.estop.is-activated        => panel-mux.estopped
+net     pdnt.mode.is-manual             halui.mode.is-manual            => panel-mux.is-manual
+net     MDI-mode                        => panel-mux.is-mdi
+net     pdnt.mode.is-auto               halui.mode.is-auto              => panel-mux.is-auto
+net     panel-teleop                    motion.teleop-mode              => panel-mux.teleop
+net     idle-on                         halui.program.is-idle           => panel-mux.idle
+net     emc-auto                        => panel-mux.running
+net     prog-paused                     halui.program.is-paused         => panel-mux.paused
+net     panel-current-vel               motion.current-vel              => panel-mux.current-vel
+net     spindle-enable                  => panel-mux.spindle-on
+net     tool-change-request             => panel-mux.tool-change
+net     DI-SPINDLE-drawbar-sensor       => panel-mux.drawbar-open
+net     mql-flood-request               => panel-mux.flood
+net     mql-mist-request                => panel-mux.mist
+
+# ---------- jogging: one source for both wheels and the direction keys, 1 count = 0.0001 mm or degree ----------
+
+net     x-is-homed                      => panel-mux.homed-0
+net     jog-x-active         axis.x.wheel-jog-active      => panel-mux.moving-0
+net     jog-x-counts-raw     panel-mux.counts-0           => ilowpass.x.enc-smooth.in
+net     jog-x-counts         ilowpass.x.enc-smooth.out    => axis.x.jog-counts
+setp    axis.x.jog-scale             0.0001
+setp    axis.x.jog-enable            1
+setp    axis.x.jog-vel-mode          1
+setp    ilowpass.x.enc-smooth.scale  1
+setp    ilowpass.x.enc-smooth.gain   0.05
+setp    panel-mux.jog-speed-0        [PANEL]JOG_SPEED_X
+setp    panel-mux.rapid-speed-0      [PANEL]RAPID_SPEED_X
+
+net     y-is-homed                      => panel-mux.homed-1
+net     jog-y-active         axis.y.wheel-jog-active      => panel-mux.moving-1
+net     jog-y-counts-raw     panel-mux.counts-1           => ilowpass.y.enc-smooth.in
+net     jog-y-counts         ilowpass.y.enc-smooth.out    => axis.y.jog-counts
+setp    axis.y.jog-scale             0.0001
+setp    axis.y.jog-enable            1
+setp    axis.y.jog-vel-mode          1
+setp    ilowpass.y.enc-smooth.scale  1
+setp    ilowpass.y.enc-smooth.gain   0.05
+setp    panel-mux.jog-speed-1        [PANEL]JOG_SPEED_Y
+setp    panel-mux.rapid-speed-1      [PANEL]RAPID_SPEED_Y
+
+net     z-is-homed                      => panel-mux.homed-2
+net     jog-z-active         axis.z.wheel-jog-active      => panel-mux.moving-2
+net     jog-z-counts-raw     panel-mux.counts-2           => ilowpass.z.enc-smooth.in
+net     jog-z-counts         ilowpass.z.enc-smooth.out    => axis.z.jog-counts
+setp    axis.z.jog-scale             0.0001
+setp    axis.z.jog-enable            1
+setp    axis.z.jog-vel-mode          1
+setp    ilowpass.z.enc-smooth.scale  1
+setp    ilowpass.z.enc-smooth.gain   0.05
+setp    panel-mux.jog-speed-2        [PANEL]JOG_SPEED_Z
+setp    panel-mux.rapid-speed-2      [PANEL]RAPID_SPEED_Z
+
+net     a-is-homed                      => panel-mux.homed-3
+net     jog-a-active         axis.a.wheel-jog-active      => panel-mux.moving-3
+net     jog-a-counts-raw     panel-mux.counts-3           => ilowpass.a.enc-smooth.in
+net     jog-a-counts         ilowpass.a.enc-smooth.out    => axis.a.jog-counts
+setp    axis.a.jog-scale             0.0001
+setp    axis.a.jog-enable            1
+setp    axis.a.jog-vel-mode          1
+setp    ilowpass.a.enc-smooth.scale  1
+setp    ilowpass.a.enc-smooth.gain   0.05
+setp    panel-mux.jog-speed-3        [PANEL]JOG_SPEED_A
+setp    panel-mux.rapid-speed-3      [PANEL]RAPID_SPEED_A
+
+# ---------- overrides: the counts work relative to the present value, see 4.5 in docs/PANEL.md ----------
+setp    halui.feed-override.scale               0.01
+setp    halui.rapid-override.scale              0.01
+setp    halui.spindle.0.override.scale          0.01
+net     panel-feed-counts       panel-mux.feed-counts           => halui.feed-override.counts
+net     panel-rapid-counts      panel-mux.rapid-counts          => halui.rapid-override.counts
+net     panel-spindle-counts    panel-mux.spindle-counts        => halui.spindle.0.override.counts
+net     pdnt.feed-override.value        halui.feed-override.value       => panel-mux.feed-value
+net     panel-rapid-value               halui.rapid-override.value      => panel-mux.rapid-value
+net     pdnt.spindle.override.value     halui.spindle.0.override.value  => panel-mux.spindle-value
+
+# FEED STOP holds the feed together with the spindle lock (lib/spindle.hal)
+net     panel-feed-hold         panel-mux.feed-hold             => or.feed-hold.in1
+
+# ---------- program and mode keys, in0 of the gates (in1 = pendant) ----------
+net     panel-program-run       panel-mux.program-run           => or.program-run.in0
+net     panel-program-pause     panel-mux.program-pause         => or.program-pause.in0
+net     panel-program-stop      panel-mux.program-stop          => or.program-stop.in0
+net     panel-program-step      panel-mux.program-step          => halui.program.step
+net     program-stop            => panel-mux.stop-request
+# every RESUME goes through panel-mux: it refuses when the spindle was stopped during the pause
+net     program-resume-key      => panel-mux.resume-in
+net     program-resume          panel-mux.program-resume        => halui.program.resume
+net     panel-mode-auto         panel-mux.mode-auto             => or.auto.in0
+net     panel-mode-mdi          panel-mux.mode-mdi              => or.mdi.in0
+net     program-mdi             or.mdi.out                      => halui.mode.mdi
+net     program-manual          panel-mux.mode-manual           => halui.mode.manual
+
+# ---------- spindle, coolant, vacuum, drawbar: in0 = panel, in1 = pendant or button ----------
+net     panel-spindle-start     panel-mux.spindle-start         => or.spindle-start.in0
+net     spindle-start-key       or.spindle-start.out            => halui.spindle.0.start
+net     panel-spindle-stop      panel-mux.spindle-stop          => or.spindle-stop.in0
+net     spindle-stop-key        or.spindle-stop.out             => halui.spindle.0.stop
+net     panel-flood-on          panel-mux.flood-on              => or.flood-on.in0
+net     flood-on-key            or.flood-on.out                 => halui.flood.on
+net     panel-flood-off         panel-mux.flood-off             => or.flood-off.in0
+net     flood-off-key           or.flood-off.out                => halui.flood.off
+net     panel-mist-on           panel-mux.mist-on               => or.mist-on.in0
+net     mist-on-key             or.mist-on.out                  => halui.mist.on
+net     panel-mist-off          panel-mux.mist-off              => or.mist-off.in0
+net     mist-off-key            or.mist-off.out                 => halui.mist.off
+# also set by M171 / M172
+net     DO-CNC-vac-remote       panel-mux.vacuum
+# same input as the button at the Z axis, so the same locks apply (lib/atc.hal)
+net     panel-release-tool      panel-mux.release-tool          => or.drawbar-key.in0
+
+# ---------- machine and macros, texts of the MDI commands in [HALUI] ----------
+net     panel-machine-on        panel-mux.turn-on               => halui.machine.on
+net     panel-estop-reset       panel-mux.estop-reset           => halui.estop.reset
+net     panel-home-all          panel-mux.home-all              => halui.home-all
+net     panel-measure-tool      panel-mux.measure-tool          => halui.mdi-command-19
+net     panel-pos-tc            panel-mux.pos-tc                => halui.mdi-command-20
+net     panel-pos-home          panel-mux.pos-home              => halui.mdi-command-21
+net     panel-safe-z            panel-mux.safe-z                => halui.mdi-command-22
+net     panel-zero-x            panel-mux.zero-0                => halui.mdi-command-23
+net     panel-zero-y            panel-mux.zero-1                => halui.mdi-command-24
+net     panel-zero-z            panel-mux.zero-2                => halui.mdi-command-25
+net     panel-zero-a            panel-mux.zero-3                => halui.mdi-command-26
+
+# ---------- MQL: knobs = overrides, keys = base values (4.7 in docs/PANEL.md) ----------
+net     mql-volume-factor       panel-mux.volume-factor         => mql.override-factor
+net     mql-preflow-factor      panel-mux.preflow-factor        => mql.prime-factor

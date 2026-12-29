@@ -9,6 +9,7 @@ loadusr     -W lcec_conf lib/ethercat-conf.xml
 loadrt      lcec
 loadrt      groot_error
 loadrt      mql
+loadrt      panel_mux
 # ---------- LOAD RT COMPONENTS ----------
 loadrt  offset                              names=offset.ntc
 loadrt  comp                                names=comp.temp,comp.spindlemoving
@@ -19,7 +20,7 @@ loadrt  timedelay                           names=timedelay.conecleaning,timedel
 loadrt  mux8                                names=mux8.atcstatusled
 loadrt  not                                 names=not.atcledslow,not.spindleinhibit,not.estop,not.pdntestop,not.pbtime,not.spindleon,not.spindlehold,not.spindlerunning,not.drawbarrequest,not.estopext
 loadrt  and2                                names=and.atcledslow,and.atcdb,and.tlsactivation,and.3Dprobeactivation,and.spindleatspeed,and.spindlecoast
-loadrt  or2                                 names=or.program-run,or.program-pause,or.program-pause-mql,or.probe,or.auto,or.program-stop,or.program-resume,or.spindle-auto-drawbar,or.spindle-auto-cone-clean,or.spindlebusy,or.spindlecoast,or.spindleturning
+loadrt  or2                                 names=or.program-run,or.program-pause,or.program-pause-mql,or.probe,or.auto,or.program-stop,or.program-resume,or.spindle-auto-drawbar,or.spindle-auto-cone-clean,or.spindlebusy,or.spindlecoast,or.spindleturning,or.feed-hold,or.mdi,or.spindle-start,or.spindle-stop,or.flood-on,or.flood-off,or.mist-on,or.mist-off,or.drawbar-key,or.mql-purge
 loadrt  conv_bit_float                      names=conv_bit_float.spindleinhibit,conv_bit_float.atcstatusled-slow,conv_bit_float.spindleinhibitnot
 loadrt  conv_float_u32                      names=conv_flu32.atcstatusledout
 loadrt  conv_s32_float                      names=conv-s32-float.atc-pocket
@@ -27,7 +28,7 @@ loadrt  conv_u32_bit                        names=conv_u32b.atcstatusledout
 #loadrt  carousel                            pockets=[ATC]POCKETS encoding=index num_sense=2 dir=2
 loadrt  limit1                              names=limit1.spindle
 loadrt  time                                names=time.pb
-loadrt  scale                               names=scale.spindleload,scale.xjog,scale.yjog,scale.zjog,scale.ajog,scale.refvoltage
+loadrt  scale                               names=scale.spindleload,scale.refvoltage
 loadrt  oneshot                             names=oneshot.fault
 loadrt  flipflop                            names=flipflop.spindlelock,flipflop.autodrawbar
 loadrt  mux2                                names=mux2.spindlerpm
@@ -39,6 +40,11 @@ loadrt  mux2                                names=mux2.spindlerpm
 
 addf    lcec.read-all servo-thread
 addf    whb-wheel servo-thread
+addf    panel-mux servo-thread
+addf    ilowpass.x.enc-smooth               servo-thread
+addf    ilowpass.y.enc-smooth               servo-thread
+addf    ilowpass.z.enc-smooth               servo-thread
+addf    ilowpass.a.enc-smooth               servo-thread
 
 addf    motion-command-handler servo-thread
 addf    motion-controller servo-thread
@@ -51,6 +57,13 @@ addf    or.program-pause-mql                servo-thread
 addf    or.probe                            servo-thread
 addf    or.auto                             servo-thread
 addf    or.program-resume                   servo-thread
+addf    or.mdi                              servo-thread
+addf    or.spindle-start                    servo-thread
+addf    or.spindle-stop                     servo-thread
+addf    or.flood-on                         servo-thread
+addf    or.flood-off                        servo-thread
+addf    or.mist-on                          servo-thread
+addf    or.mist-off                         servo-thread
 addf    or.spindle-auto-cone-clean          servo-thread
 addf    offset.ntc.update-feedback          servo-thread
 addf    comp.temp                           servo-thread
@@ -63,6 +76,7 @@ addf    and.spindlecoast                    servo-thread
 addf    timedelay.spindlecoast              servo-thread
 addf    or.spindleturning                   servo-thread
 addf    toggle.pdntestop                    servo-thread
+addf    or.drawbar-key                      servo-thread
 addf    lut5.toolchange                     servo-thread
 
 addf    oneshot.fault                         servo-thread
@@ -81,6 +95,7 @@ addf    not.spindleon                       servo-thread
 addf    flipflop.spindlelock                servo-thread
 addf    lut5.spindlerelease                 servo-thread
 addf    lut5.spindlehold                    servo-thread
+addf    or.feed-hold                        servo-thread
 addf    not.spindlehold                     servo-thread
 addf    and.spindleatspeed                  servo-thread
 addf    limit1.spindle                      servo-thread
@@ -103,19 +118,12 @@ addf    conv_bit_float.atcstatusled-slow    servo-thread
 addf    conv_u32b.atcstatusledout           servo-thread
 addf    conv_flu32.atcstatusledout          servo-thread
 addf    conv-s32-float.atc-pocket           servo-thread
-addf    scale.xjog                          servo-thread
-addf    scale.yjog                          servo-thread
-addf    scale.zjog                          servo-thread
-addf    scale.ajog                          servo-thread
 addf    scale.refvoltage                    servo-thread
-addf    ilowpass.x.enc-smooth               servo-thread
-addf    ilowpass.y.enc-smooth               servo-thread
-addf    ilowpass.z.enc-smooth               servo-thread
-addf    ilowpass.a.enc-smooth               servo-thread
 addf    time.pb                             servo-thread
 addf    scale.spindleload                   servo-thread
 
 addf  groot-error servo-thread
+addf  or.mql-purge servo-thread
 addf  mql servo-thread
 
 # ---------- CLOSE/ WRITE SERVO-THREAD ----------
