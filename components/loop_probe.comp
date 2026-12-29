@@ -1,0 +1,96 @@
+component loop_probe "Adds a small known torque signal to a servo, to measure its control loop while it runs.";
+
+description """
+Used by tuning/loop/ only (loop-*.ini). The signal is added to the torque command inside the drive (torque offset, 0x60B2) while the drive
+keeps its position. How the motor torque answers shows how much reserve the loop has. See tuning/loop/README.md.
+
+The signal is a sum of 64 sine waves from 4 to 450 Hz that repeats every 4096 servo cycles. Its highest value is 'amp', never more than 10 %.
+It runs only while the machine is on AND a program nc/loop_*.ngc says so:
+ prog 41 X (output 0), 42 Y1 + Y2 (outputs 1, 2), 43 Z (output 3), 44 A (output 4)
+ seg 50 all outputs of the axis alike, seg 51 (only Y) Y1 and Y2 against each other with half the size
+It fades in and out within 0.25 s. When the machine goes off it is 0 in the same cycle. A time limit ends it after 'max-s'.
+""";
+
+author "Loop measurement of the groot mill";
+license "GPL";
+option singleton yes;
+
+pin in bit machine_on;
+pin in float prog "motion.analog-out-01";
+pin in float seg "motion.analog-out-00";
+pin out s32 offset_#[5] "torque offset for the drive, 0.1 % of rated torque";
+pin out float signal "the same for the recording, % of rated torque: of the first drive of the axis";
+
+param rw float amp = 0 "highest value, % of rated torque";
+param rw float max_s = 120 "longest time without a break";
+
+variable float table[4096];
+variable int ready;
+variable int n;
+variable int last_seg;
+variable double fade;
+variable double running;
+
+function _;
+;;
+#include <rtapi_math.h>
+
+/* LinuxCNC 2.10 generates these setters itself, see groot_error.comp */
+#ifndef signal_set
+#define signal_set(v) (signal = (v))
+#endif
+#ifndef offset_set
+#define offset_set(i, v) (offset(i) = (v))
+#endif
+
+#define N 4096
+#define LINES 64
+/* turns per N cycles and start of each sine, the best of 4000 random sets, so that the peaks hardly add up */
+static const int turns[LINES] = {
+    16, 18, 19, 21, 22, 24, 26, 28, 30, 32, 35, 37, 40, 43, 47, 50, 54, 59, 63, 68, 73, 79, 85, 92, 99, 107, 115, 124, 134, 144, 155, 167,
+    180, 194, 210, 226, 244, 262, 283, 305, 329, 354, 382, 412, 444, 478, 515, 555, 599, 645, 696, 750, 808, 871, 939, 1012, 1091, 1176,
+    1267, 1366, 1472, 1587, 1710, 1843};
+static const int start[LINES] = {
+    2775, 1353, 2539, 3589, 1719, 1743, 1386, 381, 3013, 2302, 2017, 293, 3676, 4025, 618, 68, 3686, 1058, 1028, 2416, 2670, 4090, 2052,
+    2506, 1773, 411, 426, 1379, 327, 942, 3350, 1907, 2407, 3135, 1479, 2794, 2792, 1325, 190, 3395, 848, 2110, 484, 649, 892, 99, 3788,
+    308, 401, 3740, 2248, 2489, 1787, 1460, 719, 1436, 2217, 2692, 625, 3473, 2859, 2409, 1705, 1913};
+
+/* A few entries per cycle, so that no servo cycle takes noticeably longer. Finished 1 s after the start. */
+static void prepare(float *t, int *done) {
+    int i, k;
+    for (i = 0; i < 4 && *done < N; i++, (*done)++) {
+        double s = 0;
+        for (k = 0; k < LINES; k++) s += cos(6.283185307179586 * ((turns[k] * *done + start[k]) % N) / N);
+        t[*done] = s / 17.25;          /* highest value of the sum, tuning/loop/tests/test_loop.py checks it */
+    }
+}
+
+FUNCTION(_) {
+    int i, first = -1, last = -1, p = (int)(prog + 0.5), s = (int)(seg + 0.5), v;
+    double a = amp > 10 ? 10 : amp > 0 ? amp : 0, x;
+
+    if (ready < N) { prepare(table, &ready); s = 0; }
+    if (p == 41) first = last = 0;
+    else if (p == 42) { first = 1; last = 2; }
+    else if (p == 43) first = last = 3;
+    else if (p == 44) first = last = 4;
+    if (s != 50 && !(s == 51 && p == 42)) s = 0;
+
+    if (!machine_on || first < 0) { fade = 0; running = 0; n = 0; last_seg = 0; }
+    else if (s && (last_seg == s || fade <= 0)) {
+        if (last_seg != s) { last_seg = s; n = 0; running = 0; }
+        running += fperiod;
+        fade += (running < max_s ? 1 : -1) * fperiod / 0.25;
+    } else {
+        fade -= fperiod / 0.25;
+        if (!s) running = 0;
+    }
+    if (fade > 1) fade = 1;
+    if (fade <= 0) { fade = 0; if (!s) last_seg = 0; }
+
+    x = fade > 0 ? a * fade * table[n] * (last_seg == 51 ? 0.5 : 1) : 0;
+    if (++n >= N) n = 0;
+    v = (int)floor(x * 10 + 0.5);
+    for (i = 0; i < 5; i++) offset_set(i, i < first || i > last || first < 0 ? 0 : (last_seg == 51 && i == last) ? -v : v);
+    signal_set(v / 10.0);
+}

@@ -645,6 +645,17 @@ def cmd_read(o):
     return lines + ["Continue with: guide/tune.py next"], {"deviates": bad, "step": step}, 3 if bad else 0
 
 
+def sound_text(csv):
+    """What the microphone heard in this round (sound/), if one is set up. It never stops the tuning."""
+    if not csv.with_suffix(".mic.json").is_file():
+        return []
+    try:
+        r = subprocess.run(["nice", "-n", "19", sys.executable, str(HERE.parent / "sound" / "analyze_sound.py"), str(csv)], capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return [f"Sound not evaluated: {e}"]
+    return (r.stdout.rstrip() or r.stderr.rstrip()).splitlines()
+
+
 def cmd_add(o):
     s, path = current(), Path(o.csv)
     if not path.is_file():
@@ -689,7 +700,7 @@ def cmd_add(o):
     sent = upload(s)
     goals = after["goals"]
     r = next(t for t in after["timeline"] if t["type"] == "record" and t["n"] == len(evs) + 1)
-    return [*record_text(r, goals), *([sent] if sent else []), "", "Continue with: guide/tune.py next"], \
+    return [*record_text(r, goals), *([sent] if sent else []), *sound_text(path), "", "Continue with: guide/tune.py next"], \
         {"n": r["n"], "trouble": r["trouble"], "metrics": m, "step": after["step"]}, 0
 
 
