@@ -1,0 +1,9 @@
+( Laser tool sensor: probe move across the beam. o<laser_seek_across> call [Y] [feed]              )
+( Arms and disarms the input. Returns the Y at contact, #5070 = 1 if there was contact.            )
+o<laser_seek_across> sub
+M64 P#<_ini[ATC]TLS_PIN>
+F#2
+G38.3 Y#1
+M65 P#<_ini[ATC]TLS_PIN>
+o<laser_seek_across> endsub [#5062]
+M2

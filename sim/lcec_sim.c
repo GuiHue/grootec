@@ -65,6 +65,10 @@ typedef struct {
 
   hal_bit_t *mql_enable, *mql_reset, *mql_ready, *mql_err, *sim_mql_error;
   hal_float_t *mql_velocity, *sim_mql_turns;
+
+  /* laser tool sensor, see laser() */
+  hal_bit_t *la_block, *la_on, *la_hood_stuck, *la_crash, *la_dirty;
+  hal_float_t *la_gap, *la_beam, *la_z, *la_length, *la_dia, *la_angle, *la_flat, *la_corner, *la_pos[3];
 } data_t;
 
 static drive_t *drv;
@@ -72,7 +76,6 @@ static din_t *di; /* DI1..DI4 */
 static data_t *d;
 static const int di_channels[4] = {8, 4, 4, 8};
 
-static double sp_speed;
 static double mql_on, mql_turns;
 static int mql_error;
 
@@ -90,6 +93,80 @@ static int u32(hal_u32_t **p, hal_pin_dir_t dir, unsigned init, const char *fmt,
   int r = hal_pin_u32_newf(dir, p, comp_id, fmt, a, n);
   if (r == 0) **p = init;
   return r;
+}
+
+static double sp_speed, tool_angle, hood;
+static int hood_error;
+
+/* does the interval a..b (any order) cover at least 0.1 mm of the 0.3 mm wide beam at y? */
+static int covers(double a, double b, double y) {
+  double lo = fmin(a, b), hi = fmax(a, b);
+  return fmin(hi, y + 0.15) - fmax(lo, y - 0.15) >= 0.1;
+}
+
+/* Fork light barrier and a turning tool with two edges.
+ * The fork lies under the hood of the tool rack, open towards Y-, beam along X (sizes from the 3D model).
+ *   sim.laser.beam      Y of the beam      .gap  X of the middle of the gap      .z  nose height at the beam
+ *   sim.laser.block     1: a block on the hood arm covers the beam while the hood is not open
+ *   sim.laser.hood-stuck   the hood does not move and the rack reports an error
+ *   sim.laser.tool-length, .tool-dia                  sim.laser.tool-angle  0 = end mill, else point angle
+ *   sim.laser.tool-flat  diameter of the flattened tip   sim.laser.tool-corner  radius of round inserts
+ * Returns 1 if the beam is broken. sim.laser.crash latches when tool, nose or portal touch something. */
+static int laser(double x, double y, double z, double rpm, double dt) {
+  double R = *d->la_dia / 2, tip = z - *d->la_length - *d->la_z; /* tip above the beam */
+  double h = -tip, dy, dx, half, a, b, s, c, back, nose;
+  int k, moving, open = *d->dout[12], close = *d->dout[13];
+
+  /* hood of the rack, 3.6 s per swing. Both commands = error until both are off */
+  if (open && close) hood_error = 1;
+  if (!open && !close) hood_error = 0;
+  moving = (open || close) && !hood_error && !*d->la_hood_stuck;
+  if (moving) hood += (open ? dt : -dt) / 3.6;
+  hood = hood < 0 ? 0 : hood > 1 ? 1 : hood;
+
+  back = y - *d->la_beam; /* axis of the spindle behind the beam */
+  dy = -back;
+  dx = fabs(x - *d->la_gap);
+  /* swinging hood against the bracket on the portal, closed or half open hood against the spindle */
+  if (hood > 0 && hood < 1 && y > 830) *d->la_crash = 1;
+  if (hood < 1 && y + 55 > 1200) *d->la_crash = 1;
+  /* nose against hood arm and clamp plate, tools in the other pockets not included */
+  nose = z - *d->la_z;
+  if (nose < (back > 23.5 ? 60 : back > 13.5 ? 35 : 10) && back > -60 && dx < 150) *d->la_crash = 1;
+
+  tool_angle = fmod(tool_angle + rpm / 60.0 * 2 * M_PI * dt, 2 * M_PI);
+
+  /* fork: arms from 23.4 mm on, front 5.6 before the beam, back wall 48.4 behind it, top 6.6 above it, table 88 below */
+  if (tip < 6.6 && dx < 38 + R) {
+    if (back + R > 48.4) *d->la_crash = 1;
+    a = fmax(0, dy - 5.6);
+    if (a < R && dx + sqrt(R * R - a * a) > 23.4) *d->la_crash = 1;
+  }
+  if (tip < -88) *d->la_crash = 1;
+
+  if (hood < 1 && *d->la_block) return 1;
+  if (*d->la_dirty) return 1;
+  if (h < 0 || dx > 23.4) return 0;
+  if (*d->la_angle > 0) { /* cone, round */
+    a = *d->la_flat / 2 + h * tan(*d->la_angle * M_PI / 360.0);
+    a = a > R ? R : a;
+    return covers(-a, a, dy);
+  }
+  if (*d->la_dia < 1) return covers(-R, R, dy);
+  if (h > 2 + *d->la_corner && covers(-0.6 * R, 0.6 * R, dy)) return 1; /* core */
+  a = 0.3 * R; b = R; /* edge from a to b, does not reach the middle */
+  if (*d->la_corner > 0 && h < *d->la_corner) {
+    c = *d->la_corner;
+    half = sqrt(c * c - (c - h) * (c - h));
+    a = R - c - half;
+    b = R - c + half;
+  }
+  for (k = 0; k < 2; k++) {
+    s = sin(tool_angle + k * M_PI);
+    c = 0.05 * R * fabs(cos(tool_angle)); /* thickness of the tooth, must not reach beyond R */
+    if (covers(fmax(fmin(a * s, b * s) - c, -b), fmin(fmax(a * s, b * s) + c, b), dy)) return 1;
+  }
+  return 0;
 }
 
 static void read_all(void *arg, long period) {
@@ -130,6 +207,15 @@ static void read_all(void *arg, long period) {
 
   /* drawbar sensor follows the valve */
   *di[1].sim[0] = *d->dout[4];
+
+  /* laser tool sensor: input low = beam broken. The drives count from the switch-on position, so the
+     test links joint.*.pos-fb to sim.laser.pos-0 to -2 (X, Y, Z) */
+  if (*d->la_on) {
+    *di[2].sim[0] = !laser(*d->la_pos[0], *d->la_pos[1], *d->la_pos[2], sp_speed, dt);
+    *di[0].sim[6] = hood >= 1;
+    *di[0].sim[7] = hood <= 0;
+    *di[3].sim[3] = !hood_error && !*d->la_hood_stuck;
+  }
 
   for (i = 0; i < 4; i++)
     for (c = 0; c < di_channels[i]; c++) {
@@ -289,6 +375,22 @@ int rtapi_app_main(void) {
   r |= bit(&d->mql_err, HAL_OUT, 0, M "stm-error", "", 0);
   r |= bit(&d->sim_mql_error, HAL_IN, 0, "sim.mql.error", "", 0);
   r |= flt(&d->sim_mql_turns, HAL_OUT, 0, "sim.mql.turns", "", 0);
+
+#define L "sim.laser."
+  r |= bit(&d->la_on, HAL_IN, 0, L "on", "", 0);
+  r |= bit(&d->la_hood_stuck, HAL_IN, 0, L "hood-stuck", "", 0);
+  r |= bit(&d->la_dirty, HAL_IN, 0, L "dirty", "", 0);
+  r |= bit(&d->la_crash, HAL_IO, 0, L "crash", "", 0);
+  r |= bit(&d->la_block, HAL_IN, 0, L "block", "", 0);
+  r |= flt(&d->la_gap, HAL_IN, 661, L "gap", "", 0);
+  r |= flt(&d->la_beam, HAL_IN, 1236.6, L "beam", "", 0);
+  r |= flt(&d->la_z, HAL_IN, -187, L "z", "", 0);
+  r |= flt(&d->la_length, HAL_IN, 60, L "tool-length", "", 0);
+  r |= flt(&d->la_dia, HAL_IN, 10, L "tool-dia", "", 0);
+  r |= flt(&d->la_angle, HAL_IN, 0, L "tool-angle", "", 0);
+  r |= flt(&d->la_flat, HAL_IN, 0, L "tool-flat", "", 0);
+  for (i = 0; i < 3; i++) r |= flt(&d->la_pos[i], HAL_IN, 0, L "%spos-%d", "", i);
+  r |= flt(&d->la_corner, HAL_IN, 0, L "tool-corner", "", 0);
 
   if (r) goto fail;
   if (hal_export_funct("lcec.read-all", read_all, 0, 1, 0, comp_id)) goto fail;

@@ -1,0 +1,40 @@
+( Laser tool sensor: pointed tools, i.e. chamfer mills, engraving bits, V bits, spot drills.          )
+( o<laser_engrave> call                                                                               )
+( The beam only switches when the point is about 0.1 mm wide, so a pointed tool reads too SHORT and   )
+( would cut too DEEP. #[4100 + tool number] holds what is missing. It is learned once per tool with   )
+( laser_engrave_learn.ngc. Until then TIP_UNKNOWN is added: the tool cuts too shallow, not too deep.  )
+( The diameter is not measured, it depends on the height.                                             )
+o<laser_engrave> sub
+o10 if [#<_task> EQ 0]
+  o<laser_engrave> return [0]
+o10 endif
+o<laser_start> call
+#<tool> = #5400
+o20 if [#5410 GT #<_ini[LASER]CENTER_MAX>]
+  (abort, Laser: pointed tool too large for the middle of the sensor)
+o20 endif
+#<_laser_tip_tool> = 0
+o<laser_begin> call [#5410] [0] [0] [#<_ini[LASER]TIP_PAST>]
+o<laser_touch_tip> call
+#<measured> = [#<_value> - #<_laser_beam_z>]
+o<laser_finish> call
+
+#<correction> = #[4100 + #<tool>]
+#<known> = 1
+o30 if [#<correction> EQ 0]
+  #<correction> = #<_ini[LASER]TIP_UNKNOWN>
+  #<known> = 0
+o30 endif
+#<length> = [#<measured> + #<correction>]
+G10 L1 P#<tool> Z#<length>
+T#<tool> G43 H#<tool>
+#<_laser_tip_tool> = #<tool>
+#<_laser_tip_correction> = #<correction>
+o40 if [#<known> EQ 1]
+  (DEBUG, Laser: T%d#<tool>%.3f length #<length>, tip correction #<correction>)
+o40 else
+  (DEBUG, Laser: T%d#<tool>%.3f tip correction NOT KNOWN, #<correction> assumed, cuts too shallow. Touch off and run laser_engrave_learn)
+o40 endif
+o<laser_done> call
+o<laser_engrave> endsub [1]
+M2

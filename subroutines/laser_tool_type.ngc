@@ -1,0 +1,34 @@
+( Laser tool sensor: how a tool has to be measured. Edit this file when a tool is added.              )
+( o<laser_tool_type> call [tool number]                                                              )
+( Returns  0 = normal                                                                                )
+(          1 = pointed: chamfer mills, engraving bits, spot drills. They get their own sequence      )
+(              with a correction per tool, see laser_engrave.ngc                                     )
+(          2 = large tool with round inserts: lowest point is one insert radius inside the rim,      )
+(              given in #<_laser_rim>                                                                )
+(          9 = must not go into the sensor                                                           )
+o<laser_tool_type> sub
+#<t> = #1
+#<_laser_rim> = #<_ini[LASER]RIM>
+#<type> = 0
+
+( T40 to T48: engraving bits and V bits )
+o100 if [[#<t> GE 40] AND [#<t> LE 48]]
+  #<type> = 1
+o100 endif
+( T201, T340: chamfer mills 6x90.   T202, T341: spot drills 4 mm )
+o110 if [[#<t> EQ 201] OR [#<t> EQ 340] OR [#<t> EQ 202] OR [#<t> EQ 341]]
+  #<type> = 1
+o110 endif
+( T252: EMR5R-50 with round inserts, 10 mm diameter )
+o120 if [#<t> EQ 252]
+  #<type> = 2
+  #<_laser_rim> = 5
+o120 endif
+( T258: 45 degree face mill, 60 mm outside. The table says 45 mm, its cutting diameter. The     )
+( lowest edges are 7.5 mm inside the rim: to reach the beam with them the body would touch the housing. )
+( Measure it by hand.                                                                               )
+o130 if [#<t> EQ 258]
+  #<type> = 9
+o130 endif
+o<laser_tool_type> endsub [#<type>]
+M2

@@ -1,0 +1,15 @@
+( Laser tool sensor: first step of every measurement. Light strip to yellow, before any check.       )
+( Only a measurement that gets to laser_done.ngc clears the output. If it ends in any other way,     )
+( lib/laser.hal turns the strip red.                                                                 )
+o<laser_start> sub
+o100 if [#<_ini[LASER]RELEASED> NE 1]
+  (abort, Laser: locked. Enter the position in the INI section LASER and set RELEASED = 1)
+o100 endif
+( off and on again, that clears the red of the last failure )
+M65 P#<_ini[LASER]MEASURING_DOUT>
+G4 P0.05
+M64 P#<_ini[LASER]MEASURING_DOUT>
+( wait until it is switched: an abort in the next lines would throw it away )
+M66 P#<_ini[LASER]BEAM_DIN> L0
+o<laser_start> endsub
+M2

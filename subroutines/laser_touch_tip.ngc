@@ -1,0 +1,28 @@
+( Laser tool sensor: length of a thin or pointed tool. The beam is only about 0.3 mm wide, so the tip )
+( must pass exactly through it. The macro touches, finds the axis from both sides just below the tip, )
+( goes up and touches again on the axis, until two results agree. Returns the machine Z at contact.   )
+o<laser_touch_tip> sub
+#<z> = 1000
+#<last> = -1000
+#<start> = 0
+#<_laser_center> = #<_laser_beam>
+#<n> = 0
+o100 while [ABS[#<z> - #<last>] GT #<_ini[LASER]SPREAD_MAX>]
+  o110 if [#<n> GE 4]
+    (abort, Laser: tip not found reliably. Clean the tool and calibrate the sensor)
+  o110 endif
+  #<last> = #<z>
+  o<laser_probe_z> call [#<_laser_center>] [#<start>] [0]
+  #<z> = #<_value>
+  o120 if [ABS[#<z> - #<last>] GT #<_ini[LASER]SPREAD_MAX>]
+    o<laser_both_sides> call [#<z>] [#<_ini[LASER]TIP_DEPTH>] [#<_ini[LASER]TIP_PAST>]
+  o120 endif
+  ( 15 mm up: if the tip had missed the beam and the shank was touched, the tip is found now )
+  #<start> = [#<z> + 15]
+  o121 if [#<start> GT 0]
+    #<start> = 0
+  o121 endif
+  #<n> = [#<n> + 1]
+o100 endwhile
+o<laser_touch_tip> endsub [#<z>]
+M2

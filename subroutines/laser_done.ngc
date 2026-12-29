@@ -1,0 +1,5 @@
+( Laser tool sensor: last step of a good measurement. Light strip to green. )
+o<laser_done> sub
+M65 P#<_ini[LASER]MEASURING_DOUT>
+o<laser_done> endsub
+M2

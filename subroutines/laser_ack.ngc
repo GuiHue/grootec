@@ -1,0 +1,8 @@
+( Laser tool sensor: o<laser_ack> call  Red light seen, back to green. Moves nothing. )
+o<laser_ack> sub
+o10 if [#<_task> EQ 0]
+  o<laser_ack> return [0]
+o10 endif
+M65 P#<_ini[LASER]MEASURING_DOUT>
+o<laser_ack> endsub [1]
+M2
