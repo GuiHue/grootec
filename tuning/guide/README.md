@@ -95,6 +95,27 @@ Vor jedem Lauf sagt Claude voraus, was herauskommt. Am Ende steht, wie gut das g
 Nur nach festen Regeln: `guide/tune.py new <name> --rules`, oder in einer laufenden Sitzung ab dem nächsten Abschnitt `guide/tune.py lead rules`. Zurück zu Claude: `lead claude`.
 Eine Sitzung aus der Zeit vor dieser Funktion läuft nach festen Regeln weiter.
 
+## Von innen nach außen, und schneller (ab 28.12.2026)
+
+Der Regler des A3 ist verschachtelt: Stromregler (fest, nichts einzustellen), darüber der Drehzahlregler (P1.037, P2.004, P2.006, Filter P2.025/P2.049, Notch),
+darüber der Lageregler (P2.000), davor die Befehlsantwort von 2DOF (P2.089). Claude arbeitet in dieser Reihenfolge und schließt jede Stufe ab, bevor die nächste
+äußere beginnt. Bei neuen Sitzungen lehnt `tune.py` ab, P2.000 oder P2.089 anzuheben, solange P1.037 nicht zur gemessenen Trägheit passt, und P2.089, solange
+P2.000 über P2.004 / 4 liegt. Die ganze Zuordnung der Parameter steht im Skill `servo-tuning`.
+
+Neue Sitzungen bewerten außerdem anders als bisher (Anlass war xy-3 mit 7 Y-Läufen ohne Fortschritt):
+
+- Überschwingen wird mit der bisher gemessenen Streuung verglichen, nicht mit dem besten Wert.
+- Nach einer Rücknahme folgt kein Kontrolllauf mehr. Die alten Werte sind schon sauber gemessen, es geht sofort mit einem anderen Vorschlag weiter.
+- Überschwingen allein deckelt den Drehzahlregler nicht mehr.
+
+Alte Sitzungen (xy-1 bis xy-3) entscheiden weiter wie vorher. Für Y also eine neue Sitzung anlegen.
+
+**Große Schritte, nur auf deine Entscheidung:** `guide/tune.py new xy-4 --steps large` oder in einer laufenden neuen Sitzung `guide/tune.py lead claude --steps large`
+(zurück mit `--steps small`). Dann gilt auf einer einzelnen Achse: Die wirkliche Verstärkung des Drehzahlreglers darf je Runde um 60 % statt 25 % steigen, solange die
+letzte Aufnahme ruhig war und die wirkliche Bandbreite unter 65 % des Ziels bleibt. P1.037 darf direkt auf den gemessenen Wert, P2.089 darf sich verdoppeln, bis zu
+6 Werte ändern sich zusammen. `tune.py next` zeigt dazu einen berechneten nächsten Schritt mit vorhergesagtem Nachlauf (Nachlauf = 1000 / P2.089 + 1,95 ms, an X und Y
+gemessen). Für Y sind das mit den Werten vom 28.12. vier Runden statt etwa zehn. Die Abschaltung, die Grenzen des Handbuchs und deine Freigabe je Runde bleiben.
+
 ## Sprache
 
 Die Skripte schreiben alles auf Englisch, weil dieselben Texte in toolcrib landen. Claude erklärt sie dir an der Maschine auf Deutsch. Ältere Einträge einer Sitzung bleiben, wie sie sind.
@@ -217,7 +238,7 @@ Nicht nach jeder Stufe: Aus der ersten Messung lässt sich ausrechnen, wie viel 
 auch 45° Phasenreserve). Und jede Analyse kostet dich LinuxCNC schließen und neu referenzieren. Für P2.089 ist sie nutzlos.
 Einstellung: `[1]: Speed Open-loop`, Haken bei „Enable Low Frequency Analysis“, Rated Current 50 %.
 
-Am besten speicherst du die Messung als `.dit` und legst sie auf den Maschinenrechner. `./analyze_dit.py DATEI.dit --png kurve.png` rechnet daraus die Kurve und die Reserven. Fehlen Daten in der Messung (ASDA-Soft meldet „Data Loss“), lehnt das Skript die Datei ab. Miss dann neu.
+Am besten speicherst du die Messung als `.dit` und legst sie auf den Maschinenrechner. `./analyze_dit.py DATEI.dit --png kurve.png` rechnet daraus die Kurve und die Reserven. Fehlen Daten in der Messung (ASDA-Soft meldet „Data Loss“), lehnt das Skript die Datei ab. Miss dann neu. Fehlt nur der Anfang des hohen Sweeps, warnt es: Dann stimmt die Kurve zwischen 100 und etwa 300 Hz nicht und damit meist auch der Gain Margin.
 Den Gain Margin von dort nehmen, nicht aus der Anzeige: ASDA-Soft nannte bei X 17,56 dB bei 33,98 Hz, wo die Phase gar nicht bei -180° liegt. Die `.txt` ist unvollständig.
 
 **Nicht für Y1/Y2.** Das Handbuch sagt nichts zu zwei gekoppelten Motoren, und ASDA-Soft regt nur einen an. Dort bleibt die Schwingungsfrequenz

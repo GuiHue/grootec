@@ -67,9 +67,13 @@ LIMITS = {
     "P1.062": (0, 30, None),
     "P2.032": ({0x0, 0x3}, 0xFFFF),
     "P2.047": ({0x0, 0x1}, 0xF),
-    "P2.094": ({0x0, 0x1000}, 0x1000),        # bit 12: two degrees of freedom
+    "P2.094": ({0x0, 0x1000, 0x100, 0x1100}, 0x1100),   # bit 12: two degrees of freedom; bit 8: vibration elimination 1 (P1.089 to P1.091)
     "P3.018": ({0x0, 0x100000}, 0x00F00000),  # digit B: how 0x60F4 is calculated
 }
+# A plan of a tuning session in which the user has allowed large steps (guide/tune.py lead claude --steps large) may go further per call.
+# P1.037 counts as 1 + P1.037 there, and P2.004 x (1 + P1.037), the gain the machine really sees, is limited as well.
+LARGE_STEP = {"P1.037": 3, "P2.000": 1.6, "P2.004": 1.6, "P2.006": 1.6, "P2.089": 2}
+LARGE_GAIN = 1.6
 for _freq, _depth in (("023", "024"), ("043", "044"), ("045", "046"), ("098", "099"), ("101", "102")):
     LIMITS[f"P2.{_freq}"] = (150, 5000, None)
     LIMITS[f"P2.{_depth}"] = (0, 40, None)
@@ -246,7 +250,21 @@ def references(plan, zeros):
     return found
 
 
-def check_steps(changes, plan):
+def large_steps(plan):
+    """Has the user allowed large steps in the session this plan belongs to? Read from its ledger, not from the plan."""
+    if not plan:
+        return False
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "guide"))
+    import tune
+    try:
+        events = tune.Session(tune.check_name(json.loads(Path(plan).read_text())["session"])).raw()
+    except (tune.Refused, OSError, KeyError, TypeError, ValueError):
+        return False
+    steps = [e["steps"] for e in events if e.get("type") in ("init", "lead") and e.get("steps")]
+    return steps[-1:] == ["large"]
+
+
+def check_steps(changes, plan, large=False):
     zeros = [(a, p) for a, p, old, new in changes if old == 0 and new > 0 and rp.PARAMS[p][0] != "hex" and LIMITS[p][2]]
     known = references(plan, zeros) if zeros else {}
     for axis, param, old, new in changes:
@@ -258,10 +276,10 @@ def check_steps(changes, plan):
                 raise Refused(f"{axis} {param} is 0, it may only go back to at most {shown(param, known[axis, param])}, "
                               "the last value read before")
         else:
-            check_limits(param, old, new, axis=axis)
+            check_limits(param, old, new, axis=axis, large=large)
 
 
-def check_limits(param, old, new, step=True, axis="x"):
+def check_limits(param, old, new, step=True, axis="x", large=False):
     if rp.PARAMS[param][0] == "hex":
         allowed, mask = limits(axis)[param]
         if (old ^ new) & ~mask:
@@ -273,14 +291,27 @@ def check_limits(param, old, new, step=True, axis="x"):
     fmt = rp.PARAMS[param][0]
     if not low <= round(new * fmt, 3) <= high:
         raise Refused(f"{param} = {shown(param, new)} is outside {low} to {high}")
-    if step and factor and new > max(old + 1, old * factor):
+    if large and param in LARGE_STEP:
+        factor, base = LARGE_STEP[param], round(1 / fmt) if param == "P1.037" else 0
+        if step and base + new > max(base + old + 1, (base + old) * factor) + 1e-9:
+            raise Refused(f"{param}: at most {shown(param, int(max(old + 1, (base + old) * factor - base)))} in one large step "
+                          f"from {shown(param, old)}")
+    elif step and factor and new > max(old + 1, old * factor):
         raise Refused(f"{param}: at most {shown(param, int(max(old + 1, old * factor)))} in one step "
                       f"from {shown(param, old)}")
 
 
-def check_drives(changes, pos):
+def check_drives(changes, pos, large=False):
     """The checks that need values from the drives. Returns the size of every parameter."""
     sizes = {}
+    for axis in dict.fromkeys(a for a, p, _, _ in changes if large and p in ("P1.037", "P2.004")):
+        was, now = ({p: next((c[i] for c in changes if c[:2] == (axis, p)), None) for p in ("P1.037", "P2.004")} for i in (2, 3))
+        for v in was, now:
+            v.update({p: get(pos[axis], p)[0] for p in v if v[p] is None})
+        before, after = (v["P2.004"] * (10 + v["P1.037"]) for v in (was, now))
+        if before and after > before * LARGE_GAIN * (1 + 1e-9):
+            raise Refused(f"{axis}: P2.004 x (1 + P1.037) would rise by {100 * after / before - 100:.0f} %, "
+                          f"at most {100 * LARGE_GAIN - 100:.0f} % in one large step")
     for axis, param, old, _ in changes:
         present, sizes[axis, param] = get(pos[axis], param)
         if present != old:
@@ -336,8 +367,9 @@ def write_all(changes, pos, sizes):
 
 def change(args, pos):
     changes = parse(args.what)
-    check_steps(changes, args.plan)
-    carry_out(changes, args, pos)
+    large = large_steps(args.plan)
+    check_steps(changes, args.plan, large)
+    carry_out(changes, args, pos, large)
 
 
 def use_set(args, pos):
@@ -378,9 +410,9 @@ def use_set(args, pos):
         print(f"Next: guide/tune.py use {doc['session']}, so that the guide compares with the right session")
 
 
-def carry_out(changes, args, pos):
+def carry_out(changes, args, pos, large=False):
     """Show, approve, write, read back. Returns the values afterwards, None without --write."""
-    check_drives(changes, pos)
+    check_drives(changes, pos, large)
     for axis, param, old, new in changes:
         print(f"  {axis:3} position {pos[axis]}  {param} {rp.PARAMS[param][2]:30} "
               f"{shown(param, old)} -> {shown(param, new)}")
@@ -389,7 +421,7 @@ def carry_out(changes, args, pos):
         return None
     approve(args)
     check_standstill(pos)  # again: the approval may have taken a while
-    sizes = check_drives(changes, pos)
+    sizes = check_drives(changes, pos, large)
     axes = list(dict.fromkeys(a for a, _, _, _ in changes))
     before = snapshot(pos, axes)
     write_all(changes, pos, sizes)

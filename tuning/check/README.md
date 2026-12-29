@@ -66,6 +66,48 @@ höchstens 4,5 m/min, also auch vor dem Tuning von Y erlaubt. Jeder Test bleibt 
 - **Z** geht so nicht: Das Spindelgewicht drückt das Spiel immer zur selben Seite zu.
 - Alle Grenzwerte stammen aus der Simulation. Ein Test mit fest angezogenen Lagern zeigt, was an der Maschine normal ist.
 
+## Streckentest: gibt es schlechte Stellen auf dem Weg?
+
+```
+check/travel.py run --note "Spindel X gereinigt"      # LinuxCNC läuft mit ./run-xy.sh, X etwa 5 und Y etwa 8 Minuten
+check/travel.py run x                                 # nur X (oder: y)
+```
+
+**Fährt fast den ganzen Weg: X 40 bis 630, Y 40 bis 1210**, höchstens 4,5 m/min. Erst nach einem sauberen Spieltest. Beim ersten Mal
+`nc/check_travel_x.ngc` und `nc/check_travel_y.ngc` ohne Aufnahme mit 10 bis 20 % Vorschub zusehen.
+
+- **Reibungskarte:** Die Achse fährt zweimal langsam hin und zurück (1,2 m/min). Die halbe Differenz der Momente ist die Reibung an jedem Ort.
+  Gemittelt wird über 10 mm, eine Umdrehung der Spindel. Eine enge Stelle zählt nur, wenn beide Durchgänge sie zeigen.
+- **Y1 gegen Y2 über dem Weg:** Ändert sich das Moment gegeneinander, laufen Schienen oder Spindeln nicht parallel. Ein gleichbleibender Anteil
+  kommt vom Ausrichten und ist hier kein Befund.
+- **Leerweg an 6 (X) oder 7 (Y) Stellen**, je fünf kleine langsame Umkehrbewegungen wie beim Spieltest. Überall gleich spricht für Festlager,
+  Kupplung oder Riemenscheibe, nur an einigen Stellen für Verschleiß an der Spindel. Die Abstände von 107 und 187 mm sorgen dafür, dass
+  die Spindel (10 mm Steigung) an jeder Stelle in einem anderen Winkel steht.
+- **Grenzen:** Gemessen wird nur am Motor. Geradheit, Winkligkeit und Positionsfehler am Werkzeug brauchen Messuhr oder Lineal. Eine Stelle
+  schmaler als 10 mm erscheint flacher als sie ist. Die äußeren 5 mm fehlen. Leerweg unter 0,1 mm zählt hier nicht, den findet eher der Spieltest. Alle Grenzwerte stammen aus der Simulation.
+- Am meisten sagt der Vergleich: Nach dem Tuning einen Test in gutem Zustand in toolcrib als Referenz setzen (*Axes*, X oder Y, *Travel test*).
+
+`check/travel.py show` rechnet den letzten Test neu aus, `check/travel.py send` holt das Senden nach.
+
+## Raster: Fehlerkarten über den ganzen Tisch
+
+```
+check/grid.py run --note "nach dem XY-Tuning"         # LinuxCNC läuft mit ./run-xy.sh, X etwa 10 und Y etwa 13 Minuten
+check/grid.py run y                                   # nur Y (oder: x)
+```
+
+**Fährt fast den ganzen Tisch mit bis zu 9 m/min: X 40 bis 630, Y 40 bis 1210.** Erst nach einem sauberen großen Lauf mit denselben Antriebswerten.
+Beim ersten Mal `nc/check_grid_x.ngc` und `nc/check_grid_y.ngc` ohne Aufnahme mit 10 bis 20 % Vorschub zusehen.
+
+- X fährt auf 7 Linien (Y 40, 235, ... 1210), Y auf 5 Linien (X 40, 187,5, ... 630), je einmal hin und zurück mit 2250, 4500, 6750 und 9000 mm/min.
+  Das sind die Vorschübe des großen Laufs.
+- Der große Lauf misst jede Achse nur auf einer Linie. Das Raster zeigt, ob sich Y anders verhält, wenn die Spindel links oder rechts steht.
+- Auf der Maschine wird nur geprüft, ob die Aufnahme vollständig ist, dazu Nachlauf und größtes Moment je Linie. Die Karten rechnet toolcrib (*Axes*, *Error maps*).
+- Jeder Vorschub fährt jede Linie nur einmal hin und zurück. Wie stark die Messung streut, zeigt deshalb erst ein zweites Raster.
+- Gemessen wird nur am Motor: keine Geradheit, keine Winkligkeit, kein Steigungsfehler der Spindeln.
+
+`check/grid.py send` holt das Senden nach.
+
 ## Ohne Netz
 
 Jeder Check liegt in `check/runs/`. Ist toolcrib nicht erreichbar, bleibt er dort, und `check/check.py send` liefert ihn nach.
@@ -73,5 +115,5 @@ Jeder Check liegt in `check/runs/`. Ist toolcrib nicht erreichbar, bleibt er dor
 ## Stand
 
 Mit simulierten Aufnahmen und einem echten toolcrib getestet, noch nicht in LinuxCNC und nicht an der Maschine.
-Der Spieltest nur mit simulierten Aufnahmen.
-Tests: `python3 -m unittest discover -s check/tests` (etwa 3 Minuten).
+Streckentest und Raster nur mit simulierten Aufnahmen.
+Tests: `python3 -m unittest discover -s check/tests` (etwa 4 Minuten).

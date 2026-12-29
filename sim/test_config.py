@@ -106,6 +106,26 @@ def vfd_runs():
     return get("lcec.0.spindle.enable") or get("lcec.0.spindle.vel-rpm-cmd") != 0
 
 
+# ---------------------------------------------------------------- homing
+
+def test_home_all():
+    """Home All from anywhere: every joint, A included, ends homed at HOME = 0 inside its limits."""
+    mdi("G53 G0 X50 Y50 Z-10 A20")
+    cmd.mode(linuxcnc.MODE_MANUAL)
+    cmd.wait_complete()
+    cmd.teleop_enable(0)
+    cmd.wait_complete()
+    cmd.unhome(-1)
+    assert wait(lambda: not any(poll().homed[:5])), "joints stay homed"
+    cmd.home(-1)
+    assert wait(lambda: all(poll().homed[:5]), 60), "homed: %s" % (poll().homed[:5],)
+    assert wait(lambda: poll().inpos, 5)
+    positions = poll().joint_actual_position[:5]
+    assert all(abs(position) < 0.01 for position in positions), "not at 0: %s" % (positions,)
+    assert not messages(), "errors while homing"
+    assert mdi("G53 G1 X1 Y1 Z-1 A1 F1000"), "no move after homing"
+
+
 # ---------------------------------------------------------------- spindle lock
 
 def test_lock_no_tool():

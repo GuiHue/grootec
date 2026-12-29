@@ -1,0 +1,276 @@
+{
+ "schema": 1,
+ "id": "groot-xy-4-024-3e503063",
+ "machine": "groot",
+ "kind": "tuning",
+ "session": "xy-4",
+ "set": "2dof",
+ "at": "2026-12-28T09:56:32+01:00",
+ "program": {
+  "name": "y",
+  "version": 2,
+  "sha256": "0da4817014657e93a94a3a7e797d69c6e4be3e2bbfd45bab88d1673c3851b82a"
+ },
+ "params": {
+  "x": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 38.2,
+   "P1.062": 8.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 73.0,
+   "P2.002": 0.0,
+   "P2.004": 295.0,
+   "P2.006": 47.0,
+   "P2.007": 0.0,
+   "P2.023": 546.0,
+   "P2.024": 40.0,
+   "P2.025": 3.0,
+   "P2.026": 0.0,
+   "P2.031": 26.0,
+   "P2.032": "0x0000",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 3.0,
+   "P2.053": 0.0,
+   "P2.089": 90.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1010",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  },
+  "y1": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 7.8,
+   "P1.062": 0.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 40.0,
+   "P2.002": 0.0,
+   "P2.004": 124.0,
+   "P2.006": 26.0,
+   "P2.007": 0.0,
+   "P2.023": 1000.0,
+   "P2.024": 0.0,
+   "P2.025": 4.8,
+   "P2.026": 0.0,
+   "P2.031": 19.0,
+   "P2.032": "0x0000",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 4.8,
+   "P2.053": 0.0,
+   "P2.089": 30.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1010",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  },
+  "y2": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 7.8,
+   "P1.062": 0.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 40.0,
+   "P2.002": 0.0,
+   "P2.004": 124.0,
+   "P2.006": 26.0,
+   "P2.007": 0.0,
+   "P2.023": 1000.0,
+   "P2.024": 0.0,
+   "P2.025": 4.8,
+   "P2.026": 0.0,
+   "P2.031": 19.0,
+   "P2.032": "0x0000",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 4.8,
+   "P2.053": 0.0,
+   "P2.089": 30.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1010",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  }
+ },
+ "metrics": {
+  "method": 1,
+  "program": "y",
+  "range": "small",
+  "version": 2,
+  "file": "rec-y-xy-4-20261228-095426.csv",
+  "sha256": "3e503063dfdb405be360629f89ee78f70b7674bac6ca4b2c0b3508d2bdd723cd",
+  "duration_s": 114.0,
+  "notes": [
+   "y1: does not settle inside 10 um during a dwell",
+   "y2: does not settle inside 10 um during a dwell"
+  ],
+  "axes": {
+   "y1": {
+    "lag_ms": 35.3,
+    "lcnc_lag_ms": 38.3,
+    "lag_by_speed": [
+     {
+      "speed": 3.3,
+      "lag_ms": 35.55
+     },
+     {
+      "speed": 37.5,
+      "lag_ms": 35.3
+     },
+     {
+      "speed": 50.0,
+      "lag_ms": 35.3
+     },
+     {
+      "speed": 75.0,
+      "lag_ms": 35.3
+     },
+     {
+      "speed": 112.5,
+      "lag_ms": 35.3
+     },
+     {
+      "speed": 150.0,
+      "lag_ms": 35.3
+     }
+    ],
+    "overshoot_um": 33.92,
+    "settle_ms": null,
+    "vib_pct": 0.4385,
+    "vib_hz": 55.73,
+    "peak_torque_pct": 38.9,
+    "rms_torque_pct": 19.62,
+    "friction_pct": 13.79,
+    "inertia_ratio": 7.541,
+    "inertia_se": 0.0698,
+    "inertia_ok": true
+   },
+   "y2": {
+    "lag_ms": 35.26,
+    "lcnc_lag_ms": 38.26,
+    "lag_by_speed": [
+     {
+      "speed": 3.3,
+      "lag_ms": 36.38
+     },
+     {
+      "speed": 37.5,
+      "lag_ms": 35.26
+     },
+     {
+      "speed": 50.0,
+      "lag_ms": 35.25
+     },
+     {
+      "speed": 75.0,
+      "lag_ms": 35.25
+     },
+     {
+      "speed": 112.5,
+      "lag_ms": 35.26
+     },
+     {
+      "speed": 150.0,
+      "lag_ms": 35.26
+     }
+    ],
+    "overshoot_um": 26.85,
+    "settle_ms": null,
+    "vib_pct": 0.4356,
+    "vib_hz": 8.202,
+    "peak_torque_pct": 45.5,
+    "rms_torque_pct": 21.43,
+    "friction_pct": 14.73,
+    "inertia_ratio": 7.907,
+    "inertia_se": 0.1025,
+    "inertia_ok": true
+   }
+  },
+  "gantry": {
+   "skew_um": 44.98,
+   "fight_pct": 21.53
+  },
+  "contour": null
+ },
+ "goals": [
+  {
+   "feed": 1500,
+   "name": "aluminium",
+   "um": 30
+  },
+  {
+   "feed": 6000,
+   "name": "wood, plastic",
+   "um": 100
+  }
+ ],
+ "noise": false,
+ "decision": {
+  "stage": "LEAD",
+  "title": "Y1 and Y2: P1.037 = 7.8, P2.004 = 124",
+  "reason": "Claude: Finding: In three runs with the same gains Y1 overshoots 41 to 47 um and Y2 34 to 38 um at the worst stop, and neither side settles inside 10 um while it stands. The measured inertia ratio is 7.7 to 7.8 on both sides, the drives are set to 3.2. Cause in the loop: Stage 1 and 2, the speed loop: with the inertia value too low the real speed bandwidth is only about 12 Hz, too weak against friction and against the other gantry side. The command response is slow, so a command that is too sharp is unlikely. Why turn this: P1.037 goes to the measured value, so that the drive plans with the right torque. P2.004 goes down only so far that the product of both rises by 59 %, to a real bandwidth of about 20 Hz. This is the calculated next step, taken unchanged. P2.000 and P2.089 stay: the inner loop comes first. What to see or hear afterwards: If right: less overshoot at the worst stops and a smaller remaining error, the lag stays at 35.3 ms. If wrong: overshoot stays above 40 um on both sides. A new hum, or a new line in the torque that grows faster than the gain, would be a sign of the limit. Prediction: lag_y = 35.3, overshoot_y = 30.0, vib_y = 0.8. The fixed rules would: Y1 + Y2 P1.037 3.2 -> 5.7.",
+  "changes": {
+   "y1": {
+    "P1.037": [
+     3.2,
+     7.8
+    ],
+    "P2.004": [
+     163,
+     124
+    ]
+   },
+   "y2": {
+    "P1.037": [
+     3.2,
+     7.8
+    ],
+    "P2.004": [
+     163,
+     124
+    ]
+   }
+  },
+  "predict": {
+   "lag_y": 35.3,
+   "overshoot_y": 30.0,
+   "vib_y": 0.8
+  }
+ },
+ "approval": {
+  "by": "Operator, approved in Claude Code",
+  "at": "2026-12-28T09:56:30+01:00",
+  "text": "Record the effect of Claude's proposal. Last change: Y1 and Y2: P1.037 = 7.8, P2.004 = 124. Prediction: lag_y = 35.3, overshoot_y = 30.0, vib_y = 0.8."
+ },
+ "plots": null,
+ "note": ""
+}

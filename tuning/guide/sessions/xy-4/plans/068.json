@@ -1,0 +1,28 @@
+{
+ "reason": "Initial state, program xy (2 of 2). The program runs twice without a change. This shows the present state and how well the measurement repeats.",
+ "changes": [],
+ "session": "xy-4",
+ "decision": "7045116142cabd3378e761ea803300e60cd7067d8db425838684f58852d1798e",
+ "run": {
+  "program": "nc/guide_xy.ngc",
+  "program_sha256": "3936999dcdea241dd488c61323f8453af85f874e2f713b6878acabbf8c0df21d",
+  "axes": "X, Y1 + Y2",
+  "max_feed": "8000 mm/min",
+  "area_abs_mm": {
+   "x": [
+    276,
+    396
+   ],
+   "y": [
+    567,
+    687
+   ],
+   "z": [
+    -0.5,
+    0.5
+   ]
+  },
+  "before": "Table clear, no tool in the spindle, Z at the top. E-stop in hand",
+  "after": "After a complete recording X and Y move at 100 mm/s to X10 Y10, for this the range from 5 mm applies"
+ }
+}
