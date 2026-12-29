@@ -167,6 +167,38 @@ part "Kappe der Gabellichtschranke" {
   window_r = cut(along: [[351 mm, -75.4 mm, 88 mm], [354 mm, -75.4 mm, 88 mm]], d: 5 mm)
 }
 '''
+# ---- plug that closes the laser windows, carried by the right arm; U-shaped plate closes the cap from below
+i=T['arm_rechts'].rindex('}')
+T['arm_rechts']=T['arm_rechts'][:i]+'''  // Two M3 screws across the web carry the plug of the lying sensor
+  plug_1 = cut(along: [[-5 mm, -81.5 mm, -1 mm], [5 mm, -81.5 mm, -1 mm]], d: 3.4 mm)
+  plug_2 = cut(along: [[-5 mm, -51.5 mm, -1 mm], [5 mm, -51.5 mm, -1 mm]], d: 3.4 mm)
+}
+'''
+i=T['gabelplatte'].rindex('}')
+T['gabelplatte']=T['gabelplatte'][:i]+'''  // Floor of the cap: runs under both prongs of the fork, 0.2 mm inside the mouth of the cap
+  sketch floor_plan on xy(80 mm) { floor = polygon([[294.1 mm, -19 mm], [362.9 mm, -19 mm], [362.9 mm, -78.8 mm], [353.5 mm, -78.8 mm], [353.5 mm, -25.4 mm], [303.5 mm, -25.4 mm], [303.5 mm, -78.8 mm], [294.1 mm, -78.8 mm]]) }
+  floor = extrude(floor_plan, 3 mm)
+}
+'''
+T['verschlussblock']='''partdown 3
+part "Verschlussblock Messsensor" {
+  material "PETG"
+  color "#e07b39"
+  made by print(walls: 3, infill: 15)
+  // Sits in the slot of the fork when the hood is closed and covers both laser windows. Drawn in rack coordinates, hood closed
+  sketch foot_plan on xy(84 mm) { foot = polygon([[307.1 mm, -79 mm], [349.9 mm, -79 mm], [349.9 mm, -30 mm], [307.1 mm, -30 mm]]) }
+  foot = extrude(foot_plan, 1.2 mm)
+  sketch body_plan on xy(85.2 mm) { body = polygon([[306.1 mm, -80 mm], [350.9 mm, -80 mm], [350.9 mm, -29 mm], [306.1 mm, -29 mm]]) }
+  body = extrude(body_plan, 19.6 mm)
+  // Two cheeks beside the web of the arm, brass inserts M3 pressed in from the right
+  sketch cheek_plan on xy(104.8 mm) { cheeks = polygon([[324.8 mm, -76 mm], [328.3 mm, -76 mm], [328.3 mm, -33 mm], [324.8 mm, -33 mm]]) + polygon([[335.7 mm, -76 mm], [342.5 mm, -76 mm], [342.5 mm, -33 mm], [335.7 mm, -33 mm]]) }
+  cheeks = extrude(cheek_plan, 14 mm)
+  way_1 = cut(along: [[324 mm, -70 mm, 113 mm], [343 mm, -70 mm, 113 mm]], d: 3.4 mm)
+  way_2 = cut(along: [[324 mm, -40 mm, 113 mm], [343 mm, -40 mm, 113 mm]], d: 3.4 mm)
+  insert_1 = cut(along: [[343 mm, -70 mm, 113 mm], [336.5 mm, -70 mm, 113 mm]], d: 4 mm)
+  insert_2 = cut(along: [[343 mm, -40 mm, 113 mm], [336.5 mm, -40 mm, 113 mm]], d: 4 mm)
+}
+'''
 json=None
 for k,v in T.items(): open(f'{B}/{k}.txt','w').write(v)
 print(len(T))

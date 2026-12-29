@@ -58,4 +58,7 @@ part "Arm rechts" {
   frame offen = place(origin: [0, -24.390 mm, 44.985 mm], z: [0, 0.09376, 0.99559], x: [1, 0, 0])
   frame hub = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
   frame print_bed = place(origin: [-10 mm, 0, 0], z: [-1, 0, 0], x: [0, 1, 0])
+  // Two M3 screws across the web carry the plug of the lying sensor
+  plug_1 = cut(along: [[-5 mm, -81.5 mm, -1 mm], [5 mm, -81.5 mm, -1 mm]], d: 3.4 mm)
+  plug_2 = cut(along: [[-5 mm, -51.5 mm, -1 mm], [5 mm, -51.5 mm, -1 mm]], d: 3.4 mm)
 }

@@ -1,6 +1,6 @@
 import sys,json,time;sys.path.insert(0,'.');from occ import *
 R=json.load(open(sys.argv[1] if len(sys.argv)>1 else 'rack.json'))
-HO='arm arm_links arm_rechts blech_ buerste_ dachbuerste leiste_ endwand_ klemmplatte welle distanz_ schaltschraube'.split()
+HO='arm arm_links arm_rechts blech_ buerste_ dachbuerste leiste_ endwand_ klemmplatte welle distanz_ schaltschraube verschlussblock'.split()
 ish=lambda k:any(k==x or(x.endswith('_') and k.startswith(x)) for x in HO)
 I=[]
 for p in R['parts']:

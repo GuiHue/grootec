@@ -10,4 +10,7 @@ part "Unterlage Gabel 3 mm" {
   taps = cut(taps_plan)
   sink_1 = cut(along: [[313 mm, 0, 83 mm], [313 mm, 0, 80.7 mm]], d: 8.6 mm)
   sink_2 = cut(along: [[340 mm, 0, 83 mm], [340 mm, 0, 80.7 mm]], d: 8.6 mm)
+  // Floor of the cap: runs under both prongs of the fork, 0.2 mm inside the mouth of the cap
+  sketch floor_plan on xy(80 mm) { floor = polygon([[294.1 mm, -19 mm], [362.9 mm, -19 mm], [362.9 mm, -78.8 mm], [353.5 mm, -78.8 mm], [353.5 mm, -25.4 mm], [303.5 mm, -25.4 mm], [303.5 mm, -78.8 mm], [294.1 mm, -78.8 mm]]) }
+  floor = extrude(floor_plan, 3 mm)
 }

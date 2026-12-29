@@ -17,7 +17,7 @@ var={'profil':[dict(over={'n':st,'pitch':pit,'shift':mm(-6)})],'arm':[dict(mirro
 I=[[1,0,0],[0,1,0],[0,0,1]]; X=[[0,0,1],[1,0,0],[0,1,0]]; XL=[[0,0,-1],[1,0,0],[0,-1,0]]; FW=[[1,0,0],[0,0,-1],[0,1,0]]
 M=lambda x,y,z,R=I:[R[i]+[[x,y,z][i]] for i in range(3)]
 hood=lambda x=0,R=I:[M(x,11.5,114,R)]
-W=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','ref.json'))); old={}
+W=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','gen','ref.json'))); old={}
 for k,m in W['inst']: old.setdefault(k.split('|')[0],[]).append(m)
 pl={}
 for f in 'blech_dach blech_vorn blech_hinten_1 blech_hinten_2 blech_hinten_3 blech_hinten_4 leiste_vorn_l leiste_vorn_r leiste_hinten_l leiste_hinten_r endwand_links endwand_rechts buerste_vorn buerste_hinten welle'.split(): pl[f]=hood()
@@ -30,6 +30,7 @@ pl.update(aufnahme=[M(x,-62,80) for x in q[:8]],aufnahme_9=[M(q[8],-62,80)],tpu_
  nbt30=[M(x,-62,83.4) for x in q],winkel=[M(x+8*s,0,0) for x,s in zip(q,S)],blasduese_r=[M(x,0,0) for x,s in zip(q,S) if s>0],blasduese_l=[M(x,0,0) for x,s in zip(q,S) if s<0])
 sz,so=old['Schaltschraube M4x10']; sz=[list(r) for r in sz]; so=[list(r) for r in so]; sz[0][3]=-292.1; so[0][3]=AR
 pl.update(schaltschraube=[sz,so],gummi_zu=[M(-292.3,-16.5,102.6)],gummi_offen=[M(AR,58,55.7)],halter_zu=[M(-292.1,0,0)],halter_offen=[M(AR,20,0)],kanal=[M(0,20,0)],kanal_rechts=[M(0,20,0)])
+pl['verschlussblock']=[M(0,0,0)]
 names=[f[:-4] for f in sorted(os.listdir(src)) if f.endswith('.txt')]
 res=[]
 for f in names:
