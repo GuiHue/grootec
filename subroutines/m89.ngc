@@ -1,0 +1,10 @@
+(MQL off: air and fluid. REMAP=M89, a plain M9 does the same)
+(The program volume needs no reset here: mql.comp forgets it half a second after the coolant goes off.)
+(Switching it off with M65 would give the manual volume until M9 has reached the valves.)
+
+o<m89> sub
+
+M9
+
+o<m89> endsub
+M2

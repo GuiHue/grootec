@@ -1,0 +1,89 @@
+--- a/linuxcnc.cps
++++ b/linuxcnc.cps
+@@ -128,19 +128,27 @@
+   },
+   setMQLFloodLevel: {
+     title      : "MQL Flood Level",
+-    description: "Defines the MQL volume for flood mode.",
++    description: "MQL volume for flood mode in ml/h, when the operation does not set its own.",
+     group      : "preferences",
+-    type       : "integer",
++    type       : "number",
+     scope      : "post",
+-    value: 75
++    value: 340
+   },
+   setMQLMistLevel :{
+     title      : "MQL Mist Level",
+-    description: "Defines the MQL volume for mist mode.",
++    description: "MQL volume for mist mode in ml/h, when the operation does not set its own.",
+     group      : "preferences",
+-    type       : "integer",
++    type       : "number",
+     scope      : "post",
+-    value: 25
++    value: 115
++  },
++  mqlVolume: {
++    title      : "MQL volume",
++    description: "MQL volume of this operation in ml/h, for flood and mist. 0 = MQL Flood Level or MQL Mist Level of the post.",
++    group      : "preferences",
++    type       : "number",
++    scope      : "operation",
++    value: 0
+   }
+ };
+ 
+@@ -1725,6 +1733,24 @@
+ var coolantOff = undefined;
+ var isOptionalCoolant = false;
+ var forceCoolant = false;
++var maximumMQLVolume = 800; // ml/h, [MQL]VOLUME_MAX in grootec.ini
++var mqlFormat = createFormat({prefix:"M88 P", decimals:1});
++var currentMQLCode; // last M88 P, to notice a new volume while the coolant mode stays the same
++
++/** M88 P with the volume of the operation, or with the level of the post. */
++function getMQLCode(level) {
++  var volume = 0;
++  if (typeof currentSection != "undefined" && currentSection) {
++    volume = Number(getProperty("mqlVolume", currentSection.getId()));
++  }
++  if (!(volume > 0)) {
++    volume = Number(level);
++  }
++  if (!(volume > 0) || volume > maximumMQLVolume) {
++    error(localize("The MQL volume must be above 0 and at most") + " " + maximumMQLVolume + " ml/h.");
++  }
++  return mqlFormat.format(volume);
++}
+ 
+ function setCoolant(coolant) {
+   var coolantCodes = getCoolantCodes(coolant);
+@@ -1757,8 +1783,8 @@
+     coolant: {
+       // coolants definition is moved to getCoolantCode() - since the call to properties.setMQLFloodLevel and properties.setMQLMistLevel is not possible here
+       coolants: [
+-        {id:COOLANT_FLOOD, on:"M88 P"+getProperty(properties.setMQLFloodLevel), off:"M89"},
+-        {id:COOLANT_MIST, on:"M88 P"+getProperty(properties.setMQLMistLevel), off:"M89"},
++        {id:COOLANT_FLOOD, on:coolant == COOLANT_FLOOD ? getMQLCode(getProperty(properties.setMQLFloodLevel)) : undefined, off:"M89"},
++        {id:COOLANT_MIST, on:coolant == COOLANT_MIST ? getMQLCode(getProperty(properties.setMQLMistLevel)) : undefined, off:"M89"},
+         {id:COOLANT_THROUGH_TOOL, on:8},
+         {id:COOLANT_AIR, on:7},
+         {id:COOLANT_AIR_THROUGH_TOOL, on:7},
+@@ -1782,6 +1808,16 @@
+   if (tool.type && tool.type == TOOL_PROBE) { // avoid coolant output for probing
+     coolant = COOLANT_OFF;
+   }
++  var mqlCode;
++  for (var c in coolants) {
++    if (coolants[c].id == coolant && String(coolants[c].on).indexOf("M88 P") == 0) {
++      mqlCode = coolants[c].on;
++    }
++  }
++  if (coolant == currentCoolantMode && mqlCode != undefined && mqlCode != currentMQLCode) {
++    forceCoolant = true; // same mode, new volume: only a new M88 P, no M89 in between
++  }
++  currentMQLCode = mqlCode;
+   if (coolant == currentCoolantMode) {
+     if (operationNeedsSafeStart && coolant != COOLANT_OFF) {
+       isOptionalCoolant = true;
