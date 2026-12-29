@@ -25,8 +25,8 @@ part "Feilhilfe Wellenende" {
   sketch screw_plan on xy(9 mm) { screws = repeat(circle(d: 6.6 mm), at: [[-19 mm, -20 mm], [19 mm, -20 mm], [-19 mm, 20 mm], [19 mm, 20 mm]]) }
   screws = cut(screw_plan, depth: 10 mm)
   // Marks for the middle of the flat
-  sketch mark_plan on xz(-31.5 mm) { kerbe_v = polygon([[-1.2 mm, 8.5 mm], [1.2 mm, 8.5 mm], [0, 5.5 mm]]) }
+  sketch mark_plan on xz(-30 mm) { kerbe_v = polygon([[-1.2 mm, 8.5 mm], [1.2 mm, 8.5 mm], [0, 5.5 mm]]) }
   kerbe_v = cut(mark_plan, depth: 1.5 mm)
-  sketch mark_back_plan on xz(32 mm) { kerbe_h = polygon([[-1.2 mm, 8.5 mm], [1.2 mm, 8.5 mm], [0, 5.5 mm]]) }
+  sketch mark_back_plan on xz(31.5 mm) { kerbe_h = polygon([[-1.2 mm, 8.5 mm], [1.2 mm, 8.5 mm], [0, 5.5 mm]]) }
   kerbe_h = cut(mark_back_plan, depth: 1.5 mm)
 }
