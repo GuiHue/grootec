@@ -1,0 +1,33 @@
+{
+ "reason": "Y1 and Y2: P1.037 = 5.5, P2.089 = 37. Claude: Finding: With P1.037 at 4.2 the overshoot at the stop fell from 28 and 27 um to 26 and 19 um, and the drift between Y1 and Y2 from 74 to 63 um. No new noise. The lag is still 35 ms, X has 13 ms. Cause in the loop: The speed loop is still too soft, the measured inertia ratio is 6.8 and 8.5. The lag comes from the command response of 2DOF, not from the loop: it is the same at every speed and did not change with P1.037. Why turn this: P1.037 goes on towards the measured value, that makes the loop stiffer. P2.089 is the parameter that sets the lag with 2DOF; P2.000 would hardly change it. Both together save a homing, and their effects can be told apart: P2.089 shows in the lag, P1.037 in the overshoot and drift. What to see or hear afterwards: Lag about 29 ms, overshoot about 22 um or less, somewhat brisker starts and stops. Overshoot above 30 um would show that P2.089 comes too early for the soft loop; humming would point to P1.037. Prediction: lag_y = 29.0, overshoot_y = 22.0, vib_y = 0.6. The fixed rules would: Y1 + Y2 P1.037 4.2 -> 7.3.",
+ "changes": [
+  "y1:P1.037=4.2:5.5",
+  "y1:P2.089=30:37",
+  "y2:P1.037=4.2:5.5",
+  "y2:P2.089=30:37"
+ ],
+ "session": "xy-3",
+ "decision": "901ce5633da173b980f58591898a49e80779a5489bbf5f8adb9e07cf913359f8",
+ "run": {
+  "program": "nc/guide_y.ngc",
+  "program_sha256": "0da4817014657e93a94a3a7e797d69c6e4be3e2bbfd45bab88d1673c3851b82a",
+  "axes": "Y1 + Y2. Before that X and Y move at 50 mm/s to X336 Y627",
+  "max_feed": "9000 mm/min",
+  "area_abs_mm": {
+   "x": [
+    326,
+    346
+   ],
+   "y": [
+    517,
+    737
+   ],
+   "z": [
+    -0.5,
+    0.5
+   ]
+  },
+  "before": "Table clear, no tool in the spindle, Z at the top. E-stop in hand",
+  "after": "After a complete recording X and Y move at 100 mm/s to X10 Y10, for this the range from 5 mm applies"
+ }
+}

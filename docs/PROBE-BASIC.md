@@ -1,7 +1,9 @@
 # Probe Basic on groot: state, pages, gaps to the old config
 
 Checked on 2026-12-24 against Probe Basic `8fc1c41`, QtPyVCP `e328b8c` and LinuxCNC 2.9.10, in the
-simulation (`sim/`). **Nothing here has run on the machine.**
+simulation (`sim/`). Repeated on 2026-12-29 with the axis values of `d3feecc`: Probe Basic starts, all checks
+pass, Home All homes every joint, `grootec-axes.ini` starts and homes with the rebuilt `groot_error`.
+**Nothing here has run on the machine.**
 
 After pulling this, `groot_error` must be rebuilt once, otherwise `grootec.ini` does not start:
 
@@ -76,8 +78,10 @@ To check on the mill, during the run-in:
 ## First start on the mill
 
 1. Pull, rebuild `groot_error`, start `grootec.ini`, do not switch on. STATUS: every row must match reality.
-2. Press E-stop, pendant reset, tool setter overtravel by hand. The rows and "last stop" must follow.
-3. Standstill, STO active: clamp and release a tool, watch SPINDLE LOCK.
-4. Drive enabled, no tool, hand on the E-stop: `M49`, `M3 S1000`. Nothing may turn. `M5`.
-5. Tool in, `M3 S1000`, press the drawbar button and send `M130`: the drawbar must stay closed.
-6. Only then the run-in.
+2. Home All (all joints, `grootec.ini`): Z and A start together, then both Y, then X. A turns until its switch
+   closes, there is no search limit. If A is not ready, home the others one by one. Hand on the E-stop.
+3. Press E-stop, pendant reset, tool setter overtravel by hand. The rows and "last stop" must follow.
+4. Standstill, STO active: clamp and release a tool, watch SPINDLE LOCK.
+5. Drive enabled, no tool, hand on the E-stop: `M49`, `M3 S1000`. Nothing may turn. `M5`.
+6. Tool in, `M3 S1000`, press the drawbar button and send `M130`: the drawbar must stay closed.
+7. Only then the run-in.

@@ -67,10 +67,10 @@ def moves(text):
             var[m[1]] = value(m[2])
         elif m := re.fullmatch(r"M68 E0 Q(.+)", ln):
             state["seg"] = int(value(m[1]))
-        elif m := re.fullmatch(r"F(\d+)", ln):
-            state["feed"] = float(m[1])
+        elif m := re.fullmatch(r"F(\d+|\[.+\])", ln):
+            state["feed"] = value(m[1])
         elif ln.startswith("G53 G1 "):
-            for a, v in re.findall(r"([XYZA])(\[.+?\]|#<\w+>|[\d.]+)", ln[7:]):
+            for a, v in re.findall(r"([XYZA])(\[(?:[^][]|\[[^][]*\])+\]|#<\w+>|[\d.]+)", ln[7:]):
                 out.append((state["seg"], a, value(v), state["feed"]))
         elif ln and not re.fullmatch(r"G17 G21 .*|M68 E[12] Q\d+|G4 P[\d.]+|M2", ln):
             raise AssertionError(f"not understood: {ln}")

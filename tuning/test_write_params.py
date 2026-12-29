@@ -143,6 +143,12 @@ class Script(Case):
             with self.subTest(args):
                 self.refused(args, word)
 
+    def test_vibration_elimination_bit(self):
+        self.drive("14", x225e=0x1110)
+        code, text = self.run_script("x:P2.094=0x1110:0x1010 --write")
+        self.assertEqual(code, 0, text)
+        self.assertEqual(self.value("14", "0x225e"), 0x1010)
+
     def test_gain_ratio(self):
         self.drive("14", x2200=16)
         self.refused("x:P2.089=30:34 --write", "2 x P2.000")
@@ -154,24 +160,41 @@ class Script(Case):
         self.assertEqual(code, 0, text)
         self.assertEqual([self.value("14", i) for i in ("0x2204", "0x2200", "0x2259")], [200, 50, 37])
 
-    def session(self, *reads, source="ethercat"):
+    def session(self, *reads, source="ethercat", steps=""):
         """A tuning session in which `guide/tune.py read` found these values, one after the other. Returns a plan maker."""
         code = ("import sys, json; sys.path.insert(0, 'guide'); import tune, engine\n"
                 "for f in ('init', *json.loads(sys.argv[1])):\n"
                 "    s = tune.Session('t'); s.dir.mkdir(parents=True, exist_ok=True)\n"
                 "    evs = s.raw() if s.path.exists() else []\n"
-                "    ev = {'type': 'init'} if f == 'init' else {'type': 'params', 'drives': f, 'source': sys.argv[2]}\n"
+                "    ev = {'type': 'init'} | ({'steps': sys.argv[3]} if sys.argv[3] else {}) if f == 'init' else {'type': 'params', 'drives': f, 'source': sys.argv[2]}\n"
                 "    ev |= {'n': len(evs) + 1, 'prev': s.prev if evs else tune.FIRST}\n"
                 "    ev['hash'] = tune.sha(tune.canonical(ev))\n"
                 "    s.path.open('a').write(tune.canonical(ev) + chr(10))\n")
         self.env["TUNE_SESSIONS"] = str(self.dir / "sessions")
-        subprocess.run([sys.executable, "-c", code, json.dumps(reads), source], cwd=HERE, env=self.env, check=True)
+        subprocess.run([sys.executable, "-c", code, json.dumps(reads), source, steps], cwd=HERE, env=self.env, check=True)
 
         def plan(*changes):
             path = self.dir / "plan.json"
             path.write_text(json.dumps({"reason": "back", "session": "t", "changes": changes}))
             return f"--plan {path} --write"
         return plan
+
+    def test_large_steps_only_in_a_session_that_has_them(self):
+        self.drive("14", x2220=0)
+        self.drive("13", x2220=0)
+        self.drive("12", x2220=0)
+        y = lambda *c: [f"{d}:{x}" for x in c for d in ("y1", "y2")]
+        calc = y("P1.037=3.2:7.6", "P2.004=163:127")
+        self.refused(self.session({"x": self.X})(*calc), "at most 6.4")
+        plan = self.session({"x": self.X}, steps="large")
+        code, text = self.run_script(plan(*calc))
+        self.assertEqual(code, 0, text)
+        self.assertEqual([self.value("13", i) for i in ("0x2125", "0x2204")], [76, 127])
+        self.put(log=[])
+        self.refused(plan(*y("P2.004=127:204")), "at most 203")                 # 60 % and no more
+        self.refused(plan(*y("P2.089=30:61")), "at most 60")
+        self.refused(plan(*y("P1.037=7.6:9.0", "P2.004=127:180")), "would rise by")      # the product counts, not each value
+        self.refused("y1:P2.004=127:204 y2:P2.004=127:204 --write", "at most 158")       # by hand the small step stays
 
     X = {"P1.037": 38.2, "P2.000": 64, "P2.004": 257, "P2.006": 41, "P2.089": 75}
 

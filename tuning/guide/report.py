@@ -293,7 +293,7 @@ def render(name, events, csv_path):
     records = [r for r in t["timeline"] if r["type"] == "record"]
     paths = [r for r in records if r["program"] in ("xy", "validate") and r["metrics"]["contour"]]
     o = [f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-         f"<title>Tuning {h(name)}</title><style>{CSS}</style></head><body><main><h1>Tuning of {"X and Y" if "x" in t["params"] else NAME[next(iter(t["params"]))]}: {h(name)}</h1>"
+         f"<title>Tuning {h(name)}</title><style>{CSS}</style></head><body><main><h1>Tuning of {'X and Y' if 'x' in t['params'] else NAME[next(iter(t['params']))]}: {h(name)}</h1>"
          f'<p class="soft">As of {h(events[-1]["t"][:16].replace("T", " "))}, {len(records)} recordings.'
          + (" Goals: " + h(", ".join(f"{de(g['um'], 0)} µm up to F{g['feed']}" for g in goals)) + "." if "x" in t["params"] else "") + "</p>", step_section(t["step"])]
     if paths:

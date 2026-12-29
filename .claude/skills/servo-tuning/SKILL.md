@@ -36,6 +36,66 @@ Work in `tuning/` (`cd tuning`), Claude Code started in the repo root. `guide/tu
 | WAIT | say exactly which drive and parameter differs; `guide/tune.py read` after it is corrected |
 | DONE | `guide/tune.py replay`, `report`; then `./write_params.py save x --write` and `save y1 y2 --write` (each needs the user's yes); offer to commit `sessions/<name>/` |
 
+## The control loop: know it before you turn anything
+
+Source marks: **[M]** A3-EP manual (section), **[R]** groot's own recordings, **[A]** assumption, say so when you use it.
+
+Signal path, from the command to the motor [M 5.7 block diagram, 6.1.4, 6.1.7, 5.7.5]:
+
+    LinuxCNC position, 1 ms (CSP)
+      -> P1.068 moving filter -> P1.008 low-pass -> low-frequency vibration filters P1.025..P1.028
+      -> 2DOF model (P2.094 bit 12): P2.089 command response, P2.090; vibration elimination P1.089..P1.091 (P2.094 bit 8)
+           gives the "optimized command" plus feed-forward P2.091 (position) and P2.092 (speed)
+      -> POSITION loop  P2.000 (KPP)                     [2DOF off: plus feed-forward P2.002, smoothed by P2.003]
+      -> SPEED loop     P2.004 (KVP) x (1 + P1.037) x JM, integrator P2.006 (KVI)      [P2.007, P2.026: leave at 0 with 2DOF]
+      -> torque command -> low-pass P2.025 -> 5 notch filters (P2.023/24, 43/44, 45/46, 98/99, 101/102)
+      -> CURRENT loop (PM.015, PM.016) -> PWM -> motor -> encoder -> speed observer -> P2.049 -> back to the speed loop
+    friction compensation P1.062 (+ P1.063, P1.061) is added to the torque command at the reversal
+
+| Parameter | Where it acts | What more of it does | You see it in the recording as | Leave it alone when |
+|---|---|---|---|---|
+| PM.015, PM.016 | current loop | nothing we tune: set by Delta for its own motors, "general users do not adjust" [M ch. 7] | - | always |
+| P2.025 | torque command low-pass, cutoff 1000 / value Hz | larger value = more damping of noise, but delay inside the speed loop | hiss or a high line in the torque; too large: ringing as the speed loop gets faster | value <= 1000 / (8 bw) [M 5.7.2], never above 1000 / (6 bw) [M 5.6] |
+| notches | torque command | take one resonance out | a line that stays at one frequency at every speed and grows with P2.004 | no such line. Frequency must be >= 2 bw [M 5.7.1.1]. A new notch is the user's job with ASDA-Soft |
+| P2.049 | speed feedback filter | as P2.025, on the feedback side | as P2.025 | as P2.025 |
+| P1.037 | scales the torque of the speed loop AND the model of 2DOF | real bandwidth = P2.004 / 2 pi x (1 + P1.037) / (1 + true ratio) [M 5.6] | `inertia_ratio` of programs x, y, z (fit, with `inertia_se`) | within 20 % of the measured value. Wrong value: 2DOF plans the wrong torque [M 5.7.5.1] |
+| P2.004 | speed loop gain | stiffer against friction, cutting force, the other gantry side; settles faster | smaller error at the stop and at reversals, faster settling. Too much: a growing line in the torque, noise, the guard | real bandwidth at speed_bw_target_hz, or a line appears |
+| P2.006 | speed loop integrator | removes the lasting error faster; too much eats phase margin | slow creep into position = too little; slow swing of a few Hz after the stop = too much | near bw, at most 1.5 bw [M 5.6, 5.5.9.3] |
+| P2.000 | position loop | pulls the feedback onto the (optimized) command; with 2DOF it hardly changes the lag | error between command response and feedback, jitter at the stop [M 5.7.5.2] | at P2.004 / 4. Above it: overshoot and jitter [M 5.6] |
+| P2.089 | 2DOF command response, outside the loops | lag = 1000 / P2.089 + 1.95 ms on X and Y at 30, 37, 75 and 90 [R]; more overshoot [M 5.7.5.3] | `lag_ms`, the same at every speed | the loops below are not finished. At most 2 x P2.000 [M]; all axes equal for contours [M 5.8.3] |
+| P2.090 | 2DOF, settling | smaller = less overshoot, slower settling, same lag [M 5.7.5.2] | overshoot at the stop | not writable by the scripts; name it to the user if overshoot remains at the end |
+| P1.068, P1.008 | command filters | delay (P1.068 = 4 ms is the 1.95 ms above [A]) | constant part of the lag | always; they must be equal on all axes [M 5.8.3] |
+| P2.094 bit 8 | vibration elimination in the 2DOF model | changes the motor command so that the machine end is calm; "the motor feedback might jitter" [M 5.7.5.5] | possibly the restless stop of Y [A]: Y has it on, X off | ask the user before Y is tuned whether it is to stay on; both axes should be alike |
+| P1.062 | friction compensation | torque step at the reversal | bump after the reversal on circles (`quad_x_um`, `quad_y_um`) | no bump. Only in the part XY |
+
+What follows from the structure:
+
+- **The lag is calculated, not searched.** With 2DOF it is the command response. Want X's lag on Y: P2.089 of X. No run is needed to find the value, one run confirms it.
+- **"Overshoot" of a soft axis is not overshoot.** On Y (xy-3) the axis does not settle inside 10 um and "overshoot" scatters 18 to 33 um with nothing changed [R]. That is a loop too weak for friction and for the other gantry side, not a command that is too sharp. Lowering P2.000 made it worse (recording 37) [R]. The cure is a stiffer speed loop.
+- **P1.037 and P2.004 are one knob as long as their product is the same.** P1.037 from 3.2 to 7.6 with P2.004 from 163 to 80 is the same speed loop [M 5.6]; only 2DOF's model changes, and it gets better. So correct P1.037 at once and choose P2.004 for the real bandwidth you want.
+
+## From the inside out
+
+One stage is finished before the next one outside it begins. The tool refuses (new sessions) to raise P2.000 or P2.089 while P1.037 is off, and P2.089 while P2.000 is above P2.004 / 4.
+
+| Stage | Turn | Finished when |
+|---|---|---|
+| 0 current loop | nothing. Check only: P2.025 and P2.049 not above 1000 / (6 bw), no notch below 2 bw, no automatic notch (P2.047) | checked |
+| 1 inertia | P1.037 to the measured value, P2.004 down along with it | within 20 % of `inertia_ratio`, measured twice alike |
+| 2 speed loop | real gain P2.004 x (1 + P1.037) up; P2.006 = bw; filters 1000 / (8 bw) | real bandwidth at the target, or the first sign of the limit (below); then 70 % of the gain that showed it |
+| 3 position loop | P2.000 to P2.004 / 4 | reached; error at the stop and settling no worse than before |
+| 4 command response | P2.089 to the lag that is wanted | lag within the tolerance of the other axis, overshoot inside the scatter. At most 2 x P2.000 |
+| 5 together (XY) | P2.089 on all axes alike, then P1.062 | contour goal, or nothing gains 5 % any more |
+
+Signs that the speed loop is near its limit, in the order they appear [A, the usual experience; R for X]. Y, Z and A have no System Analysis, so these are all there is, and the margin stays unknown: stop earlier there than on X.
+
+1. A line in the torque that is no multiple of the motor speed and grows faster than the gain: `vib_pct` with `vib_hz`. Compare it between rounds; look at the spectrum of the dwell after a stop in the raw file.
+2. Ringing after the stop: several swings in torque or speed instead of one. Count them in the raw file, 0.3 s after each stop.
+3. Hiss, whistle, hum. The recording sees nothing above 500 Hz, so the user's ear counts: ask after every run.
+4. The guard switches off (10 torque swings).
+
+A line that keeps its length in mm at every speed (X: 10 mm, one turn of the screw) is mechanical and no sign of the limit.
+
 ## Your proposals
 
 The user wants to test how well you tune. They know the basics but can't judge a gain, so they rely on your reasoning and on the limits, not on their approval.
@@ -45,17 +105,22 @@ What frustrated them in servo tuning so far: not knowing which knob to turn. So 
 
 1. Look before you choose. Key figures: `guide/tune.py status`. All metrics of each round: `guide/sessions/<name>/rounds/*.json`. You may analyse the raw `rec-*.csv` with your own
    read-only Python in the scratch directory (spectrum of the torque, shape of the following error at the reversal, X against Y).
-2. Form one hypothesis: what limits the accuracy now, which parameter acts on it. At most 3 parameters. Useful relations (check them against the recordings): with 2DOF the lag goes about
-   with 1 / P2.089; P2.000 needs P2.004 at least 4 times as large; P2.004 needs faster filters (P2.025, P2.049) and P2.006 near the bandwidth P2.004 / 2 pi; lag difference X - Y bends diagonals
-   and circles; a bump after a reversal is friction, P1.062; shrinking circles are lag.
+2. Say which stage of "From the inside out" the axis is in, and form one hypothesis from the table above: what limits it now, which parameter acts there. Never turn a parameter of an outer stage
+   to cure a finding of an inner one. If `next` shows a "Calculated next step", start from it: it is the stage's rule worked out with the measured inertia. Take it, or say in `--why` what you change and why.
 3. `guide/tune.py propose x:P2.004=... --predict lag_x=... vib_x=... --see "..." --cause "..." --why "..." --after "..."`. The prediction is your honest best estimate, made before the run. It is
    compared with the measurement and shown at the end. The four texts go to the user and to toolcrib, so write them in English like all stored texts (reasons, notes); in the chat you explain them in the user's language. One or two plain sentences each, no jargon without an explanation:
    - `--see`: what the recording shows, with the number and where (which axis, at the reversal, while moving, at the stop, on the circle).
    - `--cause`: which part of the control loop it comes from (position loop, speed loop, filter, command response, friction, inertia value) and how you can tell. Unsure: say so and name the other candidate.
    - `--why`: why this parameter and not the obvious other one, and why this direction. If you differ from the fixed rules, say why.
    - `--after`: what they should see or hear in the next run if you are right, and what would show that you are wrong.
-4. Refused: read why, choose again inside the limits. Trouble in a recording is taken back by the tool; a smaller step in the same direction or another parameter comes next.
-5. After each run: did what `--after` promised happen, was the prediction right? Tell the user both. If not, say so and correct your picture of the machine before the next proposal.
+4. Refused: read why, choose again inside the limits.
+5. **After a change was taken back** the next proposal must differ in kind, not in size, unless the recording showed a real limit (a line, noise, the guard). First decide from the numbers whether it was the change or the scatter:
+   compare with ALL recordings of the same values, not with the best one. Then: was it a sign of the speed loop's limit? Go back to 70 % of that gain and end the stage. Was it overshoot or a restless stop while the
+   loop is still soft? The step went outside-in; go one stage further in. Never repeat a run with values that already have a clean recording, and never propose again what `failed` lists.
+6. After each run: did what `--after` promised happen, was the prediction right? Tell the user both. If not, say so and correct your picture of the machine before the next proposal.
+
+**Large steps** (`guide/tune.py lead claude --steps large`, the user's decision, never yours): on a single axis the real gain may rise by 60 % per step while the last recording was calm and the real bandwidth
+stays below 65 % of the target, P1.037 may go straight to the measured value, P2.089 may double, up to 6 values change together because they are one knob. Near the target the step is 25 % again.
 
 X and Y alone: get P1.037 to the measured inertia and the loops stiff, with reserve. XY: `error` in % of the goal counts, the best clean recording wins at the end.
 `propose --back N --reason` returns to a clean recording. `propose --done --reason` ends the part: when the goal is met with reserve, or two or three proposals in a row bring less than about 5 %.
@@ -84,7 +149,7 @@ user which axis and why. After F2 or E-stop by the user because of noise or shak
 
 **Gains at 0 after the change to manual mode** are expected on this machine: `guide/tune.py read`, then `plan` puts the old values back in one step. The machine stays off until then.
 
-**The writer refuses a value** (more than 25 % up, out of its range): show its message. The user can enter the value in ASDA-Soft, then `guide/tune.py read`.
+**The writer refuses a value** (more than 25 % up, or 60 % in a session with large steps, out of its range): show its message. The user can enter the value in ASDA-Soft, then `guide/tune.py read`.
 
 ## Feed-forward instead of 2DOF, and switching between the two
 
@@ -129,6 +194,7 @@ user which axis and why. After F2 or E-stop by the user because of noise or shak
   screenshot or that curve. Files the user has sent lie in `tuning/analysis/`. Use its gain margin, not the one ASDA-Soft shows: on X it showed 17.56 dB at 33.98 Hz, where the phase isn't near -180 degrees.
   The `.txt` export is incomplete, ask for the `.dit`.
   If the script refuses a file with "Data Loss", ask for a new measurement. Don't use the screenshot of that run instead, its margins come from the same incomplete data.
+  If it warns that the start of the high sweep is missing, phase margin and resonance are usable, the gain margin isn't.
 - Only a screenshot: read off Gain Margin, Phase Margin, Gain Crossover Frequency, Phase Crossover Frequency, P2.004, P2.006 and P1.037 from the A-Line column, and
   peaks that stick out above 100 Hz (frequency and dB, by eye). Show what you read as a table and let the user confirm, then
   `guide/tune.py analysis x --image ... --gm ... --pm ... --fc ... --fp ... --shown P2.004=... P2.006=... P1.037=... --peak ...`.

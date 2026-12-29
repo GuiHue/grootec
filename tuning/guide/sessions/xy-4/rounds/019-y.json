@@ -1,0 +1,263 @@
+{
+ "schema": 1,
+ "id": "groot-xy-4-019-32ccd7de",
+ "machine": "groot",
+ "kind": "tuning",
+ "session": "xy-4",
+ "set": "2dof",
+ "at": "2026-12-28T09:52:16+01:00",
+ "program": {
+  "name": "y",
+  "version": 2,
+  "sha256": "0da4817014657e93a94a3a7e797d69c6e4be3e2bbfd45bab88d1673c3851b82a"
+ },
+ "params": {
+  "x": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 38.2,
+   "P1.062": 8.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 73.0,
+   "P2.002": 0.0,
+   "P2.004": 295.0,
+   "P2.006": 47.0,
+   "P2.007": 0.0,
+   "P2.023": 546.0,
+   "P2.024": 40.0,
+   "P2.025": 3.0,
+   "P2.026": 0.0,
+   "P2.031": 26.0,
+   "P2.032": "0x0000",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 3.0,
+   "P2.053": 0.0,
+   "P2.089": 90.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1010",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  },
+  "y1": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 3.2,
+   "P1.062": 0.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 40.0,
+   "P2.002": 0.0,
+   "P2.004": 163.0,
+   "P2.006": 26.0,
+   "P2.007": 0.0,
+   "P2.023": 1000.0,
+   "P2.024": 0.0,
+   "P2.025": 4.8,
+   "P2.026": 0.0,
+   "P2.031": 19.0,
+   "P2.032": "0x0000",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 4.8,
+   "P2.053": 0.0,
+   "P2.089": 30.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1010",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  },
+  "y2": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 3.2,
+   "P1.062": 0.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 40.0,
+   "P2.002": 0.0,
+   "P2.004": 163.0,
+   "P2.006": 26.0,
+   "P2.007": 0.0,
+   "P2.023": 1000.0,
+   "P2.024": 0.0,
+   "P2.025": 4.8,
+   "P2.026": 0.0,
+   "P2.031": 19.0,
+   "P2.032": "0x0000",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 4.8,
+   "P2.053": 0.0,
+   "P2.089": 30.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1010",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  }
+ },
+ "metrics": {
+  "method": 1,
+  "program": "y",
+  "range": "small",
+  "version": 2,
+  "file": "rec-y-xy-4-20261228-095012.csv",
+  "sha256": "32ccd7de01e8f79a92da718264f69327047542953648f73c5b8800e7e4083589",
+  "duration_s": 114.0,
+  "notes": [
+   "y1: does not settle inside 10 um during a dwell",
+   "y2: does not settle inside 10 um during a dwell"
+  ],
+  "axes": {
+   "y1": {
+    "lag_ms": 35.32,
+    "lcnc_lag_ms": 38.32,
+    "lag_by_speed": [
+     {
+      "speed": 3.3,
+      "lag_ms": 35.52
+     },
+     {
+      "speed": 37.5,
+      "lag_ms": 35.32
+     },
+     {
+      "speed": 50.0,
+      "lag_ms": 35.31
+     },
+     {
+      "speed": 75.0,
+      "lag_ms": 35.31
+     },
+     {
+      "speed": 112.5,
+      "lag_ms": 35.32
+     },
+     {
+      "speed": 150.0,
+      "lag_ms": 35.32
+     }
+    ],
+    "overshoot_um": 40.47,
+    "settle_ms": null,
+    "vib_pct": 0.5732,
+    "vib_hz": 8.256,
+    "peak_torque_pct": 39.5,
+    "rms_torque_pct": 20.01,
+    "friction_pct": 13.79,
+    "inertia_ratio": 7.8,
+    "inertia_se": 0.0691,
+    "inertia_ok": true
+   },
+   "y2": {
+    "lag_ms": 35.24,
+    "lcnc_lag_ms": 38.24,
+    "lag_by_speed": [
+     {
+      "speed": 3.3,
+      "lag_ms": 37.62
+     },
+     {
+      "speed": 37.5,
+      "lag_ms": 35.26
+     },
+     {
+      "speed": 50.0,
+      "lag_ms": 35.24
+     },
+     {
+      "speed": 75.0,
+      "lag_ms": 35.24
+     },
+     {
+      "speed": 112.5,
+      "lag_ms": 35.24
+     },
+     {
+      "speed": 150.0,
+      "lag_ms": 35.24
+     }
+    ],
+    "overshoot_um": 37.56,
+    "settle_ms": null,
+    "vib_pct": 0.4643,
+    "vib_hz": 8.256,
+    "peak_torque_pct": 45.6,
+    "rms_torque_pct": 21.98,
+    "friction_pct": 14.71,
+    "inertia_ratio": 7.732,
+    "inertia_se": 0.0948,
+    "inertia_ok": true
+   }
+  },
+  "gantry": {
+   "skew_um": 76.39,
+   "fight_pct": 21.83
+  },
+  "contour": null
+ },
+ "goals": [
+  {
+   "feed": 1500,
+   "name": "aluminium",
+   "um": 30
+  },
+  {
+   "feed": 6000,
+   "name": "wood, plastic",
+   "um": 100
+  }
+ ],
+ "noise": false,
+ "decision": {
+  "stage": "MANUAL",
+  "title": "Y1 and Y2: gain adjustment mode to 0 (manual)",
+  "reason": "In the present mode the drive calculates the gains itself. For deliberate single changes they have to be fixed values. 2DOF stays on [5.7.5.3]. P2.047 to 0, so that the drive doesn't change its notch filters by itself.",
+  "changes": {
+   "y1": {
+    "P2.032": [
+     3,
+     0
+    ]
+   },
+   "y2": {
+    "P2.032": [
+     3,
+     0
+    ]
+   }
+  }
+ },
+ "approval": {
+  "by": "Operator, approved in Claude Code",
+  "at": "2026-12-28T09:52:14+01:00",
+  "text": "Check after the change of mode. The machine must behave exactly as before."
+ },
+ "plots": null,
+ "note": ""
+}
