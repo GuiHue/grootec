@@ -47,7 +47,7 @@ o<laser_probe_z> call [#<_laser_at>] [0] [1]
 #<near> = [#<_laser_beam> - #<r> - 3]
 #<far> = [#<_laser_beam> + #<r> + 3]
 ( the limit if nothing switches: the axis 1 mm past the beam, for a large tool its rim 1 mm past it. )
-( Behind that is the housing: 2 mm of air at 62 mm (3D model)                                        )
+( Behind that is the housing: 2 mm of air at 62 mm in the 3D model                                    )
 #<limit> = [#<_laser_beam> + 1]
 o31 if [#<large> EQ 1]
   #<limit> = [#<_laser_beam> - #<r> + 1]
