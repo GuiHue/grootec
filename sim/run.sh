@@ -2,8 +2,8 @@
 # Start grootec.ini with Probe Basic against the simulated EtherCAT bus (lcec_sim.c).
 # For a development computer only. See README.md.
 #   sim/run.sh [directory for the working copy, default a new one in /tmp]
-#   LASER=1     laser tool sensor released, at the position lcec_sim.c simulates (for test_laser.py): beam along Y,
-#               a tool rack beside it. LASER=2: beam along X, no rack
+#   LASER=1     laser tool sensor released (for test_laser.py)
+#   BLOW=1      seconds of air at the sensor, default as in the INI: none
 #   HEADLESS=1  without Probe Basic, for a computer without a screen. The pendant part of the
 #               stop chain is loaded, the pages are not
 set -euo pipefail
@@ -34,14 +34,9 @@ sed -i -E 's#^PROGRAM_PREFIX = .*#PROGRAM_PREFIX = ./#' grootec.ini
 if [ "${LASER:-0}" != 0 ]; then
     set_laser() { sed -i -E "/^\\[LASER\\]/,/^\\[MTC_POS\\]/s/^$1 .*/$1 = $2/" grootec.ini; }
     set_laser RELEASED 1
-    set_laser Z -173.2
-    if [ "$LASER" = 1 ]; then # the 0.6 and 0.8 mm: the INI only knows the rough position
-        set_laser X 500.6; set_laser Y 1150; set_laser ENTRY_SIDE 1; set_laser LANE_Y 990
-        set_laser SPACE_MIN 440; set_laser SPACE_MAX 600
-    else
-        set_laser BEAM_ALONG_Y 0; set_laser X 336; set_laser Y 600.6; set_laser ENTRY_SIDE -1; set_laser LANE_Y 500
-        set_laser SPACE_MIN 540; set_laser SPACE_MAX 660
-    fi
+    # 0.6 and 0.8 mm off: the INI only knows the rough position
+    set_laser Y 1237.2; set_laser Z -186.2
+    [ -z "${BLOW:-}" ] || set_laser BLOW_TIME "$BLOW"
     scripts/laser-parameters.py linuxcnc.var
 fi
 if [ "${HEADLESS:-0}" = 1 ]; then

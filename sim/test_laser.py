@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Checks the macros of the laser tool sensor against the running simulation. See docs/LASER.md.
 
-    LASER=1 sim/run.sh          first terminal (add HEADLESS=1 without a screen). LASER=2: beam along X
+    LASER=1 sim/run.sh          first terminal (add HEADLESS=1 without a screen, BLOW=1 with blow-off air)
     sim/test_laser.py           second terminal, about 15 min. Without calibration it starts with one
     sim/test_laser.py tip       only checks with "tip" in the name
+    BLOCK=1 sim/test_laser.py   with the block on the hood arm that covers the beam while the hood is closed
 
 Only for the simulation: it moves all axes and starts the spindle.
 """
@@ -17,12 +18,12 @@ import linuxcnc
 from test_config import cmd, get, halcmd, machine_on, messages, poll, put, wait
 
 failed = 0
-BEAM_Z = -174.0
+BEAM_Z, BEAM, GAP = -187.0, 1236.6, 661.0
+BLOCK = int(os.environ.get("BLOCK", 0))
 ini = linuxcnc.ini(poll().ini_filename)
-ALONG_Y = int(ini.find("LASER", "BEAM_ALONG_Y"))
-SIDE = int(ini.find("LASER", "ENTRY_SIDE"))
 LANE_Y = float(ini.find("LASER", "LANE_Y"))
-BEAM, GAP = (500.0, 1150.0) if ALONG_Y else (600.0, 336.0)
+AIR = float(ini.find("LASER", "BLOW_TIME")) > 0
+IS_OPEN, IS_CLOSED, OPEN, CLOSE = "sim.DI1.din-6", "sim.DI1.din-7", "lcec.0.DO1.dout-12", "lcec.0.DO1.dout-13"
 
 
 def check(what, ok, detail=""):
@@ -77,8 +78,8 @@ def light():
 
 def idle_state(what):
     s = poll()
-    state = (abs(s.position[2]) < 1e-3, not s.spindle[0]["enabled"], not get("motion.digital-out-06"),
-             not get("motion.digital-out-02"), bool(s.feed_override_enabled), bool(s.spindle[0]["override_enabled"]),
+    state = (abs(s.position[2]) < 1e-3, not s.spindle[0]["enabled"], get(IS_CLOSED),
+             not get(OPEN), not get(CLOSE), not get("motion.digital-out-02"), bool(s.feed_override_enabled), bool(s.spindle[0]["override_enabled"]),
              s.g5x_index == 1)
     check(what + ": Z up, spindle off, hood closed, input disarmed, overrides back, G54", all(state),
           "" if all(state) else state)
@@ -139,7 +140,7 @@ def test_faults():
         check(what + ": aborted at Z0, spindle off, length unchanged", not ok and abs(poll().position[2]) < 1e-3
               and not poll().spindle[0]["enabled"] and entry().zoffset == 0, said[-1:])
         put(pin, 0)
-    tool(301, 179, 6)
+    tool(301, 192, 6)
     ok, said = run("o<laser_tool> call")
     check("tool longer than the way to the beam: stopped by the beam, nothing touched",
           not ok and not get("sim.laser.crash") and any("too long" in m for m in said), said[-1:])
@@ -147,8 +148,7 @@ def test_faults():
     ok, said = run("o<laser_tool> call")
     check("tool too short: stopped above the sensor",
           not ok and poll().position[2] >= BEAM_Z + 19 and any("no contact" in m for m in said), said[-1:])
-    check("abort: input disarmed, hood stays open", not get("motion.digital-out-02") and get("motion.digital-out-06"),
-          (get("motion.digital-out-02"), get("motion.digital-out-06")))
+    check("abort: input disarmed, hood stays open", not get("motion.digital-out-02") and get(IS_OPEN))
     check("abort: G54 and overrides back", poll().g5x_index == 1 and poll().feed_override_enabled)
     run("o<laser_hood> call [0]")
     idle_state("laser_hood after the abort")
@@ -172,11 +172,77 @@ def test_faults():
           f"X{s.position[0]:.1f} {s.g5x_index}")
     run("G54")
     run("o<laser_hood> call [0]")
+    check("nothing touched", not get("sim.laser.crash"))
+
+
+def test_hood():
+    """The lock in lib/laser.hal, and a hood that was open before."""
+    calibrate()
+    tool(301, 60, 6)
+    run("o<laser_hood> call [1]")
+    check("hood opens", get(IS_OPEN) and not get(OPEN))
+    near("measured with the hood already open", measure("hood open").zoffset, 60, 0.03)
+    check("hood that was open stays open", get(IS_OPEN))
+    run("G53 G0 Y900")
+    for name, pin in (("open", 6), ("close", 7)):
+        run(f"M64 P{pin}")
+        time.sleep(0.3)
+        check(f"behind HOOD_Y the command {name} does not get through", not get(OPEN) and not get(CLOSE) and get(IS_OPEN))
+        run(f"M65 P{pin}")
+    run(f"G53 G0 Y{LANE_Y}")
+    run("M64 P6")
+    run("M64 P7")
+    time.sleep(0.2)
+    check("open and close together: neither gets through", not get(OPEN) and not get(CLOSE))
+    run("M65 P6")
+    time.sleep(1)
+    check("hood is on its way", get(CLOSE) and not get(IS_OPEN) and not get(IS_CLOSED))
+    run("G53 G0 Y825")
+    check("portal comes closer: command off, hood stops", not get(CLOSE))
+    run(f"G53 G0 Y{LANE_Y}")
+    run("M65 P7")
+    near("measured from a half open hood", measure("half open").zoffset, 60, 0.03)
+    idle_state("after the half open hood")
+    start("o<laser_tool> call")
+    time.sleep(1.5)
+    cmd.abort()
+    time.sleep(1)
+    check("abort during the swing: hood stops", not get(OPEN) and not get(IS_OPEN) and not get(IS_CLOSED))
+    near("next measurement after that", measure("after the abort").zoffset, 60, 0.03)
+    start("o<laser_tool> call")
+    check("tool in the fork", wait(lambda: poll().position[2] < -80, 60))
+    halcmd("unlinkp", "motion.digital-out-07")
+    halcmd("sets", "rack-hood-close-request", "1")
+    time.sleep(1)
+    check("closing asked for with a tool in the fork: hood stays open", get(IS_OPEN) and not get(CLOSE))
+    halcmd("sets", "rack-hood-close-request", "0")
+    halcmd("net", "rack-hood-close-request", "motion.digital-out-07")
+    cmd.wait_complete(200)
+    put("sim.laser.hood-stuck", 1)
+    ok, said = run("o<laser_hood> call [1]")
+    check("rack reports an error: abort", not ok and any("end position" in m for m in said), said[-1:])
+    put("sim.laser.hood-stuck", 0)
+    run("o<laser_hood> call [0]")
+    check("nothing touched", not get("sim.laser.crash"))
+
+
+def test_air():
+    """BLOW_TIME = 0: the valve must stay off. Otherwise it blows at the fork and at the tool."""
+    calibrate()
+    tool(301, 60, 6)
+    start("o<laser_tool> call")
+    pulses = last = 0
+    while cmd.wait_complete(0.05) == -1:
+        now = get("lcec.0.DO1.dout-5")
+        pulses += now and not last
+        last = now
+    near("length", entry().zoffset, 60, 0.03)
+    check("blow-off pulses", pulses == (2 if AIR else 0), pulses)
 
 
 def test_length():
     calibrate()
-    for number, length, diameter in ((301, 61.234, 6), (302, 95.5, 10), (251, 50, 40)):
+    for number, length, diameter in ((301, 61.234, 6), (302, 120, 10), (302, 21, 10), (251, 50, 40)):
         tool(number, length, diameter)
         near(f"length of T{number}, {diameter} mm", measure(f"T{number}").zoffset, length, 0.03)
     idle_state("after the measurement")
@@ -193,7 +259,7 @@ def test_large():
     near("length at the rim, 60 mm", measure("60 mm").zoffset, 48, 0.03)
     tool(252, 55, 50, corner=5)
     near("length at the rim, 50 mm with round inserts", measure("round inserts").zoffset, 55, 0.06)
-    for diameter, length, sides in ((54.6, 120, "both"), (54.6, 167, "one"), (60, 55, "both")):
+    for diameter, length, sides in ((54.6, 120, "one"), (60, 55, "one")):
         tool(151, length, diameter, table=round(diameter))
         ok, said = run("o<laser_diameter> call [0] [1]")
         check(f"{diameter} mm, {length} long: {sides}, nothing touched", ok and not get("sim.laser.crash")
@@ -203,7 +269,7 @@ def test_large():
 
 def test_diameter():
     calibrate()
-    for diameter, length, sides in ((5.93, 60, "both"), (19.9, 92, "both"), (39.7, 50, "both")):
+    for diameter, length, sides in ((5.93, 60, "both"), (19.9, 120, "both"), (19.9, 29, "both"), (39.7, 50, "one")):
         what = f"{diameter} mm, {length} long, {sides}"
         tool(301, length, diameter, table=round(diameter))
         ok, said = run("o<laser_diameter> call [0] [1]")
@@ -262,8 +328,13 @@ def test_light():
     check("ready: green", light() == "green", light())
     put("sim.laser.dirty", 1)
     time.sleep(0.1)
-    check("beam broken: off", light() == "off", light())
+    check("hood closed: the beam does not count, still green", light() == "green", light())
+    run("o<laser_hood> call [1]")
+    check("hood open, beam broken: off", light() == "off", light())
     put("sim.laser.dirty", 0)
+    time.sleep(0.1)
+    check("hood open, beam free: green", light() == "green", light())
+    run("o<laser_hood> call [0]")
     # with the spindle still coasting the E-stop would lock the drawbar for COAST_TIME, machine_on() waits for it
     check("spindle has stopped", wait(lambda: not get("or.spindleturning.out"), 15))
     put("sim.DI2.din-2", 0)
@@ -324,39 +395,34 @@ def test_key_and_restore():
 def test_way_around():
     """Starts in front of and behind the lane, and with a long tool still in the fork after an abort."""
     calibrate()
-    starts = ((50, 1200 if not ALONG_Y else 990), (650, 1200), (650, 300), (50, 50))
-    for x, y in starts:
+    for x, y in ((50, 1200), (650, 1200), (650, 300), (50, 50)):
         tool(301, 60, 6)
         run(f"G53 G0 Y{LANE_Y}")
+        run(f"o<laser_hood> call [{int(y > LANE_Y)}]")
         run(f"G53 G0 X{x}")
         run(f"G53 G0 Y{y}")
         near(f"from X{x} Y{y}", measure(f"from X{x} Y{y}").zoffset, 60, 0.03)
-        check("ends on the lane", abs(poll().position[1] - LANE_Y) < 1e-3)
-    tool(301, 179, 6)
+        check("ends on the lane, hood as before", abs(poll().position[1] - LANE_Y) < 1e-3
+              and get(IS_OPEN) == (y > LANE_Y) and get(IS_CLOSED) == (y <= LANE_Y))
+    tool(301, 192, 6)
     ok, _ = run("o<laser_tool> call")
     check("too long: stopped in the fork", not ok)
     ok, _ = run("o<laser_tool> call")
     check("again from there: out the way it came in, nothing touched", not ok and not get("sim.laser.crash"))
-    run(f"G53 G0 {'X' if ALONG_Y else 'Y'}{BEAM + SIDE * 45}")
-    run(f"G53 G0 Y{LANE_Y}")
     run("o<laser_hood> call [0]")
-    if ALONG_Y:
-        tool(301, 60, 6)
-        run("G53 G0 X430 Y1180")
-        check("beside the hood of the rack at Z0", not get("sim.laser.crash"))
-        run("G53 G0 Z-114")
-        check("the simulation notices the rack", bool(get("sim.laser.crash")))
-        run("G53 G0 Z0")
-        run(f"G53 G0 Y{LANE_Y}")
+    check("laser_hood comes out of the fork by itself", get(IS_CLOSED) and not get("sim.laser.crash"))
+    run("G53 G0 Y1200")
+    check("the simulation notices the closed hood", bool(get("sim.laser.crash")))
+    run(f"G53 G0 Y{LANE_Y}")
 
 
 def main():
     if not os.path.basename(os.path.dirname(poll().ini_filename)).startswith("groot-sim"):
         sys.exit("Not the simulation (working copy groot-sim.*).")
-    for i, joint in enumerate((0, 1, 3)):
-        halcmd("net", f"sim-laser-pos-{i}", f"joint.{joint}.pos-fb", f"sim.laser.pos-{i}")
+    for i, (joint, signal) in enumerate(((0, "sim-laser-pos-0"), (1, "y-joint-pos"), (3, "sim-laser-pos-2"))):
+        halcmd("net", signal, f"joint.{joint}.pos-fb", f"sim.laser.pos-{i}")
     machine_on()
-    put("sim.laser.along-y", ALONG_Y)
+    put("sim.laser.block", BLOCK)
     put("sim.laser.beam", BEAM)
     put("sim.laser.gap", GAP)
     put("sim.laser.crash", 0)

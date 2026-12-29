@@ -17,7 +17,8 @@ G43         (re-apply tool length offset of the tool in the spindle)
 ; for crash detection.
 M65 P#<_ini[ATC]TLS_PIN>     (tool length sensor input disarmed)
 M65 P#<_ini[ATC]CLEAN_TLS>   (tool length sensor air blast off)
-; The hood of the laser sensor stays as it is: a tool may still be in the fork. o<laser_hood> call [0] closes it.
+M65 P#<_ini[LASER]HOOD_OPEN_DOUT>    (hood of the tool rack stops where it is. After a measurement it stays open,)
+M65 P#<_ini[LASER]HOOD_CLOSE_DOUT>   (a tool may still be in the fork. o<laser_hood> call [0] closes it)
 
 ; tool_touch_off.ngc switches to G59.3 and stores the previous coordinate system in #5209.
 ; Restore it - DO NOT EVER USE G59.3 for work. #5209 is 0 unless a touch-off was interrupted

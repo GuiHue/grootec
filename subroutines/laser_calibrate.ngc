@@ -1,7 +1,7 @@
 ( Laser tool sensor: find the beam with a cylindrical pin of known length and diameter.            )
 ( o<laser_calibrate> call [length from the spindle nose] [diameter 3 to 20]                        )
 ( The end of the pin must be flat. Warm the machine up first and repeat regularly.                 )
-( Stores #4501 = beam across  , #4502 = Z of the spindle nose at the beam, #4503 = what a diameter )
+( Stores #4501 = Y of the beam, #4502 = Z of the spindle nose at the beam, #4503 = what a diameter )
 ( is measured too large, #4500 = 1 calibrated.                                                     )
 o<laser_calibrate> sub
 o10 if [#<_task> EQ 0]
@@ -19,10 +19,6 @@ o21 endif
 #<old_beam> = #4501
 #<old_z> = #4502
 #<tool> = #5400
-#<ini_beam> = #<_ini[LASER]Y>
-o22 if [#<_ini[LASER]BEAM_ALONG_Y> EQ 1]
-  #<ini_beam> = #<_ini[LASER]X>
-o22 endif
 
 o<laser_begin> call [#<d>] [0] [1] [#<d> / 2 + 3]
 o<laser_probe_z> call [#<_laser_beam>] [0] [1]
@@ -38,8 +34,8 @@ T#<tool> G43 H#<tool>
 o30 if [ABS[#<bias>] GT 0.3]
   (abort, Laser: diameter is off by %.3f#<bias>. Wrong pin, or it runs out. Nothing stored)
 o30 endif
-o31 if [[ABS[#<beam> - #<ini_beam>] GT 3] OR [ABS[#<beam_z> - #<_ini[LASER]Z>] GT 3]]
-  (abort, Laser: beam is more than 3 mm from the INI position. beam %.3f#<beam> Z #<beam_z>. Nothing stored)
+o31 if [[ABS[#<beam> - #<_ini[LASER]Y>] GT 3] OR [ABS[#<beam_z> - #<_ini[LASER]Z>] GT 3]]
+  (abort, Laser: beam is more than 3 mm from the INI position. Y %.3f#<beam> Z #<beam_z>. Nothing stored)
 o31 endif
 #4501 = #<beam>
 #4502 = #<beam_z>
@@ -47,9 +43,9 @@ o31 endif
 o40 if [#4500 EQ 1]
   #<dbeam> = [#<beam> - #<old_beam>]
   #<dz> = [#<beam_z> - #<old_z>]
-  (DEBUG, Laser: calibrated. Change since last time: beam %.3f#<dbeam>, Z #<dz>)
+  (DEBUG, Laser: calibrated. Change since last time: Y %.3f#<dbeam>, Z #<dz>)
 o40 else
-  (DEBUG, Laser: calibrated. beam %.3f#<beam>, Z #<beam_z>, diameter #<bias>)
+  (DEBUG, Laser: calibrated. Y %.3f#<beam>, Z #<beam_z>, diameter #<bias>)
 o40 endif
 #4500 = 1
 o<laser_done> call

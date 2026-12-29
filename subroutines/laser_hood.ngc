@@ -1,14 +1,39 @@
-( Laser tool sensor: o<laser_hood> call [1] opens, [0] closes. Lifts to Z0 first.                 )
-( Needed after an aborted measurement: the hood then stays open, a tool may still be in the fork. )
+( Hood of the tool rack, the laser tool sensor lies under it.                                          )
+( o<laser_hood> call [1] opens, [0] closes. Returns 1 if it stood there already, 0 if it had to move.  )
+( Goes up to Z0 and straight out to LANE_Y first. The hood swings only with the portal in front of it, )
+( lib/laser.hal blocks the commands otherwise. After an aborted measurement the hood stays open:       )
+( o<laser_hood> call [0] closes it.                                                                    )
 o<laser_hood> sub
 o10 if [#<_task> EQ 0]
-  o<laser_hood> return [0]
+  o<laser_hood> return [1]
 o10 endif
-G53 G0 Z0
+#<command> = #<_ini[LASER]HOOD_CLOSE_DOUT>
+#<reached> = #<_ini[LASER]HOOD_CLOSED_DIN>
 o20 if [#1 EQ 1]
-  M64 P#<_ini[LASER]HOOD_DOUT>
-o20 else
-  M65 P#<_ini[LASER]HOOD_DOUT>
+  #<command> = #<_ini[LASER]HOOD_OPEN_DOUT>
+  #<reached> = #<_ini[LASER]HOOD_OPEN_DIN>
 o20 endif
-o<laser_hood> endsub [1]
+G90
+G53 G0 Z0
+o30 if [#<_abs_y> GT #<_ini[LASER]LANE_Y>]
+  G53 G0 Y#<_ini[LASER]LANE_Y>
+o30 endif
+M66 P#<reached> L0
+o40 if [#5399 EQ 1]
+  o<laser_hood> return [1]
+o40 endif
+( Both commands off for a moment also clears an error of the hood controller )
+M65 P#<_ini[LASER]HOOD_OPEN_DOUT>
+M65 P#<_ini[LASER]HOOD_CLOSE_DOUT>
+G4 P0.4
+M64 P#<command>
+M66 P#<reached> L3 Q#<_ini[LASER]HOOD_TIME>
+#<timeout> = #5399
+M65 P#<command>
+( After a timeout LinuxCNC 2.9.10 keeps watching the input )
+M66 P#<reached> L0
+o50 if [#<timeout> LT 0]
+  (abort, Laser: the hood of the rack does not report its end position. Blocked, end switch or rack board?)
+o50 endif
+o<laser_hood> endsub [0]
 M2

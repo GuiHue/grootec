@@ -67,7 +67,7 @@ typedef struct {
   hal_float_t *mql_velocity, *sim_mql_turns;
 
   /* laser tool sensor, see laser() */
-  hal_bit_t *la_along_y, *la_on, *la_hood_stuck, *la_crash, *la_dirty;
+  hal_bit_t *la_block, *la_on, *la_hood_stuck, *la_crash, *la_dirty;
   hal_float_t *la_gap, *la_beam, *la_z, *la_length, *la_dia, *la_angle, *la_flat, *la_corner, *la_pos[3];
 } data_t;
 
@@ -96,6 +96,7 @@ static int u32(hal_u32_t **p, hal_pin_dir_t dir, unsigned init, const char *fmt,
 }
 
 static double sp_speed, tool_angle, hood;
+static int hood_error;
 
 /* does the interval a..b (any order) cover at least 0.1 mm of the 0.3 mm wide beam at y? */
 static int covers(double a, double b, double y) {
@@ -104,40 +105,48 @@ static int covers(double a, double b, double y) {
 }
 
 /* Fork light barrier and a turning tool with two edges.
- *   sim.laser.along-y   1: beam along Y, tool crosses in X. 0: the other way round
- *   sim.laser.beam      beam, across      .gap  middle of the gap      .z  nose height at the beam
- * With along-y there is a tool rack at X < 460: axis of its tools at Y 1270.5 (120.5 mm behind the gap), front of the
- * closed hood at Y 1224.5, 72.6 mm higher than the beam. Spindle (110 mm) and tool must stay out of it.
+ * The fork lies under the hood of the tool rack, open towards Y-, beam along X (sizes from the 3D model).
+ *   sim.laser.beam      Y of the beam      .gap  X of the middle of the gap      .z  nose height at the beam
+ *   sim.laser.block     1: a block on the hood arm covers the beam while the hood is not open
+ *   sim.laser.hood-stuck   the hood does not move and the rack reports an error
  *   sim.laser.tool-length, .tool-dia                  sim.laser.tool-angle  0 = end mill, else point angle
  *   sim.laser.tool-flat  diameter of the flattened tip   sim.laser.tool-corner  radius of round inserts
- * Returns 1 if the beam is broken. sim.laser.crash latches when the tool touches housing or hood. */
+ * Returns 1 if the beam is broken. sim.laser.crash latches when tool, nose or portal touch something. */
 static int laser(double x, double y, double z, double rpm, double dt) {
   double R = *d->la_dia / 2, tip = z - *d->la_length - *d->la_z; /* tip above the beam */
-  double h = -tip, dy, dx, half, a, b, s, c;
-  int k;
+  double h = -tip, dy, dx, half, a, b, s, c, back, nose;
+  int k, moving, open = *d->dout[12], close = *d->dout[13];
 
-  if (*d->la_along_y) {
-    if (z - *d->la_z < 72.6 && y + 55 > 1224.5 && x - 55 < 460) *d->la_crash = 1;
-    if (tip < 72.6 && y + R > 1224.5 && x - R < 460) *d->la_crash = 1;
-    a = x; x = y; y = a;
-  }
-  dy = *d->la_beam - y;
-  dx = fabs(x - *d->la_gap);
-
-  tool_angle = fmod(tool_angle + rpm / 60.0 * 2 * M_PI * dt, 2 * M_PI);
-  hood += (*d->dout[6] && !*d->la_hood_stuck ? dt : -dt) / 0.5; /* 0.5 s of travel */
+  /* hood of the rack, 3.6 s per swing. Both commands = error until both are off */
+  if (open && close) hood_error = 1;
+  if (!open && !close) hood_error = 0;
+  moving = (open || close) && !hood_error && !*d->la_hood_stuck;
+  if (moving) hood += (open ? dt : -dt) / 3.6;
   hood = hood < 0 ? 0 : hood > 1 ? 1 : hood;
 
-  /* housing: arms from 23 mm on, 7 mm to both sides of the beam, top 6 mm above it, floor 10 mm below */
-  if (tip < 6 && fabs(dy) - 7 < R) {
-    a = fabs(dy) > 7 ? fabs(dy) - 7 : 0;
-    half = sqrt(R * R - a * a);
-    if ((dx + half > 23 && dx - half < 38) || tip < -10) *d->la_crash = 1;
-  }
-  if (tip < 9.5 && hood < 1 && dx < 38 + R && fabs(dy) < 7 + R) *d->la_crash = 1;
+  back = y - *d->la_beam; /* axis of the spindle behind the beam */
+  dy = -back;
+  dx = fabs(x - *d->la_gap);
+  /* swinging hood against the bracket on the portal, closed or half open hood against the spindle */
+  if (hood > 0 && hood < 1 && y > 830) *d->la_crash = 1;
+  if (hood < 1 && y + 55 > 1200) *d->la_crash = 1;
+  /* nose against hood arm and clamp plate, tools in the other pockets not included */
+  nose = z - *d->la_z;
+  if (nose < (back > 23.5 ? 60 : back > 13.5 ? 35 : 10) && back > -60 && dx < 150) *d->la_crash = 1;
 
+  tool_angle = fmod(tool_angle + rpm / 60.0 * 2 * M_PI * dt, 2 * M_PI);
+
+  /* fork: arms from 23.4 mm on, front 5.6 before the beam, back wall 48.4 behind it, top 6.6 above it, table 88 below */
+  if (tip < 6.6 && dx < 38 + R) {
+    if (back + R > 48.4) *d->la_crash = 1;
+    a = fmax(0, dy - 5.6);
+    if (a < R && dx + sqrt(R * R - a * a) > 23.4) *d->la_crash = 1;
+  }
+  if (tip < -88) *d->la_crash = 1;
+
+  if (hood < 1 && *d->la_block) return 1;
   if (*d->la_dirty) return 1;
-  if (h < 0 || dx > 23) return 0;
+  if (h < 0 || dx > 23.4) return 0;
   if (*d->la_angle > 0) { /* cone, round */
     a = *d->la_flat / 2 + h * tan(*d->la_angle * M_PI / 360.0);
     a = a > R ? R : a;
@@ -203,7 +212,9 @@ static void read_all(void *arg, long period) {
      test links joint.*.pos-fb to sim.laser.pos-0 to -2 (X, Y, Z) */
   if (*d->la_on) {
     *di[2].sim[0] = !laser(*d->la_pos[0], *d->la_pos[1], *d->la_pos[2], sp_speed, dt);
-    *di[3].sim[2] = hood >= 1;
+    *di[0].sim[6] = hood >= 1;
+    *di[0].sim[7] = hood <= 0;
+    *di[3].sim[3] = !hood_error && !*d->la_hood_stuck;
   }
 
   for (i = 0; i < 4; i++)
@@ -370,10 +381,10 @@ int rtapi_app_main(void) {
   r |= bit(&d->la_hood_stuck, HAL_IN, 0, L "hood-stuck", "", 0);
   r |= bit(&d->la_dirty, HAL_IN, 0, L "dirty", "", 0);
   r |= bit(&d->la_crash, HAL_IO, 0, L "crash", "", 0);
-  r |= bit(&d->la_along_y, HAL_IN, 1, L "along-y", "", 0);
-  r |= flt(&d->la_gap, HAL_IN, 1150, L "gap", "", 0);
-  r |= flt(&d->la_beam, HAL_IN, 500, L "beam", "", 0);
-  r |= flt(&d->la_z, HAL_IN, -174, L "z", "", 0);
+  r |= bit(&d->la_block, HAL_IN, 0, L "block", "", 0);
+  r |= flt(&d->la_gap, HAL_IN, 661, L "gap", "", 0);
+  r |= flt(&d->la_beam, HAL_IN, 1236.6, L "beam", "", 0);
+  r |= flt(&d->la_z, HAL_IN, -187, L "z", "", 0);
   r |= flt(&d->la_length, HAL_IN, 60, L "tool-length", "", 0);
   r |= flt(&d->la_dia, HAL_IN, 10, L "tool-dia", "", 0);
   r |= flt(&d->la_angle, HAL_IN, 0, L "tool-angle", "", 0);
