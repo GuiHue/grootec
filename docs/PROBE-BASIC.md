@@ -82,7 +82,7 @@ To check on the mill, during the run-in:
 ## First start on the mill
 
 1. Pull, rebuild `groot_error`, start `grootec.ini`, do not switch on. STATUS: every row must match reality.
-2. Home All (all joints, `grootec.ini`): Z and A start together, then X and both Y. A turns until its switch
+2. Home All (all joints, `grootec.ini`): Z and A start together, then both Y, then X. A turns until its switch
    closes, there is no search limit. If A is not ready, home the others one by one. Hand on the E-stop.
 3. Press E-stop, pendant reset, tool setter overtravel by hand. The rows and "last stop" must follow.
 4. Standstill, STO active: clamp and release a tool, watch SPINDLE LOCK.
