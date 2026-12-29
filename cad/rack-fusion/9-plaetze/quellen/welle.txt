@@ -1,0 +1,18 @@
+partdown 3
+part "Welle 12 mm" {
+  material "1018 steel"
+  color "#d5d9dd"
+  bought
+  param length = 660 mm in 300..700 mm "Länge"
+  sketch s on yz(-311 mm) { rod = circle(d: 12 mm) }
+  shaft = extrude(s, length)
+  // Three flats, 1 mm deep, all on the same side: mill or file them in one clamping. Positions fit the 8 place rack
+  sketch flat_left_plan on yz(-297.2 mm) { f = rect(14 mm, 2 mm, center: [0, -6 mm]) }
+  flat_left = cut(flat_left_plan, depth: 13.800000000000011 mm)
+  sketch flat_mid_plan on yz(18.5 mm) { f = rect(14 mm, 2 mm, center: [0, -6 mm]) }
+  flat_mid = cut(flat_mid_plan, depth: 13.0 mm)
+  sketch flat_right_plan on yz(349 mm) { f = rect(14 mm, 2 mm, center: [0, -6 mm]) }
+  flat_right = cut(flat_right_plan, depth: 13.800000000000011 mm)
+  frame mid = place(origin: [0, 0, 0], z: [-1, 0, 0], x: [0, 1, 0])
+  frame hub = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

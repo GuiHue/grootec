@@ -1,0 +1,20 @@
+partdown 3
+part "Wange links" {
+  material "PETG"
+  color "#3f4a54"
+  made by print(walls: 4, infill: 40)
+  // Closes the end of the rear cover. Printed flat on its outer face. x as in the rack, y = 0 is the profile's middle
+  sketch wall_s on yz(-358.50 mm) { p = polygon([[20.40 mm, 1.50 mm], [101.00 mm, 1.50 mm], [98.00 mm, 45.50 mm], [50.00 mm, 54.00 mm], [30.00 mm, 92.00 mm], [20.60 mm, 98.00 mm]]) }
+  wall = extrude(wall_s, 2.70 mm)
+  sketch ledge_s on yz(-356.00 mm) { p = polygon([[24.83 mm, 92.81 mm], [28.40 mm, 90.53 mm], [48.62 mm, 52.11 mm], [96.02 mm, 43.72 mm], [98.90 mm, 1.36 mm], [96.51 mm, 1.19 mm], [93.75 mm, 41.68 mm], [47.04 mm, 49.95 mm], [26.57 mm, 88.85 mm], [23.22 mm, 90.99 mm]]) }
+  ledge = extrude(ledge_s, 9.50 mm)
+  sb0 = tube(along: [[-350.50 mm, 36.70 mm, 73.69 mm], [-350.50 mm, 30.59 mm, 70.48 mm]], d: 8.4 mm)
+  sb1 = tube(along: [[-350.50 mm, 96.76 mm, 25.52 mm], [-350.50 mm, 89.87 mm, 25.05 mm]], d: 8.4 mm)
+  si0 = cut(along: [[-350.50 mm, 39.00 mm, 74.90 mm], [-350.50 mm, 31.04 mm, 70.71 mm]], d: 4.0 mm)
+  si1 = cut(along: [[-350.50 mm, 99.35 mm, 25.70 mm], [-350.50 mm, 90.37 mm, 25.09 mm]], d: 4.0 mm)
+  sketch foot_tab_s on yz(-356.00 mm) { p = polygon([[20.20 mm, 12.00 mm], [24.60 mm, 12.00 mm], [24.60 mm, 28.00 mm], [20.20 mm, 28.00 mm]]) }
+  foot_tab = extrude(foot_tab_s, 22.50 mm)
+  m6 = cut(along: [[-339.50 mm, 30 mm, 20 mm], [-339.50 mm, 15 mm, 20 mm]], d: 6.6 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [-305 mm, 0, 0], z: [-1, 0, 0], x: [0, 1, 0])
+}

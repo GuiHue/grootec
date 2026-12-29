@@ -1,0 +1,12 @@
+partdown 3
+part "Gabellichtschranke BGL 50A-003-S49, liegend" {
+  material "Zinc" (density: 6600 kg/m3)
+  color "#c96f2b"
+  bought
+  // Outline measured from the maker's model in the tool sensor document: 70 wide, 10 thick, beam 4 behind the tips
+  sketch plan on xy(83 mm) { fork = polygon([[293.5 mm, -0.4 mm], [363.5 mm, -0.4 mm], [363.5 mm, -79.4 mm], [353.5 mm, -79.4 mm], [353.5 mm, -25.4 mm], [303.5 mm, -25.4 mm], [303.5 mm, -79.4 mm], [293.5 mm, -79.4 mm]]) }
+  fork = extrude(plan, 10 mm)
+  sketch holes_plan on xy(83 mm) { holes = circle(d: 4.4 mm, center: [298 mm, -3 mm]) + circle(d: 4.4 mm, center: [359 mm, -3 mm]) }
+  holes = cut(holes_plan)
+  stub = tube(along: [[305.5 mm, -1 mm, 88 mm], [305.5 mm, 8.6 mm, 88 mm]], d: 8 mm)
+}

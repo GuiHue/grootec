@@ -1,0 +1,10 @@
+partdown 3
+part "Gummipuffer 2 mm" {
+  material "TPU"
+  color "#1d1f22"
+  made by print(walls: 3, infill: 100)
+  param w = 8.6 mm in 4..20 mm "Breite"
+  sketch p on xy { pad = rect(w, 8.6 mm, corner: 1 mm) }
+  pad = extrude(p, 2 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,22 @@
+partdown 3
+part "Kappe der Gabellichtschranke" {
+  material "PETG"
+  color "#e07b39"
+  made by print(walls: 3, infill: 100)
+  sketch outer_plan on xy(81.9 mm) { outer = polygon([[291.9 mm, 0.6 mm], [365.1 mm, 0.6 mm], [365.1 mm, -81 mm], [351.9 mm, -81 mm], [351.9 mm, -27 mm], [305.1 mm, -27 mm], [305.1 mm, -81 mm], [291.9 mm, -81 mm]]) }
+  outer = extrude(outer_plan, 12.7 mm)
+  sketch room_plan on xy(82.7 mm) { room = polygon([[293.3 mm, 1 mm], [363.7 mm, 1 mm], [363.7 mm, -79.6 mm], [353.3 mm, -79.6 mm], [353.3 mm, -25.6 mm], [303.7 mm, -25.6 mm], [303.7 mm, -79.6 mm], [293.3 mm, -79.6 mm]]) }
+  room = cut(room_plan, depth: -10.5 mm)
+  sketch mouth_plan on xy(81.9 mm) { mouth = polygon([[293.3 mm, 1 mm], [363.7 mm, 1 mm], [363.7 mm, -20.5 mm], [363.1 mm, -20.5 mm], [363.1 mm, -79 mm], [353.3 mm, -79 mm], [353.3 mm, -25.6 mm], [303.7 mm, -25.6 mm], [303.7 mm, -79 mm], [293.9 mm, -79 mm], [293.9 mm, -20.5 mm], [293.3 mm, -20.5 mm]]) }
+  mouth = cut(mouth_plan, depth: -0.8 mm)
+  sketch rear_plan on xy(93.2 mm) { rear = polygon([[340 mm, 0], [358 mm, 0], [358 mm, 15 mm], [340 mm, 15 mm]]) }
+  rear = extrude(rear_plan, 1.4 mm)
+  sketch post_plan on xy(83 mm) { post = circle(d: 9 mm, center: [349 mm, 10 mm]) }
+  post = extrude(post_plan, 10.2 mm)
+  sketch holes_plan on xy(94.6 mm) { holes = circle(d: 9 mm, center: [298 mm, -3 mm]) + circle(d: 9 mm, center: [359 mm, -3 mm]) }
+  holes = cut(holes_plan, depth: 1.5 mm)
+  screw = cut(along: [[349 mm, 10 mm, 95 mm], [349 mm, 10 mm, 82 mm]], d: 3.4 mm)
+  // Light passes through both inner walls
+  window_l = cut(along: [[303 mm, -75.4 mm, 88 mm], [306 mm, -75.4 mm, 88 mm]], d: 5 mm)
+  window_r = cut(along: [[351 mm, -75.4 mm, 88 mm], [354 mm, -75.4 mm, 88 mm]], d: 5 mm)
+}

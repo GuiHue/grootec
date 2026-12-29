@@ -1,0 +1,37 @@
+partdown 3
+part "Riemenkasten" {
+  material "PETG"
+  color "#e07b39"
+  made by print(walls: 3, infill: 20)
+  // why: room for a pressed-on 20 tooth pulley, 16 mm flange, then with a 180 mm belt
+  // Slips over both belts from above, open at the bottom so chips and oil run out. x as in the rack, y = 0 is the profile's middle
+  sketch o on yz(-22 mm) { shell = polygon([[-3.5 mm, 97 mm], [-3.5 mm, 148 mm], [-1.5 mm, 150 mm], [41.5 mm, 150 mm], [53.5 mm, 138 mm], [53.5 mm, 100 mm], [55.4 mm, 96 mm], [55.4 mm, 56 mm], [21.2 mm, 56 mm], [21.2 mm, 97 mm]]) }
+  shell = extrude(o, 32.4 mm)
+  sketch low_plan on yz(-14.6 mm) { low = polygon([[42.5 mm, 6 mm], [42.5 mm, 57 mm], [55.4 mm, 57 mm], [55.4 mm, 55.5 mm], [62.1 mm, 47 mm], [62.1 mm, 6 mm]]) }
+  low = extrude(low_plan, 25 mm)
+  // Nose around the big pulley, between two spindle positions
+  sketch no on xy(97 mm) { nose = polygon([[-7.2 mm, 0], [7.2 mm, 0], [7.2 mm, -11.4 mm], [5.9 mm, -12.7 mm], [-5.9 mm, -12.7 mm], [-7.2 mm, -11.4 mm]]) }
+  nose = extrude(no, 41 mm)
+  sketch i on yz(8.9 mm) { room = polygon([[-1.9 mm, 96 mm], [-1.9 mm, 147.4 mm], [-0.9 mm, 148.4 mm], [40.8 mm, 148.4 mm], [51.9 mm, 137.3 mm], [51.9 mm, 100 mm], [53.8 mm, 96 mm], [53.8 mm, 55 mm], [21 mm, 55 mm], [21 mm, 96 mm]]) }
+  room = cut(i, depth: 29.3 mm)
+  sketch li on yz(8.9 mm) { low_room = polygon([[41 mm, 5 mm], [41 mm, 60 mm], [53.8 mm, 60 mm], [53.8 mm, 55 mm], [60.5 mm, 46.5 mm], [60.5 mm, 5 mm]]) }
+  low_room = cut(li, depth: 25 mm)
+  sketch ni on xy(136.4 mm) { pulley_room = rect(11.2 mm, 14.1 mm, center: [0, -4.05 mm]) }
+  pulley_room = cut(ni, depth: 45 mm)
+  // Slots for hub and shaft, so the housing slips on from above
+  sketch sr on yz(12 mm) { way = circle(r: 18 mm, center: [11.5 mm, 114 mm]) + polygon([[-6.5 mm, 114 mm], [29.5 mm, 114 mm], [29.5 mm, 90 mm], [-6.5 mm, 90 mm]]) }
+  arm_side = cut(sr, depth: 6.5 mm)
+  sketch sl on yz(-19 mm) { way = circle(r: 7 mm, center: [11.5 mm, 114 mm]) + polygon([[4.5 mm, 114 mm], [18.5 mm, 114 mm], [18.5 mm, 90 mm], [4.5 mm, 90 mm]]) + polygon([[20 mm, 50 mm], [41 mm, 50 mm], [41 mm, 57.5 mm], [32 mm, 57.5 mm], [32 mm, 80 mm], [20 mm, 80 mm]]) + circle(d: 13 mm, center: [36.5 mm, 84 mm]) }
+  shaft_side = cut(sl, depth: 5 mm)
+  sketch base_way_plan on yz(12 mm) { base_way = polygon([[20 mm, 50 mm], [26 mm, 50 mm], [26 mm, 80 mm], [20 mm, 80 mm]]) }
+  base_way = cut(base_way_plan, depth: 4 mm)
+  // Pocket over the head of the axle's bolt, the rear sheet ends beside it
+  sketch cap_plan on yz(-26.4 mm) { cap = polygon([[29 mm, 58 mm], [45.5 mm, 58 mm], [45.5 mm, 93 mm], [43.5 mm, 95 mm], [29 mm, 95 mm]]) }
+  cap = extrude(cap_plan, 4.6 mm)
+  sketch cap_room_plan on yz(-19.5 mm) { room = polygon([[30.4 mm, 50 mm], [44.1 mm, 50 mm], [44.1 mm, 92.4 mm], [30.4 mm, 92.4 mm]]) }
+  cap_room = cut(cap_room_plan, depth: 5.5 mm)
+  // Two M3 countersunk into the bearing plate
+  screws = hole(shell.right, at: [[10.4 mm, 28 mm, 66 mm], [10.4 mm, 46 mm, 60 mm]], d: 3.4 mm, countersink_d: 6.2 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [0, 0, 150 mm], z: [0, 0, 1], x: [1, 0, 0])
+}

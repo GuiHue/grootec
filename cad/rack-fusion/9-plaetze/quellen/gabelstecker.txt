@@ -1,0 +1,9 @@
+partdown 3
+part "Winkelstecker M8 BCC M323 mit Kabel" {
+  material "PUR" (density: 1200 kg/m3)
+  color "#2b3036"
+  bought
+  nut = tube(along: [[305.5 mm, 2.9 mm, 88 mm], [305.5 mm, 9.9 mm, 88 mm]], d: 10 mm)
+  head = tube(along: [[283 mm, 16.6 mm, 88 mm], [310.4 mm, 16.6 mm, 88 mm]], d: 15.2 mm)
+  cable = tube(along: [[284 mm, 16.6 mm, 88 mm], [272 mm, 20 mm, 87 mm], [270.5 mm, 22.6 mm, 78 mm], [270.5 mm, 22.6 mm, 53 mm]], d: 4.6 mm, bend: 6 mm)
+}

@@ -1,0 +1,118 @@
+partdown 3
+part "Aufnahme (Greifer)" {
+  material "PETG"
+  color "#e07b39"
+  made by print(walls: 6, infill: 100)
+  or made by machine, material "POM-C" (density: 1410 kg/m3, modulus: 2.8 GPa, yield: 65 MPa)
+
+  // why: slides into the 38 mm groove bottom with 0.4 mm play all round
+  param seat_r = 19.4 mm in 19.1..20 mm "Radius der Aufnahme (Nutgrund 19)"
+  param arm_t = 7 mm in 5.5..8 mm "Dicke der Federarme"
+  param lip_x = 18 mm in 17.5..18.8 mm "Halbe Rastweite"
+  param plate_t = 6.8 mm in 6..7.4 mm "Dicke in der Greifernut"
+  param root_t = 8 mm in 8..10 mm "Dicke am Profil"
+  // why: 8.3 leaves 1.5 mm of plastic above the sensor and 3.1 mm of air to the spindle nose
+  param sensor_z = 8.3 mm in 8.1..8.4 mm "Sensormitte über der Unterseite"
+  param width = 66 mm in 60..70 mm "Breite"
+  // Groove centre above the profile's top
+  let mid_z = plate_t / 2
+  let arm_o = 19.5 mm + arm_t
+
+  // Two spring arms, a centre stop and the mounting root in one flat outline
+  sketch plan on xy {
+    root = rect(width, 53 mm, center: [0, 55.5 mm], corner: 3 mm)
+    arm = rect(arm_t, 49 mm, center: [19.5 mm + arm_t / 2, 9.5 mm])
+    lip = polygon([[arm_o, -15 mm], [23.2 mm, -15 mm], [lip_x, -7.3 mm], [lip_x, 0], [arm_o, 0]])
+    pad = rect(28 mm, 24 mm, center: [0, 24 mm])
+    seat = circle(r: seat_r)
+    gap = slot(from: [16.75 mm, 8 mm], to: [16.75 mm, 29.25 mm], width: 5.5 mm)
+    mouth = polygon([[-23.2 mm, -15.5 mm], [23.2 mm, -15.5 mm], [lip_x, -7.3 mm], [-lip_x, -7.3 mm]])
+    half = arm + lip
+    outline = root + pad + half + mirror(half, across: y) - seat - mouth - gap - mirror(gap, across: y)
+  }
+  plate = extrude(plan, plate_t)
+
+  // The root is thicker behind the flange
+  sketch root_plan on xy { outline = rect(width, 44 mm, center: [0, 60 mm], corner: 3 mm) }
+  root = extrude(root_plan, root_t)
+  sketch corner_plan on xy(-1 mm) { corners = rect(3 mm, 13 mm, center: [width / 2 - 0.5 mm, 31.5 mm]) + rect(3 mm, 13 mm, center: [-width / 2 + 0.5 mm, 31.5 mm]) }
+  corners = cut(corner_plan)
+
+  // Full height wherever the flange never passes: stiff against the tool's weight
+  sketch rib_plan on xy {
+    block = rect(2 * arm_o, 59 mm, center: [0, 17.5 mm])
+    flange = circle(r: 23.8 mm)
+    way = rect(47.6 mm, 14 mm, center: [0, -7 mm])
+    gap = slot(from: [16.75 mm, 0], to: [16.75 mm, 29.25 mm], width: 5.5 mm)
+    ribs = block - flange - way - gap - mirror(gap, across: y)
+  }
+  arm_ribs = extrude(rib_plan, 12.5 mm)
+
+  // The groove's upper flank rests on this 30 degree cone
+  sketch upper_half on xz { half = polygon([[0, mid_z + 1.2 mm], [seat_r, mid_z + 1.2 mm], [seat_r + 4.4 mm, mid_z + 1.2 mm + 4.4 mm * tan(30 deg)], [0, mid_z + 1.2 mm + 4.4 mm * tan(30 deg)]]) }
+  upper_cone = cut(upper_half, axis: y)
+  // Flatter below, so the overhang prints without support
+  sketch lower_half on xz { half = polygon([[0, -0.4 mm], [seat_r + 4.2 mm, -0.4 mm], [seat_r, mid_z - 1 mm], [0, mid_z - 1 mm]]) }
+  lower_cone = cut(lower_half, axis: y)
+  // why: the same clearance runs out through the mouth, or the fork wedges in the groove while the tool slides in
+  let hi = mid_z + 1.2 mm
+  let hi_out = mid_z + 1.2 mm + 4.4 mm * tan(30 deg)
+  sketch way_up_plan on xz(20 mm) { up = polygon([[-seat_r, hi], [seat_r, hi], [seat_r + 4.4 mm, hi_out], [-seat_r - 4.4 mm, hi_out]]) }
+  way_up = cut(way_up_plan, depth: 20 mm)
+  sketch way_down_plan on xz(20 mm) { down = polygon([[-seat_r, mid_z - 1 mm], [seat_r, mid_z - 1 mm], [seat_r + 4.2 mm, -0.4 mm], [-seat_r - 4.2 mm, -0.4 mm]]) }
+  way_down = cut(way_down_plan, depth: 20 mm)
+
+  // Closed housing all round the M8 sensor, so no chips collect beside or on top of it
+  sketch boss_plan on xy {
+    boss = rect(16 mm, 62 mm, center: [0, 51 mm])
+    flange = circle(r: 23.8 mm)
+    housing = boss - flange
+  }
+  sensor_housing = extrude(boss_plan, sensor_z + 5.6 mm)
+  // Taller only where the grub screw sits, just outside the spindle nose
+  sketch lock_plan on xy { lock = rect(8.6 mm, 7.8 mm, center: [0, 53.1 mm], corner: 1 mm) }
+  lock_boss = extrude(lock_plan, sensor_z + 10.8 mm)
+  sketch bore_plan on xz { bore = circle(d: 8.2 mm, center: [0, sensor_z]) }
+  sensor_bore = cut(bore_plan)
+  // M3 brass insert and grub screw press on the sensor from above
+  grub_way = cut(along: [[0, 53.2 mm, sensor_z + 11 mm], [0, 53.2 mm, sensor_z]], d: 3.2 mm)
+  grub_insert = cut(along: [[0, 53.2 mm, sensor_z + 11 mm], [0, 53.2 mm, sensor_z + 4.9 mm]], d: 4 mm)
+
+  // LED beside the tool, seen from the front between two tools. Its legs sit in a closed pocket
+  let led_x = 28.9 mm
+  sketch led_plan on xy { boss = rect(8.4 mm, 17 mm, center: [led_x, 47.5 mm], corner: 1 mm) }
+  led_boss = extrude(led_plan, 13.9 mm)
+  led_bore = cut(along: [[led_x, 38 mm, 9.8 mm], [led_x, 45 mm, 9.8 mm]], d: 5.1 mm)
+  // why: the LED goes in from below and slides forward, and the profile closes the pocket
+  sketch led_room_plan on xy(12.9 mm) { room = rect(6 mm, 12 mm, center: [led_x, 48.6 mm]) }
+  led_room = cut(led_room_plan, depth: 13.5 mm)
+  // Groove in the underside brings the LED's wires to the sensor's cable, the profile covers it
+  sketch wire_plan on xy(3 mm) {
+    side = rect(3.4 mm, 25.4 mm, center: [29.7 mm, 62.7 mm])
+    across = rect(33.4 mm, 3.4 mm, center: [14.7 mm, 73.7 mm])
+    out = rect(4.4 mm, 11 mm, center: [0, 77.5 mm])
+    all = side + across + out
+  }
+  wire_groove = cut(wire_plan, depth: 4 mm)
+  // The cable cover's hooks click in here
+  sketch notch_plan on xy(13.4 mm) { notches = rect(1.6 mm, 3.4 mm, center: [8 mm, 74.6 mm]) + rect(1.6 mm, 3.4 mm, center: [-8 mm, 74.6 mm]) }
+  notches = cut(notch_plan, depth: 4 mm)
+
+  // Oversize holes: the fork floats on TPU rings
+  float_holes = hole(root.top, at: [[-18 mm, 62 mm], [18 mm, 62 mm]], d: 15 mm)
+
+  // Soft root for the arms
+  arm_root_r = fillet(edges(near: [arm_o, 29 mm, 3 mm]), 4 mm)
+  arm_root_l = fillet(edges(near: [-arm_o, 29 mm, 3 mm]), 4 mm)
+  // Lead-in when the tool arrives a little high or low
+  tips_low = chamfer(edges(plate.front, plate.bottom), 1 mm)
+  tips_high = chamfer(edges(plate.front, plate.top), 1 mm)
+
+  frame print_bed = place(plate.bottom, at: [0, 0])
+  frame foot = place(plate.bottom, at: [0, -47 mm])
+  frame tool_seat = place(origin: [0, 0, mid_z], z: [0, 0, 1], x: [1, 0, 0])
+  frame sensor_seat = place(origin: [0, 23.6 mm, sensor_z], z: [0, -1, 0], x: [1, 0, 0])
+  frame grub_seat = place(origin: [0, 53.2 mm, sensor_z + 4 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame led_seat = place(origin: [led_x, 39 mm, 9.8 mm], z: [0, -1, 0], x: [1, 0, 0])
+  frame float_seats = axis(float_holes, at: plate.bottom)
+}

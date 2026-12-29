@@ -1,0 +1,22 @@
+partdown 3
+part "Motorhalter" {
+  material "PETG"
+  color "#3f4a54"
+  made by print(walls: 6, infill: 60)
+  // x as in the rack, y = 0 is the profile's middle, z = 0 the table. The cable duct passes through the notch
+  sketch plate_plan on yz(-20 mm) { plate = polygon([[20 mm, 6 mm], [72.5 mm, 6 mm], [72.5 mm, 49 mm], [51 mm, 53 mm], [51 mm, 95 mm], [27 mm, 95 mm], [21.2 mm, 90 mm], [21.2 mm, 79 mm], [20 mm, 79 mm], [20 mm, 51 mm], [30.4 mm, 51 mm], [30.4 mm, 29 mm], [20 mm, 29 mm]]) }
+  plate = extrude(plate_plan, 5 mm)
+  sketch base_plan on xz(-25 mm) { base = rect(15.5 mm, 27 mm, center: [-22.75 mm, 65.5 mm]) + rect(35 mm, 23 mm, center: [-32.5 mm, 17.5 mm]) }
+  base = extrude(base_plan, 5 mm)
+  sketch rib_plan on xy(51 mm) { rib = polygon([[-28 mm, 24 mm], [-19 mm, 24 mm], [-19 mm, 40 mm], [-20 mm, 40 mm]]) }
+  rib = extrude(rib_plan, 2.6 mm)
+  m6_top = hole(base.back, at: [[-25.6 mm, 25 mm, 60 mm]], d: 6.6 mm)
+  m6 = hole(base.back, at: [[-43 mm, 25 mm, 20 mm], [-28 mm, 25 mm, 20 mm]], d: 6.6 mm, countersink_d: 12.6 mm)
+  // Slots: motor up and down tightens the lower belt, the axle's slot tightens the upper one
+  sketch motor_plan on yz(-14 mm) { holes = polygon([[61.80 mm, 30.25 mm], [60.94 mm, 34.57 mm], [58.49 mm, 38.24 mm], [54.82 mm, 40.69 mm], [50.50 mm, 41.55 mm], [46.18 mm, 40.69 mm], [42.51 mm, 38.24 mm], [40.06 mm, 34.57 mm], [39.20 mm, 30.25 mm], [39.20 mm, 24.25 mm], [40.06 mm, 19.93 mm], [42.51 mm, 16.26 mm], [46.18 mm, 13.81 mm], [50.50 mm, 12.95 mm], [54.82 mm, 13.81 mm], [58.49 mm, 16.26 mm], [60.94 mm, 19.93 mm], [61.80 mm, 24.25 mm]]) + polygon([[36.70 mm, 14.75 mm], [36.57 mm, 15.40 mm], [36.20 mm, 15.95 mm], [35.65 mm, 16.32 mm], [35.00 mm, 16.45 mm], [34.35 mm, 16.32 mm], [33.80 mm, 15.95 mm], [33.43 mm, 15.40 mm], [33.30 mm, 14.75 mm], [33.30 mm, 8.75 mm], [33.43 mm, 8.10 mm], [33.80 mm, 7.55 mm], [34.35 mm, 7.18 mm], [35.00 mm, 7.05 mm], [35.65 mm, 7.18 mm], [36.20 mm, 7.55 mm], [36.57 mm, 8.10 mm], [36.70 mm, 8.75 mm]]) + polygon([[36.70 mm, 45.75 mm], [36.57 mm, 46.40 mm], [36.20 mm, 46.95 mm], [35.65 mm, 47.32 mm], [35.00 mm, 47.45 mm], [34.35 mm, 47.32 mm], [33.80 mm, 46.95 mm], [33.43 mm, 46.40 mm], [33.30 mm, 45.75 mm], [33.30 mm, 39.75 mm], [33.43 mm, 39.10 mm], [33.80 mm, 38.55 mm], [34.35 mm, 38.18 mm], [35.00 mm, 38.05 mm], [35.65 mm, 38.18 mm], [36.20 mm, 38.55 mm], [36.57 mm, 39.10 mm], [36.70 mm, 39.75 mm]]) + polygon([[67.70 mm, 14.75 mm], [67.57 mm, 15.40 mm], [67.20 mm, 15.95 mm], [66.65 mm, 16.32 mm], [66.00 mm, 16.45 mm], [65.35 mm, 16.32 mm], [64.80 mm, 15.95 mm], [64.43 mm, 15.40 mm], [64.30 mm, 14.75 mm], [64.30 mm, 8.75 mm], [64.43 mm, 8.10 mm], [64.80 mm, 7.55 mm], [65.35 mm, 7.18 mm], [66.00 mm, 7.05 mm], [66.65 mm, 7.18 mm], [67.20 mm, 7.55 mm], [67.57 mm, 8.10 mm], [67.70 mm, 8.75 mm]]) + polygon([[67.70 mm, 45.75 mm], [67.57 mm, 46.40 mm], [67.20 mm, 46.95 mm], [66.65 mm, 47.32 mm], [66.00 mm, 47.45 mm], [65.35 mm, 47.32 mm], [64.80 mm, 46.95 mm], [64.43 mm, 46.40 mm], [64.30 mm, 45.75 mm], [64.30 mm, 39.75 mm], [64.43 mm, 39.10 mm], [64.80 mm, 38.55 mm], [65.35 mm, 38.18 mm], [66.00 mm, 38.05 mm], [66.65 mm, 38.18 mm], [67.20 mm, 38.55 mm], [67.57 mm, 39.10 mm], [67.70 mm, 39.75 mm]]) }
+  motor_holes = cut(motor_plan, depth: 7 mm)
+  sketch axle_plan on yz(-14 mm) { axle = polygon([[35.42 mm, 81.15 mm], [36.23 mm, 80.50 mm], [37.22 mm, 80.21 mm], [38.25 mm, 80.32 mm], [39.16 mm, 80.81 mm], [39.81 mm, 81.62 mm], [40.10 mm, 82.61 mm], [39.99 mm, 83.64 mm], [39.50 mm, 84.54 mm], [37.58 mm, 86.85 mm], [36.77 mm, 87.50 mm], [35.78 mm, 87.79 mm], [34.75 mm, 87.68 mm], [33.84 mm, 87.19 mm], [33.19 mm, 86.38 mm], [32.90 mm, 85.39 mm], [33.01 mm, 84.36 mm], [33.50 mm, 83.46 mm]]) }
+  axle_slot = cut(axle_plan, depth: 7 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [-15 mm, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

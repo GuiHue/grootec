@@ -1,0 +1,11 @@
+partdown 3
+part "Eckleiste hinten rechts" {
+  material "PETG"
+  color "#e07b39"
+  made by print(walls: 4, infill: 100)
+  // Corner between two sheets: the sheets lie in the steps from outside and end flush with the nose. Printed lying on the top face
+  sketch bar_s on yz(12.60 mm) { p = polygon([[-40.91 mm, 60.00 mm], [-38.41 mm, 60.00 mm], [-37.68 mm, 57.61 mm], [-38.73 mm, 57.29 mm], [-35.79 mm, 47.73 mm], [-37.90 mm, 47.08 mm], [-40.85 mm, 56.70 mm], [-50.91 mm, 56.70 mm], [-50.91 mm, 58.90 mm], [-40.91 mm, 58.90 mm]]) }
+  bar = extrude(bar_s, 342.10 mm)
+  frame hub = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+  frame print_bed = place(origin: [0, 0, 60 mm], z: [0, 0, 1], x: [1, 0, 0])
+}

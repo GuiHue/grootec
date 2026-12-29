@@ -1,0 +1,18 @@
+partdown 3
+part "Luftschläuche 4 mm und Zuleitung 8x6" {
+  material "PUR" (density: 700 kg/m3)
+  color "#4a90c2"
+  bought
+  // rough: hose routes, x as in the rack. Places 5 to 8 run over the board box's lid
+  h1 = tube(along: [[-120 mm, 37 mm, 27 mm], [-120 mm, 37 mm, 58 mm], [-124 mm, 31.2 mm, 78 mm], [-289 mm, 31.2 mm, 78 mm], [-296 mm, 27.5 mm, 69 mm], [-320.5 mm, 27 mm, 70 mm], [-320.5 mm, 27 mm, 86 mm]], d: 4 mm, bend: 7 mm)
+  h2 = tube(along: [[-108 mm, 37 mm, 27 mm], [-108 mm, 37 mm, 58 mm], [-114 mm, 27 mm, 78 mm], [-247.5 mm, 27 mm, 78 mm], [-247.5 mm, 27 mm, 86 mm]], d: 4 mm, bend: 7 mm)
+  h2b = tube(along: [[-190.5 mm, 27 mm, 78 mm], [-190.5 mm, 27 mm, 86 mm]], d: 4 mm)
+  h3 = tube(along: [[-96 mm, 37 mm, 27 mm], [-96 mm, 37 mm, 54 mm], [-101.5 mm, 28 mm, 70 mm], [-101.5 mm, 27 mm, 86 mm]], d: 4 mm, bend: 7 mm)
+  h4 = tube(along: [[-84 mm, 37 mm, 27 mm], [-84 mm, 37 mm, 54 mm], [-72 mm, 28 mm, 70 mm], [-44.5 mm, 27 mm, 70 mm], [-44.5 mm, 27 mm, 86 mm]], d: 4 mm, bend: 7 mm)
+  h5 = tube(along: [[-84 mm, 46.2 mm, 16 mm], [-84 mm, 83 mm, 16 mm], [7 mm, 83 mm, 16 mm], [7 mm, 65.5 mm, 16 mm], [7 mm, 65.5 mm, 43.4 mm], [52.5 mm, 65.5 mm, 43.4 mm], [52.5 mm, 48 mm, 48 mm], [44.5 mm, 40.5 mm, 62.5 mm], [44.5 mm, 27 mm, 76 mm], [44.5 mm, 27 mm, 86 mm]], d: 4 mm, bend: 7 mm)
+  h6 = tube(along: [[-96 mm, 46.2 mm, 16 mm], [-96 mm, 87 mm, 16 mm], [11 mm, 87 mm, 16 mm], [11 mm, 69.7 mm, 16 mm], [11 mm, 69.7 mm, 43.4 mm], [57.5 mm, 69.7 mm, 43.4 mm], [57.5 mm, 48 mm, 48 mm], [51.5 mm, 40.5 mm, 62.5 mm], [51.5 mm, 27.5 mm, 71 mm], [101.5 mm, 27 mm, 71 mm], [101.5 mm, 27 mm, 86 mm]], d: 4 mm, bend: 7 mm)
+  h7 = tube(along: [[-108 mm, 46.2 mm, 16 mm], [-108 mm, 91 mm, 16 mm], [15 mm, 91 mm, 16 mm], [15 mm, 73.9 mm, 16 mm], [15 mm, 73.9 mm, 43.4 mm], [62.5 mm, 73.9 mm, 43.4 mm], [62.5 mm, 48 mm, 48 mm], [56.5 mm, 40.5 mm, 62.5 mm], [56.5 mm, 27 mm, 78 mm], [190.5 mm, 27 mm, 78 mm], [190.5 mm, 27 mm, 86 mm]], d: 4 mm, bend: 7 mm)
+  h8 = tube(along: [[-120 mm, 46.2 mm, 16 mm], [-120 mm, 95 mm, 16 mm], [19 mm, 95 mm, 16 mm], [19 mm, 78.1 mm, 16 mm], [19 mm, 78.1 mm, 43.4 mm], [67.5 mm, 78.1 mm, 43.4 mm], [67.5 mm, 48 mm, 48 mm], [61.5 mm, 40.5 mm, 62.5 mm], [61.5 mm, 31.2 mm, 78 mm], [235.5 mm, 31.2 mm, 78 mm], [247.5 mm, 27 mm, 78 mm], [247.5 mm, 27 mm, 86 mm]], d: 4 mm, bend: 7 mm)
+  main = tube(along: [[-71 mm, 46.2 mm, 16 mm], [-71 mm, 60 mm, 16 mm], [-71 mm, 76 mm, 30 mm], [-71 mm, 118 mm, 30 mm]], d: 8 mm, bend: 14 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

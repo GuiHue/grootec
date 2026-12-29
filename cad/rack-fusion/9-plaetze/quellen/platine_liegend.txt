@@ -1,0 +1,26 @@
+partdown 3
+part "Rack-Platine Rev C, 2 Lagen, liegend" {
+  material "PETG"
+  color "#2f7d4f"
+  bought
+  // rough: outlines from the board's layout of Dec 28, 94 x 62 x 1.6, parts on top
+  sketch board_plan on xy(8.5 mm) { board = rect(94 mm, 62 mm, center: [73 mm, 64.5 mm], corner: 1 mm) - circle(d: 3.2 mm, center: [29.6 mm, 64.9 mm]) - circle(d: 3.2 mm, center: [116.2 mm, 46.7 mm]) - circle(d: 3.2 mm, center: [72.6 mm, 91.1 mm]) }
+  board = extrude(board_plan, 1.6 mm)
+  sketch term_plan on xy(10.1 mm) { rows = rect(85.1 mm, 7.3 mm, center: [71.65 mm, 37.4 mm]) + rect(79 mm, 7.3 mm, center: [77.2 mm, 55 mm]) }
+  terminals = extrude(term_plan, 8.6 mm)
+  // rough: D-Sub 15 angled, body and shell from the footprint, measure the bought one
+  sketch dsub_plan on xy(10.1 mm) { body = rect(39.2 mm, 13.8 mm, center: [46.9 mm, 88.4 mm]) }
+  dsub = extrude(dsub_plan, 12.5 mm)
+  sketch shell_plan on xz(-101.6 mm) { shell = rect(25.3 mm, 8.4 mm, center: [46.9 mm, 16.4 mm], corner: 2 mm) }
+  shell = extrude(shell_plan, 6 mm)
+  // rough: driver module on sockets with heat sink, 28 mm kept free
+  sketch driver_plan on xy(10.1 mm) { driver = rect(15.7 mm, 17.8 mm, center: [107.85 mm, 74 mm]) }
+  driver = extrude(driver_plan, 28 mm)
+  sketch esp_plan on xy(10.1 mm) { esp = rect(18 mm, 25.6 mm, center: [87.4 mm, 76.3 mm]) }
+  esp = extrude(esp_plan, 3.5 mm)
+  sketch conv_plan on xy(10.1 mm) { conv = rect(12 mm, 8 mm, center: [102 mm, 90.5 mm]) }
+  converter = extrude(conv_plan, 10 mm)
+  sketch cap_plan on xy(10.1 mm) { cap = circle(d: 8 mm, center: [115.3 mm, 90.5 mm]) }
+  capacitor = extrude(cap_plan, 12 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

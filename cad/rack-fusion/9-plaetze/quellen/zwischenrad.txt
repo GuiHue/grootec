@@ -1,0 +1,24 @@
+partdown 3
+part "Zwischenrad 42/24 Zähne" {
+  material "PETG"
+  color "#e07b39"
+  made by print(walls: 6, infill: 100)
+  // GT2: 42 teeth from the motor, 24 teeth to the hood. x as in the rack, axis at y = z = 0
+  sketch big_plan on yz(-12.6 mm) { big = circle(d: 26.230 mm) - repeat(circle(d: 1.2 mm), at: [[12.97 mm, 0.00 mm], [12.82 mm, 1.93 mm], [12.39 mm, 3.82 mm], [11.68 mm, 5.63 mm], [10.71 mm, 7.30 mm], [9.50 mm, 8.82 mm], [8.08 mm, 10.14 mm], [6.48 mm, 11.23 mm], [4.74 mm, 12.07 mm], [2.88 mm, 12.64 mm], [0.97 mm, 12.93 mm], [-0.97 mm, 12.93 mm], [-2.88 mm, 12.64 mm], [-4.74 mm, 12.07 mm], [-6.48 mm, 11.23 mm], [-8.08 mm, 10.14 mm], [-9.50 mm, 8.82 mm], [-10.71 mm, 7.30 mm], [-11.68 mm, 5.63 mm], [-12.39 mm, 3.82 mm], [-12.82 mm, 1.93 mm], [-12.97 mm, 0.00 mm], [-12.82 mm, -1.93 mm], [-12.39 mm, -3.82 mm], [-11.68 mm, -5.63 mm], [-10.71 mm, -7.30 mm], [-9.50 mm, -8.82 mm], [-8.08 mm, -10.14 mm], [-6.48 mm, -11.23 mm], [-4.74 mm, -12.07 mm], [-2.88 mm, -12.64 mm], [-0.97 mm, -12.93 mm], [0.97 mm, -12.93 mm], [2.88 mm, -12.64 mm], [4.74 mm, -12.07 mm], [6.48 mm, -11.23 mm], [8.08 mm, -10.14 mm], [9.50 mm, -8.82 mm], [10.71 mm, -7.30 mm], [11.68 mm, -5.63 mm], [12.39 mm, -3.82 mm], [12.82 mm, -1.93 mm]]) }
+  big = extrude(big_plan, 7.2 mm)
+  sketch small_plan on yz(-3.6 mm) { small = circle(d: 14.771 mm) - repeat(circle(d: 1.2 mm), at: [[7.24 mm, 0.00 mm], [6.99 mm, 1.87 mm], [6.27 mm, 3.62 mm], [5.12 mm, 5.12 mm], [3.62 mm, 6.27 mm], [1.87 mm, 6.99 mm], [0.00 mm, 7.24 mm], [-1.87 mm, 6.99 mm], [-3.62 mm, 6.27 mm], [-5.12 mm, 5.12 mm], [-6.27 mm, 3.62 mm], [-6.99 mm, 1.87 mm], [-7.24 mm, 0.00 mm], [-6.99 mm, -1.87 mm], [-6.27 mm, -3.62 mm], [-5.12 mm, -5.12 mm], [-3.62 mm, -6.27 mm], [-1.87 mm, -6.99 mm], [-0.00 mm, -7.24 mm], [1.87 mm, -6.99 mm], [3.62 mm, -6.27 mm], [5.12 mm, -5.12 mm], [6.27 mm, -3.62 mm], [6.99 mm, -1.87 mm]]) }
+  small = extrude(small_plan, 7.2 mm)
+  sketch f1_plan on yz(-13.4 mm) { f1 = circle(r: 14.4 mm) }
+  f1 = extrude(f1_plan, 1 mm)
+  sketch f2_plan on yz(-5.6 mm) { f2 = circle(r: 14.4 mm) }
+  f2 = extrude(f2_plan, 2.2 mm)
+  sketch f3_plan on yz(3.4 mm) { f3 = circle(r: 8.7 mm) }
+  f3 = extrude(f3_plan, 0.8 mm)
+  // Two ball bearings 695 (5x13x4) go in from the wide side
+  sketch pocket_plan on yz(-5.4 mm) { pocket = circle(d: 13.05 mm) }
+  pocket = cut(pocket_plan, depth: 9 mm)
+  sketch bore_plan on yz(10 mm) { bore = circle(d: 7 mm) }
+  bore = cut(bore_plan)
+  frame seat = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+  frame print_bed = place(origin: [-13.4 mm, 0, 0], z: [-1, 0, 0], x: [0, 1, 0])
+}

@@ -1,0 +1,12 @@
+partdown 3
+part "Endkappe" {
+  material "PETG"
+  color "#e07b39"
+  made by print
+  sketch plan on xy { outline = rect(40 mm, 80 mm, corner: 2 mm) }
+  cap = extrude(plan, 3 mm)
+  sketch pin_plan on cap.bottom { pins = repeat(circle(d: 6.6 mm), at: [[0, -20 mm], [0, 20 mm]]) }
+  pins = extrude(pin_plan, 10 mm)
+  frame seat = place(cap.bottom, at: [0, 0])
+  frame print_bed = place(cap.top, at: [0, 0])
+}

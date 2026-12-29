@@ -1,0 +1,18 @@
+partdown 3
+part "NBT30 ER25-60 mit Fräser" {
+  material "1018 steel"
+  color "#b9bec4"
+  bought
+  // z = 0 is the groove centre, 13.6 mm below the gauge plane
+  param proj = 60 mm in 45..70 mm "Bezugsebene bis Mutter"
+  param nut_d = 42 mm in 28..50 mm "Mutter"
+  param out = 30 mm in 5..60 mm "Fräser aus der Mutter"
+  param cut_d = 10 mm in 3..60 mm "Fräser"
+  let g = 13.6 mm
+  let bh = 3.4 mm / 2
+  sketch half on xz {
+    prof = polygon([[0, g + 71.4 mm], [4.5 mm, g + 71.4 mm], [5.5 mm, g + 69 mm], [5.5 mm, g + 66.4 mm], [3.5 mm, g + 64 mm], [3.5 mm, g + 57 mm], [6.2 mm, g + 53 mm], [8.2 mm, g + 53 mm], [8.2 mm, g + 48.4 mm], [8.82 mm, g + 48.4 mm], [15.875 mm, g], [15.875 mm, g - 2 mm], [23 mm, g - 2 mm], [23 mm, 4 mm], [19 mm, bh], [19 mm, -bh], [23 mm, -4 mm], [23 mm, g - 22 mm], [17.5 mm, g - 22 mm], [17.5 mm, g - proj + 20 mm], [nut_d / 2, g - proj + 20 mm], [nut_d / 2, g - proj + 1.5 mm], [nut_d / 2 - 1.5 mm, g - proj], [cut_d / 2, g - proj], [cut_d / 2, g - proj - out], [0, g - proj - out]])
+  }
+  holder = revolve(half, axis: y)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

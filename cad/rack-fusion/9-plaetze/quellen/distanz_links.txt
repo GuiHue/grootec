@@ -1,0 +1,10 @@
+partdown 3
+part "Distanzhülse links" {
+  material "PETG"
+  color "#e07b39"
+  made by print(walls: 6, infill: 100)
+  // Runs on the bearing's inner ring only, holds the shaft sideways with about 0.4 mm play
+  sketch s on xy { ring = circle(d: 15.6 mm) - circle(d: 12.3 mm) }
+  sleeve = extrude(s, 3.3 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

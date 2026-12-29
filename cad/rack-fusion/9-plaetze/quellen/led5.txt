@@ -1,0 +1,12 @@
+partdown 3
+part "LED 5 mm" {
+  material "PC" (density: 1200 kg/m3)
+  color "#35d06a"
+  bought
+  sketch s on xy { outline = circle(d: 4.95 mm) }
+  body = extrude(s, 9.5 mm, down: true)
+  sketch l on xy { outline = circle(d: 4.95 mm) }
+  lens = extrude(l, 2.2 mm)
+  dome = fillet(edges(lens.end), 2 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,14 @@
+partdown 3
+part "Luftverteiler 8x M5" {
+  material "6061-T6"
+  color "#c9d3da"
+  made by machine then thread
+  // Optional. x as in the rack, y = 0 is the profile's middle. One G1/4 inlet, four M5 ports on top, four behind
+  sketch block_plan on xy(6 mm) { block = rect(68 mm, 26 mm, center: [-96 mm, 33.2 mm], corner: 1 mm) }
+  block = extrude(block_plan, 21 mm)
+  bore = cut(along: [[-61 mm, 37 mm, 16 mm], [-126 mm, 37 mm, 16 mm]], d: 8 mm)
+  inlet = cut(along: [[-71 mm, 47 mm, 16 mm], [-71 mm, 37 mm, 16 mm]], d: 11.8 mm)
+  ports_top = hole(block.top, at: [[-120 mm, 37 mm, 27 mm], [-108 mm, 37 mm, 27 mm], [-96 mm, 37 mm, 27 mm], [-84 mm, 37 mm, 27 mm]], d: 4.2 mm, depth: 10 mm)
+  ports_back = hole(block.back, at: [[-120 mm, 46.2 mm, 16 mm], [-108 mm, 46.2 mm, 16 mm], [-96 mm, 46.2 mm, 16 mm], [-84 mm, 46.2 mm, 16 mm]], d: 4.2 mm, depth: 8 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

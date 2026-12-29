@@ -1,0 +1,9 @@
+partdown 3
+part "TPU-Ring" {
+  material "TPU 95A" (density: 1200 kg/m3)
+  color "#8fb8c9"
+  made by print
+  sketch plan on xy { outline = circle(d: 14.8 mm) - circle(d: 10.1 mm) }
+  ring_body = extrude(plan, 6 mm)
+  frame seat = place(origin: [0, 0, -1.6 mm], z: [0, 0, -1], x: [1, 0, 0])
+}

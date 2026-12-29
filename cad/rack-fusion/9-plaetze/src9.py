@@ -1,0 +1,172 @@
+"""Derives the sources of the 9 pocket rack with lying sensor (src9) from the 8 pocket sources."""
+import os,re,shutil,sys
+A,B=sys.argv[1:3]
+if os.path.isdir(B): shutil.rmtree(B)
+os.makedirs(B)
+T={f[:-4]:open(f'{A}/{f}').read() for f in os.listdir(A) if f.endswith('.txt') and not f.endswith('.asm.txt') and f!='spindel.txt'}
+def r(f,a,b,n=1):
+    c=T[f].count(a); assert c==n,(f,a,c); T[f]=T[f].replace(a,b)
+def shx(f,fn):
+    """moves every absolute x in point lists and planes: fn(x)->x"""
+    s=T[f]; g=lambda x:f'{x:.2f}'
+    s=re.sub(r'(on yz\()(-?[\d.]+)( mm\))',lambda m:m[1]+g(fn(float(m[2])))+m[3],s)
+    s=re.sub(r'(\[)(-?[\d.]+)( mm, -?[\d.]+ mm, -?[\d.]+ mm(?=\]))',lambda m:m[1]+g(fn(float(m[2])))+m[3],s)
+    T[f]=s
+P=[73*(i-4.5) for i in range(10)]            # pocket 1..9, station 10 = sensor
+HL,HR=-357.5,357.5; AL,AR=-294.,332.; E=59.; W=358.5
+# ---- profile, shaft, feet
+r('profil','(n - 1) * pitch + 65 mm','(n - 1) * pitch + 54 mm')
+r('welle','on yz(-length / 2)','on yz(-311 mm)'); r('welle','param length = 500 mm in 300..600 mm','param length = 660 mm in 300..700 mm')
+r('welle','yz(-236.2 mm)','yz(-297.2 mm)'); r('welle','yz(250 mm)','yz(349 mm)')
+r('fuss_links','rect(15 mm, 23 mm, center: [13.5 mm, 59.5 mm])','rect(16.5 mm, 23 mm, center: [12.75 mm, 59.5 mm])')
+r('fuss_links','center: [13.5 mm, 75.5 mm]','center: [11.5 mm, 75.5 mm]')
+r('fuss_rechts','[[0, 20 mm], [6.5 mm, 60 mm]]','[[0, 20 mm], [0, 60 mm]]')
+T['fuss_rechts']=re.sub(r'  sketch drop_plan.*\n.*\n  sketch inlet_plan.*\n.*\n','',T['fuss_rechts']); assert 'drop' not in T['fuss_rechts'].split('sketch tunnel')[1]
+T['distanz_rechts']=T['distanz_rechts'].replace('15.3 mm','9.5 mm')
+# ---- forks: front corners of the root cut back for the hood switch, mirrored one for pocket 9
+r('aufnahme','  root = extrude(root_plan, root_t)\n','''  root = extrude(root_plan, root_t)
+  sketch corner_plan on xy(-1 mm) { corners = rect(3 mm, 13 mm, center: [width / 2 - 0.5 mm, 31.5 mm]) + rect(3 mm, 13 mm, center: [-width / 2 + 0.5 mm, 31.5 mm]) }
+  corners = cut(corner_plan, depth: -12 mm)
+''')
+T['aufnahme']=T['aufnahme'].replace('cut(corner_plan, depth: -12 mm)','cut(corner_plan)')
+n=T['aufnahme'].replace('part "Aufnahme (Greifer)"','part "Greifer Platz 9 (Sensorstecker)"')
+i=n.index('  float_holes'); n=n[:i]+'''  // Room for the angled plug of the lying sensor and its cable (mirrored part: here on the left)
+  sketch plug_plan on xy { plug = rect(12 mm, 14 mm, center: [-31 mm, 77.3 mm]) + rect(24 mm, 8 mm, center: [-22 mm, 79.8 mm]) }
+  plug_room = cut(plug_plan)
+'''+n[i:]
+T['aufnahme_9']=n
+# ---- hood
+def hood(x):
+    if abs(x)<200: return x
+    if x<0:
+        if x<-270: return x-E
+        return x+(AL+233)
+    if x>270: return x+E
+    return x+(AR-233)
+for f in ['blech_dach','blech_vorn']+['blech_hinten_%d'%i for i in(1,2,3,4)]+['leiste_vorn_l','leiste_vorn_r','leiste_hinten_l','leiste_hinten_r','endwand_links','endwand_rechts']: shx(f,hood)
+r('blech_dach','591.40 mm','709.40 mm'); r('blech_vorn','591.40 mm','709.40 mm')
+ln=lambda f,a,b:r(f,f', {a} mm)',f', {b:.2f} mm)')
+ln('blech_hinten_1','59.10',(AL-3.6)-(HL+2.8)); ln('blech_hinten_2','199.40',-30-(AL+3.6)); ln('blech_hinten_3','210.80',(AR-3.6)-18.6); ln('blech_hinten_4','59.10',(HR-2.8)-(AR+3.6))
+ln('leiste_vorn_l','310.60',369.6); ln('leiste_vorn_r','280.60',339.6); ln('leiste_hinten_l','265.70',324.7); ln('leiste_hinten_r','283.10',342.1)
+r('buerste_vorn','in 77..100','in 70..100'); r('profil','in 77..100','in 70..100'); 
+r('buerste_vorn','to: [(n - 1) * pitch / 2, -73.5 mm], count: n','to: [(n - 3) * pitch / 2, -73.5 mm], count: n - 1')
+r('buerste_hinten','rect(21 mm, 60 mm, center: [arm_x, 0])','rect(21 mm, 60 mm, center: [arm_r, 0])'); r('buerste_hinten','  param drive_x','  param arm_r = 332 mm in 150..350 mm "Arm rechts"\n  param drive_x')
+# ---- belt box 150 high (as in Fusion v3), nose corners broken for the closer pockets
+for a,b in [('[-3.5 mm, 163 mm], [-1.5 mm, 165 mm], [41.5 mm, 165 mm], [53.5 mm, 153 mm]','[-3.5 mm, 148 mm], [-1.5 mm, 150 mm], [41.5 mm, 150 mm], [53.5 mm, 138 mm]'),
+ ('[-1.9 mm, 162.4 mm], [-0.9 mm, 163.4 mm], [40.8 mm, 163.4 mm], [51.9 mm, 152.3 mm]','[-1.9 mm, 147.4 mm], [-0.9 mm, 148.4 mm], [40.8 mm, 148.4 mm], [51.9 mm, 137.3 mm]'),('0, 0, 165 mm','0, 0, 150 mm'),
+ ('[7.2 mm, -12.7 mm], [-7.2 mm, -12.7 mm]','[7.2 mm, -11.4 mm], [5.9 mm, -12.7 mm], [-5.9 mm, -12.7 mm], [-7.2 mm, -11.4 mm]')]: r('riemenkasten',a,b)
+r('dachbuerste','[-43.6 mm, 55.5 mm], [-15.5 mm, 49 mm], [-15.5 mm, 47.5 mm]','[-43.6 mm, 55.5 mm], [-15.5 mm, 34 mm], [-15.5 mm, 32.5 mm]')
+# ---- switches
+r('halter_zu','yz(-4.5 mm)','yz(-2.7 mm)'); r('halter_zu','extrude(bridge_plan, 9 mm)','extrude(bridge_plan, 5.4 mm)')
+r('halter_zu','way_plan on yz(3 mm)','way_plan on yz(1.9 mm)'); r('halter_zu','cut(way_plan, depth: 6 mm)','cut(way_plan, depth: 3.8 mm)')
+r('halter_zu','rect(5 mm, 11 mm, center: [-1 mm, -16.5 mm])','rect(4.2 mm, 11 mm, center: [-0.2 mm, -16.5 mm])'); r('halter_zu','[-1 mm, -16.5 mm, 102.6 mm]','[-0.2 mm, -16.5 mm, 102.6 mm]')
+r('halter_offen','rect(39 mm, 23 mm, center: [10.5 mm, 17.5 mm]','rect(31.5 mm, 23 mm, center: [6.75 mm, 17.5 mm]'); r('halter_offen','[[19 mm, 5 mm, 20 mm]]','[[15.8 mm, 5 mm, 20 mm]]')
+# ---- ducts
+s=T['kanal']
+for a,b in [('x0 = -302 mm in -302','x0 = -355.5 mm in -360'),('up = -269.5','up = -328.5'),('up_b = -115.5','up_b = -109.5'),('up_c = -38.5','up_c = -36.5'),('drop = -192.5','drop = -255.5'),('s1 = -248','s1 = -309'),('s2 = -286','s2 = -345'),
+ ('  param drop','  param up_d = -182.5 mm in -300..300 mm "Mitte vierter Platz"\n  param s5 = -220 mm in -300..300 mm "Schraube 5"\n  param drop'),
+ (' + rect(7 mm, 10 mm, center: [drop, 51 mm])',' + rect(7.4 mm, 10 mm, center: [up_d, 51 mm]) + rect(7 mm, 10 mm, center: [drop, 51 mm])'),
+ ('center: [s4, 57 mm], corner: 2 mm)','center: [s4, 57 mm], corner: 2 mm) + rect(12 mm, 22 mm, center: [s5, 57 mm], corner: 2 mm)'),
+ ('center: [s4, 60 mm])','center: [s4, 60 mm]) + circle(d: 6.6 mm, center: [s5, 60 mm])'),('center: [-231.1 mm, 49.5 mm]','center: [-292.1 mm, 49.5 mm]')]:
+    assert s.count(a)==1,a; s=s.replace(a,b)
+T['kanal']=s
+r('kanal_rechts','center: [233 mm, 39 mm]','center: [332 mm, 39 mm]')
+r('platinenkasten','center: [112.9 mm, 59.5 mm]','center: [112.4 mm, 59.5 mm]')
+# ---- end cheeks: outer faces at +-358.5
+for f,sg in(('wange_links',-1),('wange_rechts',1)):
+    shx(f,lambda x:x+sg*(W-305))
+r('wange_rechts','[[20.20 mm, 12.00 mm], [24.60 mm, 12.00 mm], [24.60 mm, 28.00 mm], [20.20 mm, 28.00 mm]]','[[20.20 mm, 52.00 mm], [24.60 mm, 52.00 mm], [24.60 mm, 68.00 mm], [20.20 mm, 68.00 mm]]')
+r('wange_rechts','mm, 30 mm, 20 mm]','mm, 30 mm, 60 mm]'); r('wange_rechts','mm, 15 mm, 20 mm]','mm, 15 mm, 60 mm]')
+r('wange_rechts','yz(333.50 mm)','yz(341.00 mm)'); r('wange_rechts','22.50 mm','15.00 mm'); T['wange_rechts']=T['wange_rechts'].replace('339.50 mm','348.00 mm')
+# ---- rear covers
+def rect(f,nm,x0,x1):
+    s,c=re.subn(r'(sketch '+nm+r'_s on xy\([^)]*\) \{ r = polygon\(\[\[)(-?[\d.]+)( mm, [^\]]*\], \[)(-?[\d.]+)( mm, [^\]]*\], \[)(-?[\d.]+)( mm, [^\]]*\], \[)(-?[\d.]+)',lambda m:f'{m[1]}{x0:.2f}{m[3]}{x1:.2f}{m[5]}{x1:.2f}{m[7]}{x0:.2f}',T[f]); assert c==1,(f,nm,c); T[f]=s
+def el(f,i,x): rect(f,f'el_{i}',x-5.25,x+5.25)
+f='rueckhaube_links'; r(f,'yz(-302.00 mm)','yz(-355.50 mm)'); r(f,'126.00 mm','179.50 mm'); T[f]=T[f].replace('-297.00 mm','-350.50 mm')
+rect(f,'ear_l',-287.6,-279.4); rect(f,'arm_way',-301,-287); el(f,0,P[0]+8); el(f,1,P[1]+8)
+r(f,'  s0_0 = cut',f'''  sketch el_2_s on xy(110 mm) {{ r = polygon([[{P[2]-13.25} mm, 10 mm], [{P[2]-2.75} mm, 10 mm], [{P[2]-2.75} mm, 34 mm], [{P[2]-13.25} mm, 34 mm]]) }}
+  el_2 = cut(el_2_s, depth: 40 mm)
+  s0_0 = cut''')
+el('rueckhaube_mitte_l',0,P[3]+8); el('rueckhaube_mitte_l',1,P[4]-8); el('rueckhaube_mitte_r',2,P[5]+8); el('rueckhaube_mitte_r',3,P[6]-8)
+f='rueckhaube_rechts'; r(f,'138.00 mm','191.50 mm'); T[f]=T[f].replace('297.00 mm','350.50 mm')
+rect(f,'ear_r',310.8,319.0); rect(f,'arm_way',325,339); rect(f,'pad_way',326.5,337.5); el(f,0,P[7]+8); el(f,1,P[8]-8)
+T['rueckhaube_rechts']=T['rueckhaube_rechts'].replace('origin: [302 mm','origin: [355.5 mm')
+# ---- blow-off hoses
+h=T['luftschlaeuche']; i=h.index('  h1 ='); j=h.index('  h5 ='); k=h.index('  h7 ='); l=h.index('  main =')
+x=lambda i,s:P[i]+s
+left=f'''  h1 = tube(along: [[-120 mm, 37 mm, 27 mm], [-120 mm, 37 mm, 58 mm], [-124 mm, 31.2 mm, 78 mm], [-289 mm, 31.2 mm, 78 mm], [-296 mm, 27.5 mm, 69 mm], [{x(0,8)} mm, 27 mm, 70 mm], [{x(0,8)} mm, 27 mm, 86 mm]], d: 4 mm, bend: 7 mm)
+  h2 = tube(along: [[-108 mm, 37 mm, 27 mm], [-108 mm, 37 mm, 58 mm], [-114 mm, 27 mm, 78 mm], [{x(1,8)} mm, 27 mm, 78 mm], [{x(1,8)} mm, 27 mm, 86 mm]], d: 4 mm, bend: 7 mm)
+  h2b = tube(along: [[{x(2,-8)} mm, 27 mm, 78 mm], [{x(2,-8)} mm, 27 mm, 86 mm]], d: 4 mm)
+  h3 = tube(along: [[-96 mm, 37 mm, 27 mm], [-96 mm, 37 mm, 54 mm], [{x(3,8)} mm, 28 mm, 70 mm], [{x(3,8)} mm, 27 mm, 86 mm]], d: 4 mm, bend: 7 mm)
+  h4 = tube(along: [[-84 mm, 37 mm, 27 mm], [-84 mm, 37 mm, 54 mm], [-72 mm, 28 mm, 70 mm], [{x(4,-8)} mm, 27 mm, 70 mm], [{x(4,-8)} mm, 27 mm, 86 mm]], d: 4 mm, bend: 7 mm)
+'''
+right=h[j:k]
+for a,b in(('46.5 mm',f'{x(5,8)} mm'),('107.5 mm, 27',f'{x(6,-8)} mm, 27')): assert a in right; right=right.replace(a,b)
+r7=h[k:l].replace('200.5 mm',f'{x(7,8)} mm')
+r7=r7.replace('[216 mm, 31.2 mm, 78 mm], [225 mm, 27.5 mm, 69 mm], [277.5 mm, 27 mm, 70 mm], [277.5 mm, 27 mm, 86 mm]',f'[{x(8,-20)} mm, 31.2 mm, 78 mm], [{x(8,-8)} mm, 27 mm, 78 mm], [{x(8,-8)} mm, 27 mm, 86 mm]')
+T['luftschlaeuche']=h[:i]+left+right+r7+h[l:]
+# ---- the lying sensor
+r('buerste_vorn','    comb = all - ways','    sensor = rect(80 mm, 5 mm, center: [328.5 mm, -90.5 mm])\n    comb = all - ways - sensor')
+T['gabel']='''partdown 3
+part "Gabellichtschranke BGL 50A-003-S49, liegend" {
+  material "Zinc" (density: 6600 kg/m3)
+  color "#c96f2b"
+  bought
+  // Outline measured from the maker's model in the tool sensor document: 70 wide, 10 thick, beam 4 behind the tips
+  sketch plan on xy(83 mm) { fork = polygon([[293.5 mm, -0.4 mm], [363.5 mm, -0.4 mm], [363.5 mm, -79.4 mm], [353.5 mm, -79.4 mm], [353.5 mm, -25.4 mm], [303.5 mm, -25.4 mm], [303.5 mm, -79.4 mm], [293.5 mm, -79.4 mm]]) }
+  fork = extrude(plan, 10 mm)
+  sketch holes_plan on xy(83 mm) { holes = circle(d: 4.4 mm, center: [298 mm, -3 mm]) + circle(d: 4.4 mm, center: [359 mm, -3 mm]) }
+  holes = cut(holes_plan)
+  stub = tube(along: [[305.5 mm, -1 mm, 88 mm], [305.5 mm, 8.6 mm, 88 mm]], d: 8 mm)
+}
+'''
+T['gabelstecker']='''partdown 3
+part "Winkelstecker M8 BCC M323 mit Kabel" {
+  material "PUR" (density: 1200 kg/m3)
+  color "#2b3036"
+  bought
+  nut = tube(along: [[305.5 mm, 2.9 mm, 88 mm], [305.5 mm, 9.9 mm, 88 mm]], d: 10 mm)
+  head = tube(along: [[283 mm, 16.6 mm, 88 mm], [310.4 mm, 16.6 mm, 88 mm]], d: 15.2 mm)
+  cable = tube(along: [[284 mm, 16.6 mm, 88 mm], [272 mm, 20 mm, 87 mm], [270.5 mm, 22.6 mm, 78 mm], [270.5 mm, 22.6 mm, 53 mm]], d: 4.6 mm, bend: 6 mm)
+}
+'''
+T['gabelplatte']='''partdown 3
+part "Unterlage Gabel 3 mm" {
+  material "Aluminium AlMg3" (density: 2660 kg/m3)
+  color "#c3c8cd"
+  made by machine then grind
+  // M4 threads for the fork, countersunk M4 to T-nuts in the profile, M3 thread for the cap
+  sketch plan on xy(80 mm) { plate = polygon([[293.5 mm, -20 mm], [363.5 mm, -20 mm], [363.5 mm, 3.5 mm], [355.5 mm, 3.5 mm], [355.5 mm, 16 mm], [342 mm, 16 mm], [342 mm, 3.5 mm], [293.5 mm, 3.5 mm]]) }
+  plate = extrude(plan, 3 mm)
+  sketch taps_plan on xy(80 mm) { taps = circle(d: 3.3 mm, center: [298 mm, -3 mm]) + circle(d: 3.3 mm, center: [359 mm, -3 mm]) + circle(d: 2.5 mm, center: [349 mm, 10 mm]) + circle(d: 4.5 mm, center: [313 mm, 0]) + circle(d: 4.5 mm, center: [340 mm, 0]) }
+  taps = cut(taps_plan)
+  sink_1 = cut(along: [[313 mm, 0, 83 mm], [313 mm, 0, 80.7 mm]], d: 8.6 mm)
+  sink_2 = cut(along: [[340 mm, 0, 83 mm], [340 mm, 0, 80.7 mm]], d: 8.6 mm)
+}
+'''
+T['gabelkappe']='''partdown 3
+part "Kappe der Gabellichtschranke" {
+  material "PETG"
+  color "#e07b39"
+  made by print(walls: 3, infill: 100)
+  sketch outer_plan on xy(81.9 mm) { outer = polygon([[291.9 mm, 0.6 mm], [365.1 mm, 0.6 mm], [365.1 mm, -81 mm], [351.9 mm, -81 mm], [351.9 mm, -27 mm], [305.1 mm, -27 mm], [305.1 mm, -81 mm], [291.9 mm, -81 mm]]) }
+  outer = extrude(outer_plan, 12.7 mm)
+  sketch room_plan on xy(82.7 mm) { room = polygon([[293.3 mm, 1 mm], [363.7 mm, 1 mm], [363.7 mm, -79.6 mm], [353.3 mm, -79.6 mm], [353.3 mm, -25.6 mm], [303.7 mm, -25.6 mm], [303.7 mm, -79.6 mm], [293.3 mm, -79.6 mm]]) }
+  room = cut(room_plan, depth: -10.5 mm)
+  sketch mouth_plan on xy(81.9 mm) { mouth = polygon([[293.3 mm, 1 mm], [363.7 mm, 1 mm], [363.7 mm, -20.5 mm], [363.1 mm, -20.5 mm], [363.1 mm, -79 mm], [353.3 mm, -79 mm], [353.3 mm, -25.6 mm], [303.7 mm, -25.6 mm], [303.7 mm, -79 mm], [293.9 mm, -79 mm], [293.9 mm, -20.5 mm], [293.3 mm, -20.5 mm]]) }
+  mouth = cut(mouth_plan, depth: -0.8 mm)
+  sketch rear_plan on xy(93.2 mm) { rear = polygon([[340 mm, 0], [358 mm, 0], [358 mm, 15 mm], [340 mm, 15 mm]]) }
+  rear = extrude(rear_plan, 1.4 mm)
+  sketch post_plan on xy(83 mm) { post = circle(d: 9 mm, center: [349 mm, 10 mm]) }
+  post = extrude(post_plan, 10.2 mm)
+  sketch holes_plan on xy(94.6 mm) { holes = circle(d: 9 mm, center: [298 mm, -3 mm]) + circle(d: 9 mm, center: [359 mm, -3 mm]) }
+  holes = cut(holes_plan, depth: 1.5 mm)
+  screw = cut(along: [[349 mm, 10 mm, 95 mm], [349 mm, 10 mm, 82 mm]], d: 3.4 mm)
+  // Light passes through both inner walls
+  window_l = cut(along: [[303 mm, -75.4 mm, 88 mm], [306 mm, -75.4 mm, 88 mm]], d: 5 mm)
+  window_r = cut(along: [[351 mm, -75.4 mm, 88 mm], [354 mm, -75.4 mm, 88 mm]], d: 5 mm)
+}
+'''
+json=None
+for k,v in T.items(): open(f'{B}/{k}.txt','w').write(v)
+print(len(T))

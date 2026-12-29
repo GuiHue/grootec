@@ -1,0 +1,38 @@
+partdown 3
+part "Rückhaube Mitte rechts, gedruckt" {
+  material "PETG"
+  color "#3f4a54"
+  made by print(walls: 5, infill: 100)
+  or made by print(process: "SLS"), material "PA12"
+  // Printed in place of the bent sheet, service cover over the board. 2 mm wall, 1 mm at the top lip. Two screws, then it lifts off
+  sketch wall_s on yz(-8.00 mm) { p = polygon([[20.60 mm, 98.00 mm], [30.00 mm, 92.00 mm], [50.00 mm, 54.00 mm], [98.00 mm, 45.50 mm], [101.00 mm, 1.50 mm], [99.00 mm, 1.36 mm], [96.11 mm, 43.80 mm], [48.69 mm, 52.20 mm], [28.48 mm, 90.60 mm], [29.24 mm, 91.30 mm], [20.06 mm, 97.16 mm]]) }
+  wall = extrude(wall_s, 163.00 mm)
+  // Thin end laps over the right cover on the foot
+  sketch lap_s on yz(154.80 mm) { p = polygon([[20.60 mm, 98.00 mm], [30.00 mm, 92.00 mm], [50.00 mm, 54.00 mm], [98.00 mm, 45.50 mm], [101.00 mm, 1.50 mm], [100.00 mm, 1.43 mm], [97.06 mm, 44.65 mm], [49.34 mm, 53.10 mm], [29.24 mm, 91.30 mm], [20.06 mm, 97.16 mm]]) }
+  lap = extrude(lap_s, 9.20 mm)
+  // The foot's inner rib stands 1 mm higher than the outer one
+  sketch rib_room_s on yz(131.0 mm) { p = polygon([[20.06 mm, 97.16 mm], [29.24 mm, 91.30 mm], [49.34 mm, 53.10 mm], [97.06 mm, 44.65 mm], [100.00 mm, 1.43 mm], [99.00 mm, 1.36 mm], [96.11 mm, 43.80 mm], [48.69 mm, 52.20 mm], [28.48 mm, 90.60 mm], [19.52 mm, 96.31 mm]]) }
+  rib_room = cut(rib_room_s, depth: 8.00 mm)
+  // Openings for the belt housing and the middle arm
+  sketch belt_way_s on xy(110 mm) { r = polygon([[-27.2 mm, 15 mm], [11.1 mm, 15 mm], [11.1 mm, 56.2 mm], [-27.2 mm, 56.2 mm]]) }
+  belt_way = cut(belt_way_s, depth: 110 mm)
+  sketch belt_way_2_s on xy(110 mm) { r = polygon([[-15.2 mm, 50 mm], [11.1 mm, 50 mm], [11.1 mm, 62.9 mm], [-15.2 mm, 62.9 mm]]) }
+  belt_way_2 = cut(belt_way_2_s, depth: 110 mm)
+  sketch arm_way_s on xy(110 mm) { r = polygon([[9 mm, 15 mm], [21 mm, 15 mm], [21 mm, 43 mm], [9 mm, 43 mm]]) }
+  arm_way = cut(arm_way_s, depth: 110 mm)
+  // Slot for the foot's ear
+  sketch ear_b_s on xy(110 mm) { r = polygon([[156.4 mm, 10 mm], [165 mm, 10 mm], [165 mm, 37 mm], [156.4 mm, 37 mm]]) }
+  ear_b = cut(ear_b_s, depth: 40 mm)
+  // Only for the blow-off: slots for the elbows
+  sketch el_2_s on xy(110 mm) { r = polygon([[39.25 mm, 10 mm], [49.75 mm, 10 mm], [49.75 mm, 34 mm], [39.25 mm, 34 mm]]) }
+  el_2 = cut(el_2_s, depth: 40 mm)
+  sketch el_3_s on xy(110 mm) { r = polygon([[96.25 mm, 10 mm], [106.75 mm, 10 mm], [106.75 mm, 34 mm], [96.25 mm, 34 mm]]) }
+  el_3 = cut(el_3_s, depth: 40 mm)
+  // The plug to the cabinet: slot open to the table, so the cover lifts off over the plug
+  sketch plug_way_s on xy(26.4 mm) { r = polygon([[24.4 mm, 94 mm], [69.4 mm, 94 mm], [69.4 mm, 104 mm], [24.4 mm, 104 mm]]) }
+  plug_way = cut(plug_way_s, depth: 26.4 mm)
+  s1_0 = cut(along: [[159.60 mm, 39.88 mm, 75.37 mm], [159.60 mm, 35.00 mm, 72.80 mm]], d: 3.4 mm)
+  s1_1 = cut(along: [[159.60 mm, 101.35 mm, 25.84 mm], [159.60 mm, 95.00 mm, 25.40 mm]], d: 3.4 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [-8 mm, 0, 0], z: [-1, 0, 0], x: [0, 1, 0])
+}

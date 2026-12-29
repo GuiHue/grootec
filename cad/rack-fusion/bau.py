@@ -221,7 +221,7 @@ def lauf(P,g,limit=50,only=None):
         print('ok ' if dv<.002 and db<.3 else 'ABW',k,'Koerper',n,v,r['vol'],bb if db>=.3 else '',r['bb'] if db>=.3 else '',t,'s',b.warn[w:])
 
 GRP={'Haube (dreht)':'arm arm_links arm_rechts blech_ buerste_ dachbuerste leiste_ endwand_ klemmplatte welle distanz_ schaltschraube',
- 'Werkzeugplätze':'aufnahme tpu_ring schraube_m6 sensor_m8 madenschraube led5',
+ 'Messsensor':'gabel gabelplatte gabelkappe gabelstecker','Werkzeugplätze':'aufnahme aufnahme_9 tpu_ring schraube_m6 sensor_m8 madenschraube led5',
  'Beispielwerkzeuge':'nbt30','Antrieb':'motorhalter lagerplatte riemenkasten riemen_ nema17 achse_m5 zwischenrad ritzel',
  'Elektronik und Kabel':'kanal kanal_ platinen platinen_ platinendeckel platinenkasten platine_ stecker_','Blasluft':'blasduese_ winkel verteilerblock luftschlaeuche'}
 def grp(k):
@@ -233,6 +233,7 @@ def mat(m):
     x=C.Vector3D.create(m[0][0],m[1][0],m[2][0]); y=C.Vector3D.create(m[0][1],m[1][1],m[2][1]); x.normalize(); z=x.crossProduct(y); z.normalize(); y=z.crossProduct(x); y.normalize()
     M=C.Matrix3D.create(); M.setWithCoordinateSystem(C.Point3D.create(m[0][3]/10,m[1][3]/10,m[2][3]/10),x,y,z); return M
 def places(P,data):
+    if 'places' in data['parts'][0]: return {p['key']:p['places'] for p in data['parts']}
     ref=json.load(open(P+'/ref.json')); names={}; out={}
     for p in data['parts']: names.setdefault(p['name'],p['key'])
     for k,m in ref['inst']:
@@ -242,7 +243,7 @@ def places(P,data):
         out.setdefault(key,[]).append(m)
     return out
 def bauen(P,g,limit=50,only=None):
-    b=g['Bau'](P); refs=list(json.load(open(P+'/ref.json'))['parts'].values()); pl=places(P,b.data); t0=time.time(); r=b.root
+    b=g['Bau'](P); neu='soll' in b.data['parts'][0]; refs=[dict(name=p['name'],vol=p['soll'][0],bb=p['soll'][1]) for p in b.data['parts']] if neu else list(json.load(open(P+'/ref.json'))['parts'].values()); pl=places(P,b.data); t0=time.time(); r=b.root
     G={o.component.name:o for o in r.occurrences}
     for n in ['Gestell']+list(GRP):
         if n not in G: o=r.occurrences.addNewComponent(C.Matrix3D.create()); o.component.name=n; o.isGroundToParent=(n!='Haube (dreht)'); G[n]=o
@@ -254,7 +255,7 @@ def bauen(P,g,limit=50,only=None):
         if k in have or (only and k not in only): continue
         if time.time()-t0>limit: print('REST'); return
         ms=pl[k]; gc=G[grp(k)].component
-        if k=='sensor_m8': ms=sorted(ms,key=lambda m:min(abs(m[0][3]-(-269.5+77*i)) for i in range(8))>.01)
+        if k=='sensor_m8' and not neu: ms=sorted(ms,key=lambda m:min(abs(m[0][3]-(-269.5+77*i)) for i in range(8))>.01)
         w=len(b.warn); b.parent=gc; b.M=mat(ms[0]); n,v,bb,t=b.part(k)
         c=p['color']; a=b.des.appearances.itemByName('Rack '+c)
         if not a:
@@ -263,8 +264,8 @@ def bauen(P,g,limit=50,only=None):
                 q=a.appearanceProperties.item(i)
                 if q.objectType.endswith('ColorProperty') and not q.isReadOnly: q.value=C.Color.create(int(c[1:3],16),int(c[3:5],16),int(c[5:7],16),255); break
         for x in b.c.bRepBodies: x.appearance=a
-        for m in ms[1:]:
-            tg=G['Gestell'].component if k=='sensor_m8' and min(abs(m[0][3]-(-269.5+77*i)) for i in range(8))>.01 else gc
+        for j,m in enumerate(ms[1:],1):
+            tg=G['Gestell'].component if k=='sensor_m8' and (j>8 if neu else min(abs(m[0][3]-(-269.5+77*i)) for i in range(8))>.01) else gc
             o=tg.occurrences.addExistingComponent(b.c,mat(m)); o.isGroundToParent=True
         x=min([q for q in refs if q['name'][:5]==p['name'][:5]] or refs,key=lambda q:abs(q['vol']-v)+sum(abs(x-y) for x,y in zip(q['bb'],bb)))
         dv=abs(x['vol']-v)/x['vol']; db=max(abs(x-y) for x,y in zip(x['bb'],bb)); e=[q for q in b.warn[w:] if 'OVER_CON' not in q]

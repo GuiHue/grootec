@@ -1,0 +1,35 @@
+partdown 3
+part "Kabelkanal rechts" {
+  material "PETG"
+  color "#e07b39"
+  made by print(walls: 3, infill: 20)
+  // One piece under the feet, no joints there: goes on first, the feet are set over it. x runs along the rack, y = 0 is the profile's back, z = 0 the table
+  param x0 = -302 mm in -302..290 mm "Anfang"
+  param x1 = -71 mm in -290..302 mm "Ende"
+  param up = -269.5 mm in -300..300 mm "Mitte des Platzes"
+  param up_b = -115.5 mm in -300..300 mm "Mitte zweiter Platz"
+  param drop = -192.5 mm in -300..300 mm "Durchlass im Fuß"
+  param s1 = -248 mm in -300..300 mm "Schraube 1"
+  param s2 = -286 mm in -300..300 mm "Schraube 2"
+  param s3 = -128.4 mm in -300..300 mm "Schraube 3"
+  param end_l: count = 1 in 0..1 "Linkes Ende zu"
+  param end_r: count = 0 in 0..1 "Rechtes Ende zu"
+  sketch out on xz(-9 mm) { duct = rect(x1 - x0, 20 mm, center: [(x0 + x1) / 2, 40 mm]) }
+  body = extrude(out, 9 mm)
+  sketch tab_plan on xz(-4 mm) { tabs = rect(12 mm, 22 mm, center: [s1, 57 mm], corner: 2 mm) + rect(12 mm, 22 mm, center: [s2, 57 mm], corner: 2 mm) + rect(12 mm, 22 mm, center: [s3, 57 mm], corner: 2 mm) }
+  tabs = extrude(tab_plan, 4 mm)
+  // Open towards the profile and at both ends, the wires of each place come in from above
+  sketch hollow on xz {
+    duct = rect(x1 - x0 + 2 mm - 2.6 mm * (end_l + end_r), 16.8 mm, center: [(x0 + x1) / 2 + 1.3 mm * (end_l - end_r), 40 mm])
+  }
+  room = cut(hollow, depth: 7.4 mm)
+  sketch inlet_plan on xz { inlet = rect(7.4 mm, 10 mm, center: [up, 51 mm]) + rect(7.4 mm, 10 mm, center: [up_b, 51 mm]) + rect(7 mm, 10 mm, center: [drop, 51 mm]) }
+  inlet = cut(inlet_plan, depth: 4.6 mm)
+  // Cable of the switch for the open hood comes in here
+  sketch port_plan on xz(-6 mm) { port = rect(8 mm, 8 mm, center: [332 mm, 39 mm], corner: 2 mm) }
+  port = cut(port_plan, depth: 4 mm)
+  sketch holes_plan on xz { m6 = circle(d: 6.6 mm, center: [s1, 60 mm]) + circle(d: 6.6 mm, center: [s2, 60 mm]) + circle(d: 6.6 mm, center: [s3, 60 mm]) }
+  m6 = cut(holes_plan, depth: 9 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [0, 9 mm, 0], z: [0, 1, 0], x: [1, 0, 0])
+}

@@ -1,0 +1,11 @@
+partdown 3
+part "Rillenkugellager 6801-2RS, 12x21x5" {
+  material "1018 steel"
+  color "#c9ced3"
+  bought
+  sketch s on xy { ring = circle(d: 20.96 mm) - circle(d: 12.02 mm) }
+  ring = extrude(s, 5 mm)
+  sketch seal_plan on xy(4.6 mm) { seal = circle(d: 19 mm) - circle(d: 14.4 mm) }
+  groove = cut(seal_plan, depth: 0.1 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,34 @@
+partdown 3
+part "Blasdüse für einen Platz" {
+  material "PETG"
+  color "#4a90c2"
+  made by print(walls: 6, infill: 100)
+  // Optional. Clicks onto the fork's sensor housing from behind. x = 0 the place's middle, y and z as in the rack
+  param side: ratio = 1 in -1..1 "Seite des Winkels"
+  sketch body_plan on xy(94.3 mm) { body = rect(28 mm, 23.2 mm, center: [0, 7.6 mm], corner: 1.5 mm) }
+  body = extrude(body_plan, 11.2 mm)
+  // why: stays 5 mm behind the spindle nose
+  sketch nose_plan on xy(99.7 mm) { nose = rect(28 mm, 12 mm, center: [0, -5 mm], corner: 1.5 mm) }
+  nose = extrude(nose_plan, 5.8 mm)
+  // Room over the washers of the fork's screws
+  sketch arm_plan on xy(90.3 mm) {
+    arm = polygon([[8.3 mm, 19.2 mm], [10.8 mm, 19.2 mm], [10.8 mm, 10 mm], [8.3 mm, 10 mm]])
+    arms = arm + mirror(arm, across: y)
+  }
+  arms = extrude(arm_plan, 4.5 mm)
+  sketch hook_plan on xy(90.3 mm) {
+    hook = polygon([[8.6 mm, 10 mm], [8.3 mm, 10 mm], [7.5 mm, 12 mm], [7.5 mm, 12.8 mm], [8.3 mm, 13.6 mm], [8.6 mm, 13.6 mm]])
+    hooks = hook + mirror(hook, across: y)
+  }
+  hooks = extrude(hook_plan, 2.7 mm)
+  // M5x9.5 brass insert takes the elbow QSML-M5-4
+  insert = cut(along: [[8 mm * side, 21 mm, 100 mm], [8 mm * side, 10 mm, 100 mm]], d: 6.4 mm)
+  feed = cut(along: [[8 mm * side, 11 mm, 100 mm], [8 mm * side, -5 mm, 102.4 mm]], d: 3.2 mm)
+  gallery = cut(along: [[-11 mm, -5 mm, 102.4 mm], [11 mm, -5 mm, 102.4 mm]], d: 3.2 mm)
+  // Two jets along the taper's flanks, one onto the corner between taper and flange. Clean the holes with a 0.8 mm drill
+  jet_l = cut(along: [[-11 mm, -5 mm, 102.4 mm], [-10.90 mm, -15 mm, 105.2 mm]], d: 0.8 mm)
+  jet_r = cut(along: [[11 mm, -5 mm, 102.4 mm], [10.90 mm, -15 mm, 105.2 mm]], d: 0.8 mm)
+  jet_m = cut(along: [[0, -5 mm, 102.4 mm], [0, -15 mm, 101.0 mm]], d: 0.8 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [0, 0, 105.5 mm], z: [0, 0, 1], x: [1, 0, 0])
+}
