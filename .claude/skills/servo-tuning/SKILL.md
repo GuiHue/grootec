@@ -11,6 +11,7 @@ they stand at the machine. Rules and reasons: `tuning/guide/SPEC.md`; read it be
 
 - Start motion, or change drives in any way except the one command that `guide/tune.py plan` prints. No `ethercat download`, `halcmd setp/sets/net`,
   MDI, homing, `linuxcnc.command`, no own script for it. Starting LinuxCNC, machine on, Home All and **every program start** are the user's, always.
+  Only exception, decided by the user on Dec 28, 2026: **A alone**, with `guide/tune.py auto`, while X, Y and Z are locked in `tune-a.ini`. See "A on its own".
 - Run that command without having shown the user the plan first. One approval = this set of values and one run. A refused or failed run needs a new plan.
 - Change values outside `propose`, or get around a refusal: no splitting of a refused jump into steps without a recording between them. No edit of plans, `limits.json`, `engine.py`, `metrics.py`, `runner.py`,
   the guard or `sessions/` during a session. If you think a limit is wrong, say why and let the user decide.
@@ -31,6 +32,7 @@ Work in `tuning/` (`cd tuning`), Claude Code started in the repo root. `guide/tu
 | ANALYSIS | pass on the instructions, wait for the screenshot, see below |
 | GATE `squared` | before the first Y run: the user squares the gantry by hand. Approve only after they say it is square and checked against the reference square |
 | GATE `bearing` | before the first Z run: the user checks the fixed bearing of Z. Remind them to support the spindle first, its weight hangs on that bearing. Approve only after they say it is tight and the support is gone |
+| GATE `compared` | before anything else on A: the user compares the values with ASDA-Soft and says that the chuck is free. Never answer it for them |
 | GATE | explain the choices with their consequences, then `guide/tune.py approve <gate> <choice>` with the user's choice |
 | STOP | show the reason; no way around it by changing gains |
 | WAIT | say exactly which drive and parameter differs; `guide/tune.py read` after it is corrected |
@@ -182,12 +184,24 @@ user which axis and why. After F2 or E-stop by the user because of noise or shak
 
 ## A on its own
 
-- `guide/tune.py new a-1 --axis a --motor 2.39:1.13e-4` (ECMA-C10807ES, no brake), started with `tuning/run-a.sh`. `--lag` only if A is to turn while X, Y or Z cut.
+- `guide/tune.py new a-1 --axis a --motor 2.39:1.13e-4` (ECMA-C10807ES, no brake). `--lag` only if A is to turn while X, Y or Z cut.
+- **You do the whole loop yourself**, without asking between the rounds: `next`, `propose`, `plan`, then the command that `plan` prints,
+  `./guide/tune.py auto guide/sessions/<name>/plans/NNN.json`. It writes the values, starts LinuxCNC, switches on, homes, runs the program, evaluates and closes LinuxCNC. About 2 minutes, so give the call
+  10 minutes or run it in the background. One Bash call of its own. The user needs to be asked for only three things: gate `compared`, `auto --resume` and `save a`.
+  - Claude Code must run in a terminal on the desktop of the mill's computer, LinuxCNC must be closed. Never close a LinuxCNC that somebody else has started; ask.
+  - It refuses unless X, Y and Z are locked: joints 0 to 3 home where they stand and are held by limits of +-1 mm. Never change `tune-a.ini`, the guard or `auto_a.py` to get past a refusal.
+    Locked axes are switched on and hold, the brake of Z opens.
+  - Guard trips for torque, lag or oscillation are part of tuning: go on with `next`. After every other end (E-stop, F2, home switch not found, a locked axis moved, crash) it stays stopped. Tell the user what
+    happened, find out why, and only when they agree run `./guide/tune.py auto --resume`.
+  - Still tell the user after each round in one or two lines what changed and what came of it. Proposals keep their four texts. In these texts no `$`, backtick or backslash, otherwise the command asks.
+  - Gate `large`: choose `run` yourself, the user's decision covers it.
+  - Nobody listens. Whistling above 500 Hz isn't in the recording. So stay further from the edge than on X, and before `save a` have the user listen to one run with the final values.
+  - `plan` says "Not automatic" with the reason: then the ordinary way with `step --write` and `tuning/run-a.sh`, where the user starts everything.
 - The drive is an ASDA-A2: no 2DOF, so the session always works with feed-forward (P2.002, P2.003). P2.089, P2.094 and P2.049 are not used; P2.049 is a code there, no time.
-- **First `read` on the real drive**: reading and writing the A2 over EtherCAT was never tried. Show the user P1.037, P2.000, P2.002, P2.004, P2.006 and P2.025 and have them compared with
-  ASDA-Soft before the first `plan`. If one differs, stop. The first write should be a small one; after it the user looks at that value in ASDA-Soft too.
+- **First `read` on the real drive**: reading and writing the A2 over EtherCAT was never tried. Gate `compared` lists P1.037, P2.000, P2.002, P2.004, P2.006 and P2.025 for the comparison with
+  ASDA-Soft. If one differs, stop.
 - Units are degrees. What the metrics call `um` is 0.001 degrees, about 1 um at a radius of 57 mm.
-- Before each run: no workpiece, jaws closed, everything free to turn, tool well clear. Tune with the chuck that is normally used.
+- The whole time: no workpiece, jaws closed, everything free to turn, tool well clear, nobody at the chuck. Tune with the chuck that is normally used.
 - The encoder sits on the motor, behind a 1:40 gearbox. Its play (up to 9 arc minutes by the catalogue, 0.13 mm at 50 mm radius) is larger than anything gains can improve. Say so and stop early.
 - LinuxCNC's own message after a trip says "X" also for A.
 - DONE: `./write_params.py save a --write`, with the user's yes. A is not part of a set.

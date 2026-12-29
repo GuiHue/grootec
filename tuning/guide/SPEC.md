@@ -13,6 +13,7 @@ Manual = DELTA ASDA-A3-EP user manual (EtherCAT version of the A3), sections giv
 - Limits X 200 mm/s, 1000 mm/s2, travel 0..672; Y 180 mm/s, 750 mm/s2, travel 0..1254. Never above 150 mm/s in tests.
 - The user approves every set of values together with one test run, switches the machine on, homes it and starts every program, with the E-stop in hand (decided by the user on
   Dec 22, 2026). `tune.py step PLAN.json --write` is the only way software writes to a drive (through `../write_params.py`). No software starts motion.
+  Exception for A alone (decided by the user on Dec 28, 2026), while X, Y and Z are locked in `tune-a.ini`: see "Automatic mode of A".
 - A gantry side is never moved or identified alone.
 
 ## Goal (agreed Dec 22, 2026)
@@ -127,6 +128,18 @@ A, in addition:
   2 deg at 200. 9 deg per motor rev (1:40). Keys of the metrics stay `_um`, for A they are 0.001 deg.
 - `tune-a.ini` limits A to -40..760 (the main config lets it turn endlessly) and has `guard-a.hal`, thresholds 0.5 deg + 40 ms * speed. FERROR 40, MIN_FERROR 10: in simulation an untuned A was 4.7 deg
   behind after braking from 200 deg/s.
+
+## Automatic mode of A (`tune.py auto PLAN.json`, `auto_a.py`)
+
+- Same plan, writer, guard, recorder and evaluation as `step`; `auto_a.Auto` takes the user's part: LinuxCNC through `run-a.sh`, E-stop reset, machine on, Home All, program start, close.
+- Locked = in `tune-a.ini` AXIS_X/Y/Z and JOINT_0..3 have limits within +-1 mm and home in place (search and latch velocity, offset and home 0, no index). Checked by the hook, by `auto`, again right
+  before the start, then on the `ini.*` pins of the running LinuxCNC before the machine goes on. After that the motor positions of the joints 0 to 3 may not move by more than 0.5 mm (every 0.2 s).
+- Only plans of a session for A, only changes `a:...`, only programs `a` and `a_large`. The hook answers `allow` and leaves the tickets; without the hook the scripts refuse. Saving permanently asks.
+- Gate `compared` (stage SETUP) comes once per session, right after the first `read`: values as in ASDA-Soft, chuck free. The hook lets only the user answer it.
+- The guard is armed during homing too: if the script dies, its heartbeat switches the machine off after 2 s. No home switch within 60 s ends the run.
+- `.auto-stopped` holds the reason of an unexpected end; it is written before LinuxCNC starts and removed at an expected end (recording complete, or a trip for torque, lag or oscillation). While it exists `auto` refuses;
+  `auto --resume` removes it with a ticket of its own. `run` events carry `"auto": true`.
+- An already running LinuxCNC is never touched. Closing: AXIS of the own session gets SIGTERM and LinuxCNC's start script cleans up; after 30 s the whole session.
 
 ## Texts
 

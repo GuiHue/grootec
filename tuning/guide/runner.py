@@ -1,6 +1,7 @@
 """One approved test run: values into the drives, wait for the user's homing, load the program, record and watch it.
 
-Used by `tune.py step PLAN.json --write` and nothing else. It never starts motion: the user presses Cycle Start, always.
+Used by `tune.py step PLAN.json --write`: it never starts motion, the user presses Cycle Start. For A alone also by `tune.py auto PLAN.json`:
+there auto_a.py starts and homes LinuxCNC and the program starts by itself, as long as X, Y and Z are locked in tune-a.ini.
 Texts are English, reasons of an abort also go to toolcrib.
 """
 import contextlib
@@ -290,19 +291,35 @@ def mill_error():
         return ()
 
 
-def execute(program, limits, label, say):
-    """Record one program from start to end. Returns the csv path. The guard is armed only in between."""
+def execute(program, limits, label, say, auto=None):
+    """Record one program from start to end. Returns the csv path. The guard is armed only in between.
+    auto: an auto_a.Auto that takes the user's part. Only for programs of A."""
+    if auto and solo(program) != "a":
+        raise Problem("The automatic mode is for A alone.")
     with open(Path(tempfile.gettempdir()) / f"groot-step-{os.getuid()}.lock", "w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             raise Problem("A test run is already waiting or running. Finish or abort that one first.") from None
-        return _execute(program, limits, label, say)
+        if not auto:
+            return _execute(program, limits, label, say)
+        try:
+            return _execute(program, limits, label, say, auto)
+        except (Exception, KeyboardInterrupt) as e:
+            raise e if isinstance(e, Problem) else Problem(f"Ended by {e!r}", moved=True) from None
+        finally:
+            auto.close()
 
 
-def _execute(program, limits, label, say):
+def _execute(program, limits, label, say, auto=None):
     with announced(program):
-        mill = wait_ready(say, program)
+        if auto:
+            signal.signal(signal.SIGTERM, signal.default_int_handler)
+            try:
+                auto.start()
+            except KeyboardInterrupt:
+                raise Problem("Aborted.", moved=auto.stand is not None) from None
+        mill = wait_ready(say, program, *([10] if auto else []))
     l, s, c = mill.l, mill.s, mill.c
     rec, moved, old = None, False, {}
     signal.signal(signal.SIGTERM, signal.default_int_handler)
@@ -335,13 +352,20 @@ def _execute(program, limits, label, say):
         beat = False
         started = parked = False
         name = program_file(program).name
-        say(f"YOUR TURN: E-stop in hand. {name} is loaded, start it in LinuxCNC (R). Feed 100 %.")
-        c.display_msg(f"Recording ready. Start {name} now (R).")
+        if auto:
+            say(f"Recording ready, {name} starts by itself.")
+            c.display_msg(f"{name} is started by Claude. Only A moves.")
+            auto.run()
+        else:
+            say(f"YOUR TURN: E-stop in hand. {name} is loaded, start it in LinuxCNC (R). Feed 100 %.")
+            c.display_msg(f"Recording ready. Start {name} now (R).")
         while True:
             time.sleep(0.2)
             beat = not beat
             mill.setp("tune-guard.heartbeat", int(beat))
             s.poll()
+            if auto and s.enabled:
+                auto.check_still()
             if not started and s.interp_state != l.INTERP_IDLE:
                 mill.setp("tune-guard.armed", 1)
                 started = moved = True
