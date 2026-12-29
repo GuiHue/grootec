@@ -1,0 +1,119 @@
+// Hood control of the tool rack, ESP32-S3 on the rack's board. See docs/RACK-HOOD.md.
+// WiFi and Bluetooth are never started.
+#include <atomic>
+#include <initializer_list>
+#include "driver/gpio.h"
+#include "driver/gptimer.h"
+#include "esp_log.h"
+#include "esp_task_wdt.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "hal/gpio_ll.h"
+#include "hood.h"
+#include "tmc2209.h"
+
+static const char *TAG = "hood";
+
+// Inputs pass a Schmitt trigger that inverts: LOW = 24 V on the wire
+constexpr gpio_num_t IN_OPEN = GPIO_NUM_4, IN_CLOSE = GPIO_NUM_5, SW_OPEN = GPIO_NUM_6, SW_CLOSED = GPIO_NUM_7;
+// OPEN and CLOSED also need the end switch: a gate on the board combines both
+constexpr gpio_num_t OUT_OPEN = GPIO_NUM_15, OUT_CLOSED = GPIO_NUM_16, OUT_OK = GPIO_NUM_17, LED = GPIO_NUM_21;
+constexpr gpio_num_t STEP = GPIO_NUM_1, DIR = GPIO_NUM_2, MOTOR_OFF = GPIO_NUM_42;
+constexpr int TMC_TX = 41, TMC_RX = 40;
+
+constexpr int RUN = 17, HOLD = 8;  // 1.0 A rms while moving, 0.5 A when stopped on the way
+
+static StepGen gen;
+static std::atomic<bool> driver_ok{false};
+
+static bool IRAM_ATTR on_timer(gptimer_handle_t, const gptimer_alarm_event_data_t *, void *) {
+    gen.tick();
+    gpio_ll_set_level(&GPIO, DIR, gen.dir);
+    gpio_ll_set_level(&GPIO, STEP, gen.step);
+    return false;
+}
+
+// The UART may block, so it has its own task
+static void driver_task(void *) {
+    Tmc2209 tmc(UART_NUM_1, TMC_TX, TMC_RX);
+    int silent = 0;
+    bool configured = false;
+    for (;;) {
+        if (!configured) {
+            configured = tmc.configure(RUN, HOLD) && tmc.status() == Tmc2209::GOOD;
+            driver_ok = configured;
+            if (!configured) ESP_LOGE(TAG, "driver does not answer or reports a fault");
+        } else {
+            const auto s = tmc.status();
+            silent = s == Tmc2209::SILENT ? silent + 1 : 0;
+            if (s == Tmc2209::FAULT || s == Tmc2209::RESTARTED || silent >= 3) {
+                ESP_LOGE(TAG, "driver fault %d", s);
+                driver_ok = false;
+                configured = false;
+                silent = 0;
+                vTaskDelay(pdMS_TO_TICKS(1000));
+            }
+        }
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
+static void output(gpio_num_t pin, int level) {
+    gpio_set_level(pin, level);
+    gpio_set_direction(pin, GPIO_MODE_OUTPUT);
+}
+
+static bool led(int ms, HoodError error, bool moving) {
+    if (error) return ms % 2000 < error * 300 && ms % 300 < 150;  // counts the error number
+    return moving ? ms % 200 < 100 : true;
+}
+
+extern "C" void app_main() {
+    output(MOTOR_OFF, 1);
+    for (auto p : {OUT_OPEN, OUT_CLOSED, OUT_OK, LED, STEP, DIR}) output(p, 0);
+    for (auto p : {IN_OPEN, IN_CLOSE, SW_OPEN, SW_CLOSED}) {
+        gpio_set_direction(p, GPIO_MODE_INPUT);
+        gpio_set_pull_mode(p, GPIO_PULLUP_ONLY);  // nothing connected reads as off
+    }
+
+    gptimer_handle_t timer;
+    gptimer_config_t tc = {};
+    tc.clk_src = GPTIMER_CLK_SRC_DEFAULT;
+    tc.direction = GPTIMER_COUNT_UP;
+    tc.resolution_hz = 1000000;
+    ESP_ERROR_CHECK(gptimer_new_timer(&tc, &timer));
+    gptimer_event_callbacks_t cb = {.on_alarm = on_timer};
+    ESP_ERROR_CHECK(gptimer_register_event_callbacks(timer, &cb, nullptr));
+    ESP_ERROR_CHECK(gptimer_enable(timer));
+    gptimer_alarm_config_t ac = {};
+    ac.alarm_count = 1000000 / StepGen::RATE;
+    ac.flags.auto_reload_on_alarm = true;
+    ESP_ERROR_CHECK(gptimer_set_alarm_action(timer, &ac));
+    ESP_ERROR_CHECK(gptimer_start(timer));
+
+    xTaskCreate(driver_task, "driver", 4096, nullptr, 5, nullptr);
+    for (int i = 0; i < 1000 && !driver_ok; i++) vTaskDelay(1);
+
+    ESP_ERROR_CHECK(esp_task_wdt_add(nullptr));  // a hang resets the chip, and all outputs drop
+    static Hood hood(gen);
+    vTaskPrioritySet(nullptr, 10);
+    HoodOutputs last{};
+    HoodError last_error = HOOD_OK;
+    TickType_t wake = xTaskGetTickCount();
+    for (int ms = 0;; ms = ms < 599999 ? ms + 1 : 0) {
+        const HoodInputs in = {!gpio_get_level(IN_OPEN), !gpio_get_level(IN_CLOSE), !gpio_get_level(SW_OPEN),
+                               !gpio_get_level(SW_CLOSED), driver_ok};
+        const HoodOutputs out = hood.update(in);
+        gpio_set_level(OUT_OPEN, out.open);
+        gpio_set_level(OUT_CLOSED, out.closed);
+        gpio_set_level(OUT_OK, out.ok);
+        gpio_set_level(MOTOR_OFF, !out.motor_on);
+        gpio_set_level(LED, led(ms, hood.error, hood.moving()));
+        if (out.open != last.open || out.closed != last.closed || hood.error != last_error)
+            ESP_LOGI(TAG, "open %d closed %d error %d position %d", out.open, out.closed, hood.error, (int)gen.position);
+        last = out;
+        last_error = hood.error;
+        esp_task_wdt_reset();
+        vTaskDelayUntil(&wake, 1);
+    }
+}

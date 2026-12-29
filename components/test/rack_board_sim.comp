@@ -1,0 +1,69 @@
+component rack_board_sim "For test_rack_chain.py only: rack board with 74HC595 and 74HC165, output and input terminal";
+license "GPL";
+option singleton yes;
+
+pin in bit clock;
+pin in bit data;
+pin in bit latch;
+pin out bit back;
+
+pin in bit sensor_#[8];
+pin out u32 red "LEDs that are lit, bit 0 = place 1";
+
+// faults: a cut wire reads LOW at its end, noise is the share of cycles with a false clock edge, in 1/10000
+pin in bit cut_clock;
+pin in bit cut_data;
+pin in bit cut_latch;
+pin in bit cut_back;
+pin in bit no_power;
+pin in bit latch_stuck_high;
+pin in bit short_back "back wire has contact with 24 V";
+pin in u32 noise;
+pin in u32 filter_ms = 3 "input filter of the terminal";
+
+variable int c_delay;
+variable int d_delay;
+variable int l_delay;
+variable int last_c;
+variable int last_l;
+variable int s595;
+variable int s165;
+variable int raw_delay;
+variable int stable;
+variable int filtered;
+variable rtapi_u32 rnd = 1;
+
+function _ nofp;
+;;
+FUNCTION(_) {
+    int c, d, l, i, sensors = 0, raw, glitch;
+
+    // the outputs of the terminals follow one bus cycle later
+    c = c_delay && !cut_clock;
+    d = d_delay && !cut_data;
+    l = (l_delay && !cut_latch) || latch_stuck_high;
+    c_delay = clock;
+    d_delay = data;
+    l_delay = latch;
+    rnd = rnd * 1103515245 + 12345;
+    glitch = (rnd >> 8) % 10000 < noise;
+
+    for (i = 0; i < 8; i++) sensors |= (sensor(i) ? 1 : 0) << i;
+
+    if ((c && !last_c) || glitch) {
+        int carry = s595 >> 7 & 1;
+        s595 = (s595 << 1 | d) & 0xFF;
+        s165 = (s165 << 1 | carry) & 0xFF;
+    }
+    if (!l) s165 = sensors;                 // 74HC165: loads as long as PL is LOW
+    if (l && !last_l) red = s595;           // 74HC595: shows on the rising edge
+    last_c = c;
+    last_l = l;
+    if (no_power) s595 = s165 = red = 0;
+
+    raw = raw_delay;                        // input arrives one bus cycle later, then the filter
+    raw_delay = ((s165 >> 7 & 1) && !cut_back && !no_power) || short_back;
+    if (raw == filtered) stable = 0;
+    else if (++stable > (int)filter_ms) { filtered = raw; stable = 0; }
+    back = filtered;
+}
