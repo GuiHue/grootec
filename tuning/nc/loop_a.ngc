@@ -1,0 +1,31 @@
+( Loop measurement of A, program 44 "loop_a", version 1 )
+( WHAT MOVES: only A, slowly, between 0 and 90 at 240 deg/min. Machine coordinates. )
+( WHAT IS SPECIAL: while it moves, a small known torque is added to the motor, at most 8 % of its rated torque. The axis hums and hisses quietly. )
+( BEFORE: start run-loop.sh a, Home All. Chuck as normally used, no workpiece, jaws closed, nothing that can catch, tool well clear. Hand on the E-stop. )
+( FIRST TIME: run it once without recording and listen. Loud or growing noise: E-stop. The feed override may be low then. )
+( MEASURING: ./record.sh loop_a  in a second terminal, then this program at exactly 100 % feed override. )
+( Don't edit it: recordings only compare if the program is the same. A change needs a new version number below. )
+
+G17 G21 G40 G49 G61 G80 G90 G94
+M68 E0 Q0          ( segment 0 = no signal )
+M68 E2 Q1          ( program version )
+M68 E1 Q44         ( program number )
+
+F1800
+G53 G1 A0
+F240
+
+( --- 50: signal on, there and back --- )
+G4 P1
+M68 E0 Q50
+G4 P0.5
+G53 G1 A90
+G4 P0.5
+G53 G1 A0
+G4 P0.5
+M68 E0 Q0
+G4 P0.5
+
+M68 E0 Q0          ( tells record.sh that the program is finished )
+M68 E1 Q0
+M2

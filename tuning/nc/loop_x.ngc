@@ -1,0 +1,32 @@
+( Loop measurement of X, program 41 "loop_x", version 1 )
+( WHAT MOVES: first X to 336 and Y to 50, then only X, slowly, between 236 and 436 at 540 mm/min. Machine coordinates. )
+( WHAT IS SPECIAL: while it moves, a small known torque is added to the motor, at most 8 % of its rated torque. The axis hums and hisses quietly. )
+( BEFORE: start run-loop.sh xy, Home All - Z goes up first -, check that Z is up. The whole table must be clear. Hand on the E-stop. )
+( FIRST TIME: run it once without recording and listen. Loud or growing noise: E-stop. The feed override may be low then. )
+( MEASURING: ./record.sh loop_x  in a second terminal, then this program at exactly 100 % feed override. )
+( Don't edit it: recordings only compare if the program is the same. A change needs a new version number below. )
+
+G17 G21 G40 G49 G61 G80 G90 G94
+M68 E0 Q0          ( segment 0 = no signal )
+M68 E2 Q1          ( program version )
+M68 E1 Q41         ( program number )
+
+F3000
+G53 G1 X336 Y50
+G53 G1 X236
+F540
+
+( --- 50: signal on, there and back --- )
+G4 P1
+M68 E0 Q50
+G4 P0.5
+G53 G1 X436
+G4 P0.5
+G53 G1 X236
+G4 P0.5
+M68 E0 Q0
+G4 P0.5
+
+M68 E0 Q0          ( tells record.sh that the program is finished )
+M68 E1 Q0
+M2

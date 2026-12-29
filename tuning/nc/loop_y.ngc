@@ -1,0 +1,42 @@
+( Loop measurement of Y, program 42 "loop_y", version 1 )
+( WHAT MOVES: first X to 336 and Y to 627, then only the gantry Y, slowly, between 527 and 727 at 540 mm/min. Machine coordinates. )
+( WHAT IS SPECIAL: while it moves, a small known torque is added to the motor, at most 8 % of its rated torque. The axis hums and hisses quietly. )
+( BEFORE: start run-loop.sh xy, Home All - Z goes up first -, check that Z is up. The whole table must be clear. Hand on the E-stop. )
+( FIRST TIME: run it once without recording and listen. Loud or growing noise: E-stop. The feed override may be low then. )
+( MEASURING: ./record.sh loop_y  in a second terminal, then this program at exactly 100 % feed override. )
+( Don't edit it: recordings only compare if the program is the same. A change needs a new version number below. )
+
+G17 G21 G40 G49 G61 G80 G90 G94
+M68 E0 Q0          ( segment 0 = no signal )
+M68 E2 Q1          ( program version )
+M68 E1 Q42         ( program number )
+
+F3000
+G53 G1 X336 Y627
+G53 G1 Y527
+F540
+
+( --- 50: signal on, there and back --- )
+G4 P1
+M68 E0 Q50
+G4 P0.5
+G53 G1 Y727
+G4 P0.5
+G53 G1 Y527
+G4 P0.5
+M68 E0 Q0
+
+( --- 51: signal on, Y1 and Y2 against each other, there and back --- )
+G4 P1
+M68 E0 Q51
+G4 P0.5
+G53 G1 Y727
+G4 P0.5
+G53 G1 Y527
+G4 P0.5
+M68 E0 Q0
+G4 P0.5
+
+M68 E0 Q0          ( tells record.sh that the program is finished )
+M68 E1 Q0
+M2

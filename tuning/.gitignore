@@ -7,6 +7,16 @@ capture-*.png
 capture-*.json
 rec-*.csv
 rec-*.params.json
+rec-*.loop.json
+rec-*.png
+# sound recordings never go into git: the repository is public and they may hold speech
+rec-*.wav
+rec-*.wav.log
+rec-*.tmp
+rec-*.mic.json
+rec-*.sound.json
+rec-*.sound.sent
+rec-*.csv.tmp
 check/runs/
 .waiting-program
 # HAL Scope settings, and the config that run-z-homing-test.sh rebuilds at every start

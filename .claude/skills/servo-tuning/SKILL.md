@@ -36,6 +36,10 @@ Work in `tuning/` (`cd tuning`), Claude Code started in the repo root. `guide/tu
 | WAIT | say exactly which drive and parameter differs; `guide/tune.py read` after it is corrected |
 | DONE | `guide/tune.py replay`, `report`; then `./write_params.py save x --write` and `save y1 y2 --write` (each needs the user's yes); offer to commit `sessions/<name>/` |
 
+Sound: with a microphone set up (`sound/sound.sh mic`), every round is recorded with sound and compared with the round before. If the output has a `!!` line with a
+`guide/tune.py observe --noise yes` command, ask the user whether something else made the tone (compressor, voices), then run it. Tones that were there before, that follow the feed or
+come in one direction only are mechanics: never answer them with a gain or a notch. Reserve without ASDA-Soft: loop measurement, skill `sound-check`.
+
 ## The control loop: know it before you turn anything
 
 Source marks: **[M]** A3-EP manual (section), **[R]** groot's own recordings, **[A]** assumption, say so when you use it.
