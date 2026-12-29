@@ -199,6 +199,115 @@ part "Verschlussblock Messsensor" {
   insert_2 = cut(along: [[343 mm, -40 mm, 113 mm], [336.5 mm, -40 mm, 113 mm]], d: 4 mm)
 }
 '''
+# ---- version 6: more room for board and wires, blow-off closed until it is fitted
+PCB=dict(w=94,d=82,holes=[(3.6,40),(90.4,40),(46.6,77.6)],dx=20.9,dz=6.3)   # x from the left edge, y from the front edge
+BX,BY=26.0,26.5; HO=[(BX+a,BY+b) for a,b in PCB['holes']]; DX,DZ=BX+PCB['dx'],10.1+PCB['dz']
+pts=lambda q:'['+', '.join(f'[{a:g} mm, {b:g} mm]' for a,b in q)+']'
+side='[[20 mm, 2 mm], [111 mm, 2 mm], [111 mm, 38.6 mm], [77.8 mm, 38.6 mm], [49.6 mm, 44.64 mm], [42.8 mm, 46.1 mm], [33 mm, 53.7 mm], [20 mm, 53.7 mm]]'
+T['platinenkasten']=f'''partdown 3
+part "Platinenkasten, liegend" {{
+  material "PETG"
+  color "#3f4a54"
+  made by print(walls: 4, infill: 30)
+  // x runs along the rack, y = 20 is the profile's back, z = 0 the table
+  // why: board lies flat, up to 94 x 82. The first 20 mm of the board and everything above belong to the wires, D-Sub through the rear wall
+  sketch back_plan on xz(-24 mm) {{ back = rect(96 mm, 62 mm, center: [73 mm, 35 mm], corner: 2 mm) }}
+  back = extrude(back_plan, 4 mm)
+  // Wire room behind the profile: ducts come in from both sides and from above
+  sketch ring_plan on xz(-33 mm) {{ ring = rect(96 mm, 62 mm, center: [73 mm, 35 mm], corner: 2 mm) - rect(94.8 mm, 57.2 mm, center: [73 mm, 35 mm]) }}
+  ring = extrude(ring_plan, 13 mm)
+  sketch floor_plan on xy(2 mm) {{ floor = rect(97.7 mm, 91 mm, center: [73.15 mm, 65.5 mm]) }}
+  floor = extrude(floor_plan, 3 mm)
+  sketch rear_plan on xy(2 mm) {{ rear = rect(97.7 mm, 2 mm, center: [73.15 mm, 110 mm]) }}
+  rear = extrude(rear_plan, 36.6 mm)
+  sketch side_l_plan on yz(24.3 mm) {{ side = polygon({side}) }}
+  side_l = extrude(side_l_plan, 1.3 mm)
+  sketch side_r_plan on yz(120.4 mm) {{ side = polygon({side}) }}
+  side_r = extrude(side_r_plan, 1.6 mm)
+  // Board on posts with M3 inserts, 3.5 mm above the floor for the solder pins
+  sketch post_plan on xy(2 mm) {{ posts = repeat(circle(d: 7 mm), at: {pts(HO)}) }}
+  posts = extrude(post_plan, 6.5 mm)
+  // Two bosses for the lid's screws
+  sketch boss_plan on xz(-33 mm) {{ bosses = circle(d: 8 mm, center: [30.5 mm, 59.5 mm]) + circle(d: 8 mm, center: [115.5 mm, 59.5 mm]) }}
+  bosses = extrude(boss_plan, 9 mm)
+  sketch way_plan on xz(-20 mm) {{
+    band = rect(100 mm, 16.8 mm, center: [73 mm, 40 mm])
+    drops = rect(10.8 mm, 19 mm, center: [38.5 mm, 59.5 mm]) + rect(10.8 mm, 19 mm, center: [112.4 mm, 59.5 mm])
+    all = band + drops
+  }}
+  ways = cut(way_plan, depth: 7.4 mm)
+  // The ducts reach into both side walls
+  sketch duct_plan on xz(-20 mm) {{ ducts = rect(4.2 mm, 21 mm, center: [26.1 mm, 40 mm]) + rect(4.2 mm, 21 mm, center: [119.9 mm, 40 mm]) + rect(2 mm, 21 mm, center: [24.5 mm, 40 mm]) + rect(2 mm, 21 mm, center: [121.5 mm, 40 mm]) }}
+  ducts = cut(duct_plan, depth: 9.8 mm)
+  // M6 countersunk into both rear grooves. Lower pair: ball-end key over the rear wall, before the board goes in
+  sketch m6_plan on xz(-20 mm) {{ m6 = repeat(circle(d: 6.6 mm), at: [[60 mm, 20 mm], [92 mm, 20 mm], [64 mm, 60 mm], [89 mm, 60 mm]]) }}
+  screws = cut(m6_plan, depth: 5 mm)
+  sketch insert_plan on xy(8.5 mm) {{ pcb = repeat(circle(d: 4 mm), at: {pts(HO)}) }}
+  pcb_inserts = cut(insert_plan, depth: 6 mm)
+  sketch lid_insert_plan on xz(-26 mm) {{ lid = circle(d: 4 mm, center: [30.5 mm, 59.5 mm]) + circle(d: 4 mm, center: [115.5 mm, 59.5 mm]) }}
+  lid_inserts = cut(lid_insert_plan, depth: 7 mm)
+  // D-Sub 15: shell and both screw locks pass the rear wall
+  // rough: height of the plug's middle above the board, measure the bought one
+  sketch dsub_plan on xz(-108 mm) {{ dsub = rect(27 mm, 10 mm, center: [{DX:g} mm, {DZ:g} mm], corner: 2 mm) + circle(d: 3.3 mm, center: [{DX-16.65:g} mm, {DZ:g} mm]) + circle(d: 3.3 mm, center: [{DX+16.65:g} mm, {DZ:g} mm]) }}
+  dsub = cut(dsub_plan, depth: 4 mm)
+  // Cable of the lying sensor leaves here, the lid holds it down. It does not go through the board
+  sketch laser_plan on xz(-108 mm) {{ laser = rect(5.4 mm, 10 mm, center: [86 mm, 34.6 mm]) }}
+  laser_way = cut(laser_plan, depth: 4 mm)
+  // Motor cable comes straight from the motor's side, not through the duct
+  sketch motor_plan on yz(24 mm) {{ motor = rect(8 mm, 8 mm, center: [58 mm, 32 mm], corner: 2 mm) }}
+  motor_way = cut(motor_plan, depth: -2 mm)
+  // Room for the hoses of places 5 to 8 over the top edge
+  sketch edge_plan on yz(121 mm) {{ edge = polygon([[33.1 mm, 63.9 mm], [33.1 mm, 66.1 mm], [30.9 mm, 66.1 mm]]) }}
+  edge = cut(edge_plan, depth: 96 mm)
+}}
+'''
+T['platinendeckel']='''partdown 3
+part "Deckel des Platinenkastens" {
+  material "PETG"
+  color "#55626e"
+  made by print(walls: 4, infill: 100)
+  // Closes board and wire room. Follows the rear cover, so there is 30 mm of air above the front terminals. Two M3, then it lifts off
+  sketch lid_plan on yz(24 mm) { lid = polygon([[33 mm, 63.8 mm], [34.5 mm, 63.8 mm], [34.5 mm, 55 mm], [43.5 mm, 48 mm], [50 mm, 46.6 mm], [78 mm, 40.6 mm], [112.6 mm, 40.6 mm], [112.6 mm, 36.6 mm], [111.2 mm, 36.6 mm], [111.2 mm, 38.6 mm], [77.8 mm, 38.6 mm], [49.6 mm, 44.64 mm], [42.8 mm, 46.1 mm], [33 mm, 53.7 mm]]) }
+  lid = extrude(lid_plan, 98 mm)
+  sketch hole_plan on xz(-32 mm) { holes = circle(d: 3.4 mm, center: [30.5 mm, 59.5 mm]) + circle(d: 3.4 mm, center: [115.5 mm, 59.5 mm]) }
+  holes = cut(hole_plan, depth: 3 mm)
+}
+'''
+f='rueckhaube_mitte_r'; i=T[f].index('  // The plug to the cabinet'); j=T[f].index('  s1_0 = cut')
+T[f]=T[f][:i]+'''  // The board box stands out here, 10 mm behind the cover. Its lid ends under this edge
+  sketch box_way_s on xy(42.8 mm) { r = polygon([[23.4 mm, 92 mm], [122.9 mm, 92 mm], [122.9 mm, 104 mm], [23.4 mm, 104 mm]]) }
+  box_way = cut(box_way_s, depth: 42.8 mm)
+'''+T[f][j:]
+# elbow slots stay closed by a 0.6 mm skin: cut it out only where the blow-off is fitted
+SKIN='[[20.6 mm, 98 mm], [30 mm, 92 mm], [34 mm, 84.4 mm], [33.47 mm, 84.12 mm], [29.55 mm, 91.58 mm], [20.28 mm, 97.49 mm]]'
+for f in('rueckhaube_links','rueckhaube_mitte_l','rueckhaube_mitte_r','rueckhaube_rechts'):
+    T[f],c=re.subn(r'(  sketch (el_\d)_s on xy\(110 mm\) \{ r = polygon\(\[\[)(-?[\d.]+)( mm.*\n  el_\d = cut\(el_\d_s, depth: 40 mm\)\n)',lambda m:m[0]+f'  sketch {m[2]}_skin_s on yz({float(m[3]):.2f} mm) {{ p = polygon({SKIN}) }}\n  {m[2]}_skin = extrude({m[2]}_skin_s, 10.50 mm)\n',T[f]); assert c in(2,3),(f,c)
+r('rueckhaube_mitte_l','air_in = cut(along: [[-71 mm, 104 mm, 30 mm], [-71 mm, 94 mm, 30 mm]], d: 9 mm)','air_in = cut(along: [[-71 mm, 94 mm, 30 mm], [-71 mm, 98.4 mm, 30 mm]], d: 9 mm)')
+# hoses of places 5 to 9 follow the new lid
+h=T['luftschlaeuche']
+for y,z in((65.5,46.3),(69.7,45.6),(73.9,44.7),(78.1,44.0)):
+    assert h.count(f'{y} mm, 43.4 mm]')==2,y; h=h.replace(f'{y} mm, 43.4 mm]',f'{y} mm, {z} mm]')
+assert h.count('48 mm, 48 mm]')==4; T['luftschlaeuche']=h.replace('48 mm, 48 mm]','45.5 mm, 50.6 mm]')
+T['platine_liegend']=f'''partdown 3
+part "Rack-Platine, 9 Plätze, liegend" {{
+  material "PETG"
+  color "#2f7d4f"
+  bought
+  // rough: outline and terminals of the 9 place board, parts on top
+  sketch board_plan on xy(8.5 mm) {{ board = rect({PCB['w']} mm, {PCB['d']} mm, center: [{BX+PCB['w']/2:g} mm, {BY+PCB['d']/2:g} mm], corner: 1 mm) - {' - '.join(f'circle(d: 3.2 mm, center: [{a:g} mm, {b:g} mm])' for a,b in HO)} }}
+  board = extrude(board_plan, 1.6 mm)
+  sketch term_plan on xy(10.1 mm) {{ rows = rect(86 mm, 7.3 mm, center: [73 mm, 50.2 mm]) + rect(80 mm, 7.3 mm, center: [73 mm, 68 mm]) }}
+  terminals = extrude(term_plan, 8.6 mm)
+  sketch dsub_plan on xy(10.1 mm) {{ body = rect(39.2 mm, 13.8 mm, center: [{DX:g} mm, {BY+PCB['d']-7.1:g} mm]) }}
+  dsub = extrude(dsub_plan, 12.5 mm)
+  sketch shell_plan on xz(-114.5 mm) {{ shell = rect(25.3 mm, 8.4 mm, center: [{DX:g} mm, {DZ:g} mm], corner: 2 mm) }}
+  shell = extrude(shell_plan, 6 mm)
+  // rough: driver module on sockets with heat sink, 28 mm
+  sketch driver_plan on xy(10.1 mm) {{ driver = rect(15.7 mm, 17.8 mm, center: [107.85 mm, 88 mm]) }}
+  driver = extrude(driver_plan, 28 mm)
+}}
+'''
+T['stecker_hinten']=T['stecker_hinten'].replace('-146.6 mm','-159.5 mm').replace('-183.8 mm','-196.7 mm').replace('[46.9 mm, 16.4 mm]',f'[{DX:g} mm, {DZ:g} mm]')
 json=None
 for k,v in T.items(): open(f'{B}/{k}.txt','w').write(v)
 print(len(T))

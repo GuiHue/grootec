@@ -3,17 +3,9 @@ part "Deckel des Platinenkastens" {
   material "PETG"
   color "#55626e"
   made by print(walls: 4, infill: 100)
-  // Closes the box from above and the wire room from behind. Two M3, then it lifts off
-  let cx = 73 mm
-  sketch top_plan on xy(38.6 mm) { top = rect(98 mm, 62.7 mm, center: [cx, 64.35 mm]) }
-  top = extrude(top_plan, 2 mm)
-  sketch front_plan on xz(-34.5 mm) { front = rect(96 mm, 25.2 mm, center: [cx, 51.2 mm]) }
-  front = extrude(front_plan, 1.5 mm)
-  // Rib inside the rear wall keeps the lid in place
-  sketch rib_plan on xy(36.6 mm) { rib = rect(92 mm, 1.5 mm, center: [cx, 93.4 mm]) }
-  rib = extrude(rib_plan, 2 mm)
-  sketch hole_plan on xz(-33 mm) { holes = circle(d: 3.4 mm, center: [30.5 mm, 59.5 mm]) + circle(d: 3.4 mm, center: [115.5 mm, 59.5 mm]) }
-  holes = cut(hole_plan, depth: 2 mm)
-  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
-  frame print_bed = place(origin: [cx, 33 mm, 50 mm], z: [0, -1, 0], x: [1, 0, 0])
+  // Closes board and wire room. Follows the rear cover, so there is 30 mm of air above the front terminals. Two M3, then it lifts off
+  sketch lid_plan on yz(24 mm) { lid = polygon([[33 mm, 63.8 mm], [34.5 mm, 63.8 mm], [34.5 mm, 55 mm], [43.5 mm, 48 mm], [50 mm, 46.6 mm], [78 mm, 40.6 mm], [112.6 mm, 40.6 mm], [112.6 mm, 36.6 mm], [111.2 mm, 36.6 mm], [111.2 mm, 38.6 mm], [77.8 mm, 38.6 mm], [49.6 mm, 44.64 mm], [42.8 mm, 46.1 mm], [33 mm, 53.7 mm]]) }
+  lid = extrude(lid_plan, 98 mm)
+  sketch hole_plan on xz(-32 mm) { holes = circle(d: 3.4 mm, center: [30.5 mm, 59.5 mm]) + circle(d: 3.4 mm, center: [115.5 mm, 59.5 mm]) }
+  holes = cut(hole_plan, depth: 3 mm)
 }

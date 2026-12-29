@@ -18,10 +18,16 @@ part "Rückhaube links, gedruckt" {
   // Only for the blow-off: slots for the elbows
   sketch el_0_s on xy(110 mm) { r = polygon([[-325.75 mm, 10 mm], [-315.25 mm, 10 mm], [-315.25 mm, 34 mm], [-325.75 mm, 34 mm]]) }
   el_0 = cut(el_0_s, depth: 40 mm)
+  sketch el_0_skin_s on yz(-325.75 mm) { p = polygon([[20.6 mm, 98 mm], [30 mm, 92 mm], [34 mm, 84.4 mm], [33.47 mm, 84.12 mm], [29.55 mm, 91.58 mm], [20.28 mm, 97.49 mm]]) }
+  el_0_skin = extrude(el_0_skin_s, 10.50 mm)
   sketch el_1_s on xy(110 mm) { r = polygon([[-252.75 mm, 10 mm], [-242.25 mm, 10 mm], [-242.25 mm, 34 mm], [-252.75 mm, 34 mm]]) }
   el_1 = cut(el_1_s, depth: 40 mm)
+  sketch el_1_skin_s on yz(-252.75 mm) { p = polygon([[20.6 mm, 98 mm], [30 mm, 92 mm], [34 mm, 84.4 mm], [33.47 mm, 84.12 mm], [29.55 mm, 91.58 mm], [20.28 mm, 97.49 mm]]) }
+  el_1_skin = extrude(el_1_skin_s, 10.50 mm)
   sketch el_2_s on xy(110 mm) { r = polygon([[-195.75 mm, 10 mm], [-185.25 mm, 10 mm], [-185.25 mm, 34 mm], [-195.75 mm, 34 mm]]) }
   el_2 = cut(el_2_s, depth: 40 mm)
+  sketch el_2_skin_s on yz(-195.75 mm) { p = polygon([[20.6 mm, 98 mm], [30 mm, 92 mm], [34 mm, 84.4 mm], [33.47 mm, 84.12 mm], [29.55 mm, 91.58 mm], [20.28 mm, 97.49 mm]]) }
+  el_2_skin = extrude(el_2_skin_s, 10.50 mm)
   s0_0 = cut(along: [[-350.50 mm, 39.88 mm, 75.37 mm], [-350.50 mm, 35.00 mm, 72.80 mm]], d: 3.4 mm)
   s0_1 = cut(along: [[-350.50 mm, 101.35 mm, 25.84 mm], [-350.50 mm, 95.00 mm, 25.40 mm]], d: 3.4 mm)
   s1_0 = cut(along: [[-171.60 mm, 39.88 mm, 75.37 mm], [-171.60 mm, 35.00 mm, 72.80 mm]], d: 3.4 mm)

@@ -4,9 +4,9 @@ part "Kabel zum Schaltschrank, D-Sub 15, hinten" {
   color "#8b949c"
   bought
   // rough: hood 40 x 15 x 45, cable 8, measure the bought one
-  sketch hood_plan on xz(-146.6 mm) { hood = rect(40 mm, 15 mm, center: [46.9 mm, 16.4 mm], corner: 2 mm) }
+  sketch hood_plan on xz(-159.5 mm) { hood = rect(40 mm, 15 mm, center: [46.9 mm, 16.4 mm], corner: 2 mm) }
   hood = extrude(hood_plan, 45 mm)
-  sketch cable_plan on xz(-183.8 mm) { cable = circle(d: 8 mm, center: [46.9 mm, 16.4 mm]) }
+  sketch cable_plan on xz(-196.7 mm) { cable = circle(d: 8 mm, center: [46.9 mm, 16.4 mm]) }
   cable = extrude(cable_plan, 37.2 mm)
   frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
 }

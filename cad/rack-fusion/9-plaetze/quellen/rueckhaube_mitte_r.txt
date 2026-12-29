@@ -26,11 +26,15 @@ part "Rückhaube Mitte rechts, gedruckt" {
   // Only for the blow-off: slots for the elbows
   sketch el_2_s on xy(110 mm) { r = polygon([[39.25 mm, 10 mm], [49.75 mm, 10 mm], [49.75 mm, 34 mm], [39.25 mm, 34 mm]]) }
   el_2 = cut(el_2_s, depth: 40 mm)
+  sketch el_2_skin_s on yz(39.25 mm) { p = polygon([[20.6 mm, 98 mm], [30 mm, 92 mm], [34 mm, 84.4 mm], [33.47 mm, 84.12 mm], [29.55 mm, 91.58 mm], [20.28 mm, 97.49 mm]]) }
+  el_2_skin = extrude(el_2_skin_s, 10.50 mm)
   sketch el_3_s on xy(110 mm) { r = polygon([[96.25 mm, 10 mm], [106.75 mm, 10 mm], [106.75 mm, 34 mm], [96.25 mm, 34 mm]]) }
   el_3 = cut(el_3_s, depth: 40 mm)
-  // The plug to the cabinet: slot open to the table, so the cover lifts off over the plug
-  sketch plug_way_s on xy(26.4 mm) { r = polygon([[24.4 mm, 94 mm], [69.4 mm, 94 mm], [69.4 mm, 104 mm], [24.4 mm, 104 mm]]) }
-  plug_way = cut(plug_way_s, depth: 26.4 mm)
+  sketch el_3_skin_s on yz(96.25 mm) { p = polygon([[20.6 mm, 98 mm], [30 mm, 92 mm], [34 mm, 84.4 mm], [33.47 mm, 84.12 mm], [29.55 mm, 91.58 mm], [20.28 mm, 97.49 mm]]) }
+  el_3_skin = extrude(el_3_skin_s, 10.50 mm)
+  // The board box stands out here, 10 mm behind the cover. Its lid ends under this edge
+  sketch box_way_s on xy(42.8 mm) { r = polygon([[23.4 mm, 92 mm], [122.9 mm, 92 mm], [122.9 mm, 104 mm], [23.4 mm, 104 mm]]) }
+  box_way = cut(box_way_s, depth: 42.8 mm)
   s1_0 = cut(along: [[159.60 mm, 39.88 mm, 75.37 mm], [159.60 mm, 35.00 mm, 72.80 mm]], d: 3.4 mm)
   s1_1 = cut(along: [[159.60 mm, 101.35 mm, 25.84 mm], [159.60 mm, 95.00 mm, 25.40 mm]], d: 3.4 mm)
   frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
