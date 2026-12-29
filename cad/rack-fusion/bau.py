@@ -223,7 +223,7 @@ def lauf(P,g,limit=50,only=None):
 GRP={'Haube (dreht)':'arm arm_links arm_rechts blech_ buerste_ dachbuerste leiste_ endwand_ klemmplatte welle distanz_ schaltschraube verschlussblock',
  'Messsensor':'gabel gabelplatte gabelkappe gabelstecker','Werkzeugplätze':'aufnahme aufnahme_9 tpu_ring schraube_m6 sensor_m8 madenschraube led5',
  'Beispielwerkzeuge':'nbt30','Antrieb':'motorhalter lagerplatte riemenkasten riemen_ nema17 achse_m5 zwischenrad ritzel',
- 'Elektronik und Kabel':'kanal kanal_ platinen platinen_ platinendeckel platinenkasten platine_ stecker_','Blasluft':'blasduese_ winkel verteilerblock luftschlaeuche'}
+ 'Elektronik und Kabel':'kanal kanal_ platinen platinen_ platinendeckel platinenkasten platine_ stecker_','Blasluft (Option)':'blasduese_ winkel verteilerblock luftschlaeuche'}
 def grp(k):
     for g,l in GRP.items():
         for x in l.split():

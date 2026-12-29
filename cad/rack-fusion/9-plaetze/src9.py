@@ -296,7 +296,7 @@ part "Rack-Platine, 9 Plätze, liegend" {{
   // rough: outline and terminals of the 9 place board, parts on top
   sketch board_plan on xy(8.5 mm) {{ board = rect({PCB['w']} mm, {PCB['d']} mm, center: [{BX+PCB['w']/2:g} mm, {BY+PCB['d']/2:g} mm], corner: 1 mm) - {' - '.join(f'circle(d: 3.2 mm, center: [{a:g} mm, {b:g} mm])' for a,b in HO)} }}
   board = extrude(board_plan, 1.6 mm)
-  sketch term_plan on xy(10.1 mm) {{ rows = rect(86 mm, 7.3 mm, center: [73 mm, 50.2 mm]) + rect(78.8 mm, 7.3 mm, center: [78.1 mm, 66.2 mm]) }}
+  sketch term_plan on xy(10.1 mm) {{ rows = rect(90.2 mm, 7.3 mm, center: [73 mm, 50.2 mm]) + rect(85 mm, 7.3 mm, center: [75.4 mm, 66.2 mm]) }}
   terminals = extrude(term_plan, 8.6 mm)
   sketch dsub_plan on xy(10.1 mm) {{ body = rect(39.2 mm, 15 mm, center: [{DX:g} mm, {BY+PCB['d']-7.5:g} mm]) }}
   dsub = extrude(dsub_plan, 12.5 mm)
