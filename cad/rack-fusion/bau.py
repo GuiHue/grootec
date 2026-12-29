@@ -20,7 +20,7 @@ class Bau:
     def part(s,key):
         p=[q for q in s.data['parts'] if q['key']==key][0]; t0=time.time(); tl=s.des.timeline; a=tl.markerPosition
         s.params(p['params'])
-        occ=s.root.occurrences.addNewComponent(C.Matrix3D.create()); s.c=occ.component; s.c.name=p['name']
+        occ=(getattr(s,'parent',None) or s.root).occurrences.addNewComponent(getattr(s,'M',None) or C.Matrix3D.create()); occ.isGroundToParent=True; s.c=occ.component; s.c.name=p['name']
         s.c.attributes.add('rack','key',key); s.pl={}
         for st in p['steps']:
             s.n=st['name']
@@ -59,7 +59,7 @@ class Bau:
             if inn(st['shape'],q): col.add(pr)
         if not col.count: raise RuntimeError('no profile')
         n=sk.xDirection.crossProduct(sk.yDirection); d=DIR[pl]; return col,(n.x*d[0]+n.y*d[1]+n.z*d[2])>0
-    def inside(s,pr,sk): return pr.face.pointOnFace
+    def inside(s,pr,sk): return sk.sketchToModelSpace(pr.face.pointOnFace)
     def coord(s,p,uv,vals):
         """ties a point to the origin with a dimension or a constraint"""
         if not s.ok: return
@@ -99,8 +99,11 @@ class Bau:
                     else: s.setx(D.addOffsetDimension(l0,s.org,m),e)
                 except Exception as x: s.warn.append(f'{s.c.name}.{s.n} rect: {str(x)[:60]}')
             if q[4]:
+                f0=None
                 for i in range(4):
                     a,b=L[i],L[(i+1)%4]; f=cu.sketchArcs.addFillet(a,a.endSketchPoint.geometry,b,b.startSketchPoint.geometry,q[4][0]/10)
+                    if f0: g.addEqual(f0,f)
+                    else: f0=f; m=f.centerSketchPoint.geometry; s.setx(D.addRadialDimension(f,C.Point3D.create(m.x+.01,m.y+.02,0)),q[4])
         elif k=='polygon':
             pts=q[1]; L=[]; A=cu.sketchLines
             for i in range(len(pts)):
@@ -123,21 +126,27 @@ class Bau:
             s.setx(sk.sketchDimensions.addRadialDimension(A1,q1[1]),[q[3][0],'('+q[3][1]+') / 2']); s.coord(A1.centerSketchPoint,None,q[1]); s.coord(A2.centerSketchPoint,None,q[2])
     # ---- features
     def oper(s,cut): return OPS.CutFeatureOperation if cut else OPS.JoinFeatureOperation if s.c.bRepBodies.count else OPS.NewBodyFeatureOperation
+    def ok_(s,f):
+        f.name=s.n
+        if f.healthState: s.warn.append(f'{s.n}: {f.errorOrWarningMessage[:60]}')
     def bodies(s): return [b for b in s.c.bRepBodies]
     def do_ext(s,st):
         col,pos=s.sketch(st); cut=st['op']=='cut'; E=s.c.features.extrudeFeatures; i=E.createInput(col,s.oper(cut)); D=F.ExtentDirections
-        if st['h'] is None and st.get('both'): i.setAllExtent(D.SymmetricExtentDirection)
+        if st['h'] is None:  # through everything: a length well beyond the part, a real through-all fails in moved components
+            _,_,q=s.check(s.c); a={'xy':2,'xz':1,'yz':0}[st['plane']]; o=st['off'][0]*(-1 if a==1 else 1)
+            L=math.ceil((max(abs(q[a]-o),abs(q[a+3]-o))+5)/10)*10
+        if st['h'] is None and st.get('both'): i.setSymmetricExtent(VS(f'{2*L} mm'),True)
         else:
             d=D.PositiveExtentDirection if (st['dir']>0)==pos else D.NegativeExtentDirection
-            x=F.ThroughAllExtentDefinition.create() if st['h'] is None else F.DistanceExtentDefinition.create(VS(st['h'][1]))
+            x=F.DistanceExtentDefinition.create(VS(f'{L} mm' if st['h'] is None else st['h'][1]))
             if st.get('taper'): i.setOneSideExtent(x,d,VS(f"{st['taper']} deg"))
             else: i.setOneSideExtent(x,d)
         if s.c.bRepBodies.count: i.participantBodies=s.bodies()
-        E.add(i).name=s.n
+        s.ok_(E.add(i))
     def do_rev(s,st):
         col,_=s.sketch(st); R=s.c.features.revolveFeatures; i=R.createInput(col,s.c.zConstructionAxis,s.oper(st['op']=='revcut')); i.setAngleExtent(False,VS('360 deg'))
         if s.c.bRepBodies.count: i.participantBodies=s.bodies()
-        R.add(i).name=s.n
+        s.ok_(R.add(i))
     def do_pipe(s,st):
         sk=s.c.sketches.add(s.c.xYConstructionPlane); sk.name=s.n+' Pfad'; Q=[[x[0] for x in p] for p in st['pts']]; cv=sk.sketchCurves
         M=lambda p:sk.modelToSketchSpace(pt(p)); segs=[]; cur=Q[0]; last=None
@@ -154,23 +163,23 @@ class Bau:
             else: ln=cv.sketchLines.addByTwoPoints(last or M(cur),M(Q[i])); segs.append(ln); last=ln.endSketchPoint; cur=Q[i]
         for g in segs: g.isFixed=True
         cc=C.ObjectCollection.create(); [cc.add(g) for g in segs]
-        path=F.Path.create(cc if len(segs)>1 else segs[0],F.ChainedCurveOptions.noChainedCurves)
+        path=s.c.features.createPath(cc if len(segs)>1 else segs[0],False)
         many=len(st['pts'])>2; op=OPS.NewBodyFeatureOperation if many else s.oper(st['cut'])
         i=s.c.features.pipeFeatures.createInput(path,op); i.sectionSize=VS(st['d'][1])
         if s.c.bRepBodies.count and op!=OPS.NewBodyFeatureOperation:
             try: i.participantBodies=s.bodies()
             except Exception as e: s.warn.append(f'pipe bodies: {e}')
-        s.c.features.pipeFeatures.add(i).name=s.n
+        s.ok_(s.c.features.pipeFeatures.add(i))
     def do_edge(s,st):
         sel=st['sel']; col=C.ObjectCollection.create(); ed=[e for b in s.c.bRepBodies for e in b.edges]
         def smp(e):
             _,a,b=e.evaluator.getParameterExtents(); return [e.evaluator.getPointAtParameter(a+(b-a)*k/8)[1] for k in range(9)]
         if sel[0]=='v':
-            t=pt((26.5 if sel=='v+' else -26.5,29,3)); col.add(min(ed,key=lambda e:min(p.distanceTo(t) for p in smp(e))))
+            q=2.65 if sel=='v+' else -2.65; ev=[e for e in ed if e.startVertex and all(abs(p.x-q)<1e-4 and abs(p.y-2.9)<1e-4 for p in (e.startVertex.geometry,e.endVertex.geometry))]; [col.add(e) for e in ev]
         elif sel.startswith('front'):
             z=0 if sel[-1]=='0' else .68
             for e in ed:
-                if all(abs(p.z-z)<1e-5 and abs(p.y+1.5)<1e-4 for p in smp(e)): col.add(e)
+                if e.startVertex and all(abs(p.z-z)<1e-4 and abs(p.y+1.5)<1e-4 for p in (e.startVertex.geometry,e.endVertex.geometry)): col.add(e)
         else:
             top=max(p.z for e in ed for p in smp(e)); c=[e for e in ed if all(abs(p.z-top)<1e-5 for p in smp(e))]; col.add(max(c,key=lambda e:e.length))
         if st['op']=='fillet':
@@ -194,3 +203,70 @@ def inn(q,p):
         (x1,y1),(x2,y2)=P[i-1],P[i]
         if (y1>y)!=(y2>y) and x<(x2-x1)*(y-y1)/(y2-y1)+x1: r=not r
     return r
+
+import json,time,os
+def lauf(P,g,limit=50,only=None):
+    b=g['Bau'](P); ref=[v for v in json.load(open(P+'/ref.json'))['parts'].values()]; t0=time.time()
+    have={o.component.attributes.itemByName('rack','key').value for o in b.root.occurrences if o.component.attributes.itemByName('rack','key')}
+    for p in b.data['parts']:
+        k=p['key']
+        if k in have or (only and k not in only): continue
+        if time.time()-t0>limit: print('REST'); break
+        w=len(b.warn)
+        try: n,v,bb,t=b.part(k)
+        except Exception as e: print('FEHLER',k,str(e)[:200]); b.root.occurrences.item(b.root.occurrences.count-1).deleteMe(); continue
+        c=[r for r in ref if r['name'].startswith(p['name'][:14]) or p['name'].startswith(r['name'][:14])] or ref
+        r=min(c,key=lambda r:abs(r['vol']-v)+sum(abs(x-y) for x,y in zip(r['bb'],bb)))
+        dv=abs(r['vol']-v)/r['vol']; db=max(abs(x-y) for x,y in zip(r['bb'],bb))
+        print('ok ' if dv<.002 and db<.3 else 'ABW',k,'Koerper',n,v,r['vol'],bb if db>=.3 else '',r['bb'] if db>=.3 else '',t,'s',b.warn[w:])
+
+GRP={'Haube (dreht)':'arm arm_links arm_rechts blech_ buerste_ dachbuerste leiste_ endwand_ klemmplatte welle distanz_ schaltschraube',
+ 'Werkzeugplätze':'aufnahme tpu_ring schraube_m6 sensor_m8 madenschraube led5',
+ 'Beispielwerkzeuge':'nbt30','Antrieb':'motorhalter lagerplatte riemenkasten riemen_ nema17 achse_m5 zwischenrad ritzel',
+ 'Elektronik und Kabel':'kanal kanal_ platinen platinen_ platinendeckel platinenkasten platine_ stecker_','Blasluft':'blasduese_ winkel verteilerblock luftschlaeuche'}
+def grp(k):
+    for g,l in GRP.items():
+        for x in l.split():
+            if k==x or (x.endswith('_') and k.startswith(x)): return g
+    return 'Gestell'
+def mat(m):
+    x=C.Vector3D.create(m[0][0],m[1][0],m[2][0]); y=C.Vector3D.create(m[0][1],m[1][1],m[2][1]); x.normalize(); z=x.crossProduct(y); z.normalize(); y=z.crossProduct(x); y.normalize()
+    M=C.Matrix3D.create(); M.setWithCoordinateSystem(C.Point3D.create(m[0][3]/10,m[1][3]/10,m[2][3]/10),x,y,z); return M
+def places(P,data):
+    ref=json.load(open(P+'/ref.json')); names={}; out={}
+    for p in data['parts']: names.setdefault(p['name'],p['key'])
+    for k,m in ref['inst']:
+        n,bb=k.split('|'); key=names.get(n)
+        if n.startswith('Blasd'): key='blasduese_l' if round(m[0][3],1) in(-38.5,115.5) else 'blasduese_r'
+        elif n.startswith('Gummi'): key='gummi_zu' if bb.startswith('-2.4') else 'gummi_offen'
+        out.setdefault(key,[]).append(m)
+    return out
+def bauen(P,g,limit=50,only=None):
+    b=g['Bau'](P); refs=list(json.load(open(P+'/ref.json'))['parts'].values()); pl=places(P,b.data); t0=time.time(); r=b.root
+    G={o.component.name:o for o in r.occurrences}
+    for n in ['Gestell']+list(GRP):
+        if n not in G: o=r.occurrences.addNewComponent(C.Matrix3D.create()); o.component.name=n; o.isGroundToParent=(n!='Haube (dreht)'); G[n]=o
+    have={o.component.attributes.itemByName('rack','key').value for o in r.allOccurrences if o.component.attributes.itemByName('rack','key')}
+    b.params(b.data['global'])
+    base=[a for l in b.app.materialLibraries for a in l.appearances if a.name=='Kunststoff - matt (Blau)'][0]
+    for p in b.data['parts']:
+        k=p['key']
+        if k in have or (only and k not in only): continue
+        if time.time()-t0>limit: print('REST'); return
+        ms=pl[k]; gc=G[grp(k)].component
+        if k=='sensor_m8': ms=sorted(ms,key=lambda m:min(abs(m[0][3]-(-269.5+77*i)) for i in range(8))>.01)
+        w=len(b.warn); b.parent=gc; b.M=mat(ms[0]); n,v,bb,t=b.part(k)
+        c=p['color']; a=b.des.appearances.itemByName('Rack '+c)
+        if not a:
+            a=b.des.appearances.addByCopy(base,'Rack '+c)
+            for i in range(a.appearanceProperties.count):
+                q=a.appearanceProperties.item(i)
+                if q.objectType.endswith('ColorProperty') and not q.isReadOnly: q.value=C.Color.create(int(c[1:3],16),int(c[3:5],16),int(c[5:7],16),255); break
+        for x in b.c.bRepBodies: x.appearance=a
+        for m in ms[1:]:
+            tg=G['Gestell'].component if k=='sensor_m8' and min(abs(m[0][3]-(-269.5+77*i)) for i in range(8))>.01 else gc
+            o=tg.occurrences.addExistingComponent(b.c,mat(m)); o.isGroundToParent=True
+        x=min([q for q in refs if q['name'][:5]==p['name'][:5]] or refs,key=lambda q:abs(q['vol']-v)+sum(abs(x-y) for x,y in zip(q['bb'],bb)))
+        dv=abs(x['vol']-v)/x['vol']; db=max(abs(x-y) for x,y in zip(x['bb'],bb)); e=[q for q in b.warn[w:] if 'OVER_CON' not in q]
+        print('ok' if dv<.003 and db<.3 else 'ABW',k,n,v,x['vol'],round(db,2),len(ms),t,e)
+    print('ALLE')
