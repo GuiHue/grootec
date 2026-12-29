@@ -1,0 +1,14 @@
+partdown 3
+part "Spindel 110 mm (Hüllkörper)" {
+  material "304 stainless"
+  color "#6f7d8a"
+  bought
+  // From Guido, 25 Dec 2026: 12 mm of 92, then 100 mm of 110. The clamp above is no obstacle
+  param nose_d = 92 mm in 60..110 mm "Nase Durchmesser"
+  param nose_l = 12 mm in 1..40 mm "Nase Höhe"
+  sketch n on xy { nose = circle(d: nose_d) - circle(d: 32.5 mm) }
+  nose = extrude(n, nose_l)
+  sketch s on xy(nose_l) { outline = circle(d: 110 mm) - circle(d: 32.5 mm) }
+  body = extrude(s, 100 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

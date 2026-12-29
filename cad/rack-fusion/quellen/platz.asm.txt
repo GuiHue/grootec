@@ -1,0 +1,14 @@
+partdown 3
+assembly "Werkzeugplatz" {
+  use fork = part("aufnahme.part")
+  use rings = part("tpu_ring.part", copies: 2)
+  use screws = part("schraube_m6.part", copies: 2)
+  use sensor = part("sensor_m8.part")
+  use grub = part("madenschraube.part")
+  use led = part("led5.part")
+  joint j1 = fixed(fork.float_seats, rings.seat, same_way: true)
+  joint j2 = fixed(fork.float_seats, screws.seat, same_way: true)
+  joint j3 = fixed(fork.sensor_seat, sensor.seat, same_way: true)
+  joint j5 = fixed(fork.grub_seat, grub.seat, same_way: true)
+  joint j4 = fixed(fork.led_seat, led.seat, same_way: true)
+}

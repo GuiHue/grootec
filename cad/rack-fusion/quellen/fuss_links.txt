@@ -1,0 +1,51 @@
+partdown 3
+part "Fuß ganz links" {
+  material "PETG"
+  color "#3f4a54"
+  made by print(walls: 6, infill: 50)
+  or made by machine, material "POM-C" (density: 1410 kg/m3, modulus: 2.8 GPa, yield: 65 MPa)
+  param depth = 78 mm in 70..82 mm "Tiefe"
+  param slot_y = 34 mm in 28..44 mm "Abstand Tischschraube zum Profil"
+  param hole_x = -4.75 mm in -4.9..4.9 mm "Tischschraube neben der Fußmitte"
+  // Profile side with two gussets, base below
+  sketch wall_plan on xy { outline = rect(40 mm, depth, center: [0, depth / 2], corner: 2 mm) }
+  base = extrude(wall_plan, 10 mm)
+  sketch back_plan on xy { outline = rect(40 mm, 12 mm, center: [0, 6 mm]) }
+  back = extrude(back_plan, 74 mm)
+  // Gussets carry the sheet over the whole back
+  sketch gusset_r_s on yz(14 mm) { tri = polygon([[0.00 mm, 0.00 mm], [77.50 mm, 0.00 mm], [77.50 mm, 1.50 mm], [76.02 mm, 43.72 mm], [28.62 mm, 52.11 mm], [17.10 mm, 74.00 mm], [0.00 mm, 74.00 mm]]) }
+  gusset_r = extrude(gusset_r_s, 6 mm)
+  sketch gusset_l_s on yz(-20 mm) { tri = polygon([[0.00 mm, 0.00 mm], [77.50 mm, 0.00 mm], [77.50 mm, 1.50 mm], [76.02 mm, 43.72 mm], [28.62 mm, 52.11 mm], [17.10 mm, 74.00 mm], [0.00 mm, 74.00 mm]]) }
+  gusset_l = extrude(gusset_l_s, 6 mm)
+  // Ears carry the cover's shaft
+  let shaft_y = -8.5 mm
+  let shaft_z = 114 mm
+  // One sealed ball bearing 6801-2RS per foot, pressed in from outside against a 1.8 mm shoulder
+  sketch ear_plan on yz(-20 mm) { ear = circle(r: 13.5 mm, center: [shaft_y, shaft_z]) + polygon([[1.00 mm, 40.00 mm], [16.00 mm, 40.00 mm], [16.00 mm, 84.00 mm], [2.50 mm, 121.50 mm], [-18.50 mm, 104.50 mm], [-8.50 mm, 100.80 mm], [1.00 mm, 100.80 mm]]) }
+  ear = extrude(ear_plan, 7 mm)
+  sketch pocket_plan on yz(-14.8 mm) { pocket = circle(d: 21.05 mm, center: [shaft_y, shaft_z]) }
+  pocket = cut(pocket_plan, depth: 5.2 mm)
+  // Way for the 4 mm hoses of the optional blow-off
+  sketch air_plan on yz(25 mm) { air = rect(8.8 mm, 5 mm, center: [9.1 mm, 78 mm], corner: 1 mm) }
+  air_way = cut(air_plan)
+  sketch bore_plan on yz(25 mm) { bore = circle(d: 17 mm, center: [shaft_y, shaft_z]) }
+  shaft_bore = cut(bore_plan)
+  // M8 into the two rear grooves
+  profile_holes = hole(back.back, at: [[0, 20 mm], [0, 60 mm]], d: 8.4 mm)
+  // Tunnel for the cables behind the profile, between the two M8 screws
+  sketch tunnel_plan on yz(25 mm) { tunnel = rect(9.8 mm, 21 mm, center: [4.9 mm, 40 mm], corner: 0.4 mm) }
+  tunnel = cut(tunnel_plan)
+  // Wires of place 2 come down here. No ear on this side, the next foot carries the shaft 16 mm further on
+  sketch drop_plan on xz { drop = rect(15 mm, 23 mm, center: [13.5 mm, 59.5 mm]) }
+  drop = cut(drop_plan, depth: 9.4 mm)
+  sketch inlet_plan on xz { inlet = rect(7.4 mm, 11 mm, center: [13.5 mm, 75.5 mm]) }
+  inlet = cut(inlet_plan, depth: 4.6 mm)
+  // M6 into the table, slotted 8 mm to square the rack. 4.75 mm off the middle, so the 50 mm grid still fits
+  sketch slot_plan on base.bottom { s = slot(from: [hole_x, -slot_y + 4 mm], to: [hole_x, -slot_y - 4 mm], width: 6.6 mm) }
+  table_slot = cut(slot_plan)
+  frame seat = place(origin: [0, 0, 40 mm], z: [0, -1, 0], x: [1, 0, 0])
+  frame print_bed = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+  frame bearing = place(origin: [-19.9 mm, shaft_y, shaft_z], z: [1, 0, 0], x: [0, 1, 0])
+  frame bolts = axis(profile_holes, at: back.back)
+  frame table_bolt = place(origin: [hole_x, slot_y, 10 mm], z: [0, 0, 1], x: [1, 0, 0])
+}

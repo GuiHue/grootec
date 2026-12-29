@@ -1,0 +1,12 @@
+partdown 3
+part "Blech hinten 2, 1 mm" {
+  material "Aluminium AlMg3" (density: 2660 kg/m3)
+  color "#c9d3da"
+  made by machine then grind
+  // Flat, 199.4 x 47.4 mm
+  sketch sheet_s on yz(-229.40 mm) { p = polygon([[-37.62 mm, 57.42 mm], [-23.71 mm, 12.10 mm], [-24.67 mm, 11.81 mm], [-38.57 mm, 57.13 mm]]) }
+  sheet = extrude(sheet_s, 199.40 mm)
+  b0 = cut(along: [[-226.00 mm, -29.24 mm, 33.53 mm], [-226.00 mm, -31.72 mm, 32.76 mm]], d: 3.4 mm)
+  b9 = cut(along: [[-36.00 mm, -34.96 mm, 52.17 mm], [-36.00 mm, -37.45 mm, 51.40 mm]], d: 3.4 mm)
+  frame hub = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

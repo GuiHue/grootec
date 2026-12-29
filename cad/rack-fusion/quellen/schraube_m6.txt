@@ -1,0 +1,20 @@
+partdown 3
+part "Hülse 10x6,4x6,5 mit Scheiben und M6x20" {
+  material "304 stainless"
+  color "#9aa1a8"
+  bought
+  sketch s on xy { outline = circle(d: 9.9 mm) }
+  sleeve = extrude(s, 8.1 mm)
+  // why: spreads the clamping force on the lips of the slot
+  sketch b on xy { outline = circle(d: 12 mm) }
+  base_washer = extrude(b, 1.6 mm)
+  sketch w on sleeve.top { outline = circle(d: 18 mm) }
+  washer = extrude(w, 1.6 mm)
+  sketch h on washer.top { outline = circle(d: 10.5 mm) }
+  head = extrude(h, 3.3 mm)
+  soft = fillet(edges(head.top, head.sides), 1.5 mm)
+  hex = hole(head.top, at: [0, 0], d: 4.4 mm, depth: 2 mm)
+  sketch t on xy { outline = circle(d: 5.9 mm) }
+  shank = extrude(t, 10.3 mm, down: true)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+}

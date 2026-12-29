@@ -1,0 +1,20 @@
+partdown 3
+part "Blech Dach 1 mm" {
+  material "Aluminium AlMg3" (density: 2660 kg/m3)
+  color "#c9d3da"
+  made by machine then grind
+  // Flat, 591.4 x 55.5 mm, notch for the belt housing
+  sketch sheet_s on yz(-295.70 mm) { p = polygon([[-96.65 mm, 60.00 mm], [-41.11 mm, 60.00 mm], [-41.11 mm, 59.00 mm], [-96.65 mm, 59.00 mm]]) }
+  sheet = extrude(sheet_s, 591.40 mm)
+  sketch notch_s on xy(65 mm) { n = polygon([[-30 mm, -46.2 mm], [12.5 mm, -46.2 mm], [12.5 mm, -30 mm], [-30 mm, -30 mm]]) }
+  notch = cut(notch_s, depth: 10 mm)
+  r0_0 = cut(along: [[-233.00 mm, -78.00 mm, 61.00 mm], [-233.00 mm, -78.00 mm, 58.40 mm]], d: 3.4 mm)
+  r0_1 = cut(along: [[-233.00 mm, -63.00 mm, 61.00 mm], [-233.00 mm, -63.00 mm, 58.40 mm]], d: 3.4 mm)
+  r1_0 = cut(along: [[15.00 mm, -78.00 mm, 61.00 mm], [15.00 mm, -78.00 mm, 58.40 mm]], d: 3.4 mm)
+  r1_1 = cut(along: [[15.00 mm, -63.00 mm, 61.00 mm], [15.00 mm, -63.00 mm, 58.40 mm]], d: 3.4 mm)
+  r2_0 = cut(along: [[233.00 mm, -78.00 mm, 61.00 mm], [233.00 mm, -78.00 mm, 58.40 mm]], d: 3.4 mm)
+  r2_1 = cut(along: [[233.00 mm, -63.00 mm, 61.00 mm], [233.00 mm, -63.00 mm, 58.40 mm]], d: 3.4 mm)
+  e0 = cut(along: [[-290.90 mm, -70.50 mm, 61.00 mm], [-290.90 mm, -70.50 mm, 58.40 mm]], d: 3.4 mm)
+  e1 = cut(along: [[290.90 mm, -70.50 mm, 61.00 mm], [290.90 mm, -70.50 mm, 58.40 mm]], d: 3.4 mm)
+  frame hub = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

@@ -1,0 +1,12 @@
+partdown 3
+part "Klemmplatte" {
+  material "EN AW-6060 T66" (density: 2700 kg/m3, modulus: 69 GPa, yield: 150 MPa)
+  color "#c3c8cd"
+  made by machine then grind
+  // Two equal pieces from 15x5 mm aluminium flat bar, 26 mm long. Lies on the shaft's flat, two countersunk M3x12 pull it up
+  // why: 1 mm gap to the arm, so a flat between 0.5 and 1.5 mm deep still clamps
+  sketch plate_plan on xy(-10 mm) { plate = rect(15 mm, 26 mm) }
+  plate = extrude(plate_plan, 5 mm)
+  screws = hole(plate.bottom, at: [[0, -9.3 mm, -10 mm], [0, 9.3 mm, -10 mm]], d: 3.4 mm, countersink_d: 6.2 mm)
+  frame hub = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

@@ -1,0 +1,12 @@
+partdown 3
+part "Madenschraube M3x6" {
+  material "304 stainless"
+  color "#9aa1a8"
+  bought
+  sketch s on xy { outline = circle(d: 2.9 mm) }
+  body = extrude(s, 6 mm)
+  // Hex socket for a 1.5 mm key
+  sketch k on xy(6 mm) { key = circle(d: 1.7 mm) }
+  socket = cut(k, depth: 2 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

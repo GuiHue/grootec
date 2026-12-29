@@ -1,0 +1,16 @@
+partdown 3
+part "M5x40 mit 2 Kugellagern 695 und Mutter" {
+  material "1018 steel"
+  color "#9aa1a8"
+  bought
+  // x as in the rack. Spacer between bearing and right plate: washers or a printed sleeve
+  sketch head_plan on yz(-25 mm) { head = circle(d: 8.5 mm) }
+  head = extrude(head_plan, 5 mm)
+  sketch shank_plan on yz(-20 mm) { shank = circle(d: 4.9 mm) }
+  shank = extrude(shank_plan, 28.4 mm)
+  sketch bearing_plan on yz(-13.4 mm) { bearing = circle(d: 12.9 mm) }
+  bearings = extrude(bearing_plan, 8 mm)
+  sketch ring_plan on yz(-15 mm) { ring = circle(d: 8 mm) }
+  ring = extrude(ring_plan, 2 mm)
+  frame seat = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

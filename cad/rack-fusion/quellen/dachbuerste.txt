@@ -1,0 +1,10 @@
+partdown 3
+part "Bürste zum Riemenkasten" {
+  material "Nylon-Borsten" (density: 600 kg/m3)
+  color "#2b3036"
+  bought
+  // Soft bristles, they bend over the housing while the cover turns
+  sketch h on yz(11 mm) { strip = polygon([[-49 mm, 52 mm], [-49 mm, 57.5 mm], [-43.6 mm, 57.5 mm], [-43.6 mm, 52 mm]]) + polygon([[-43.6 mm, 54 mm], [-43.6 mm, 55.5 mm], [-15.5 mm, 49 mm], [-15.5 mm, 47.5 mm]]) }
+  strip = extrude(h, 33 mm)
+  frame hub = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

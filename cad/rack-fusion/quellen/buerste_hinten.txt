@@ -1,0 +1,19 @@
+partdown 3
+part "Bürstenleiste hinten" {
+  material "Nylon-Borsten" (density: 600 kg/m3)
+  color "#2b3036"
+  bought
+  param length = 576 mm in 430..700 mm "Länge"
+  param arm_x = 225 mm in 150..300 mm "Arme außen"
+  param drive_x = 11 mm in 0..60 mm "Arm mit Riemenscheibe"
+  sketch h on yz(-length / 2) { strip = polygon([[-26.20 mm, 11.60 mm], [-29.70 mm, 23.10 mm], [-34.50 mm, 21.60 mm], [-31.00 mm, 10.10 mm]]) + polygon([[-28.40 mm, 11.00 mm], [-30.40 mm, 11.00 mm], [-30.80 mm, -17.00 mm], [-29.30 mm, -17.00 mm]]) }
+  strip = extrude(h, length)
+  sketch slits on xz(41 mm) {
+    r = rect(21 mm, 60 mm, center: [arm_x, 0])
+    l = rect(21 mm, 60 mm, center: [-arm_x, 0])
+    d = polygon([[drive_x - 45 mm, -30 mm], [drive_x + 10.5 mm, -30 mm], [drive_x + 10.5 mm, 30 mm], [drive_x - 45 mm, 30 mm]])
+    cuts = r + l + d
+  }
+  back_slits = cut(slits, depth: 41 mm)
+  frame hub = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

@@ -1,0 +1,34 @@
+partdown 3
+part "Sensorhalter Haube offen" {
+  material "PETG"
+  color "#e07b39"
+  made by print(walls: 5, infill: 60)
+  // Behind the profile under the open right arm. x = 0 is the arm's plane, y = 0 the profile's back, z = 0 the table
+  sketch plate_plan on xz(-5 mm) { plate = rect(39 mm, 23 mm, center: [10.5 mm, 17.5 mm], corner: 2 mm) }
+  plate = extrude(plate_plan, 5 mm)
+  sketch link_plan on xz(-11 mm) { link = rect(18 mm, 22 mm, center: [0, 17 mm]) }
+  link = extrude(link_plan, 11 mm)
+  sketch box_plan on xy(6 mm) { box = rect(18 mm, 20.8 mm, center: [0, 20.0 mm]) }
+  box = extrude(box_plan, 50 mm)
+  // End stop for the open hood, 2 mm rubber on top
+  sketch stop_plan on xy(6 mm) { stop = rect(18 mm, 12.6 mm, center: [0, 36.4 mm]) }
+  stop_post = extrude(stop_plan, 49.7 mm)
+  sketch slim_plan on xy(60 mm) { slim = rect(6 mm, 14 mm, center: [7.7 mm, 36.4 mm]) + rect(6 mm, 14 mm, center: [-7.7 mm, 36.4 mm]) + rect(20 mm, 4 mm, center: [0, 31.4 mm]) }
+  slim = cut(slim_plan, depth: 13 mm)
+  sketch slope_plan on yz(10 mm) { slope = polygon([[20 mm, 66 mm], [36 mm, 66 mm], [36 mm, 48 mm], [28.4 mm, 50.2 mm]]) }
+  slope = cut(slope_plan, depth: 20 mm)
+  sketch room_plan on xy(44 mm) { room = rect(12.8 mm, 15.6 mm, center: [0, 19.8 mm]) }
+  room = cut(room_plan, depth: 40 mm)
+  sketch bore_plan on xy(56 mm) { bore = circle(d: 8.2 mm, center: [0, 20 mm]) }
+  bore = cut(bore_plan, depth: 20 mm)
+  // Cable goes straight on into the duct
+  sketch port_plan on xz(-8 mm) { port = rect(8 mm, 8 mm, center: [0, 39 mm], corner: 2 mm) }
+  port = cut(port_plan, depth: 5 mm)
+  grub_way = cut(along: [[10 mm, 20 mm, 50 mm], [0, 20 mm, 50 mm]], d: 3.2 mm)
+  grub_insert = cut(along: [[10 mm, 20 mm, 50 mm], [4.5 mm, 20 mm, 50 mm]], d: 4 mm)
+  m6 = hole(plate.back, at: [[19 mm, 5 mm, 20 mm]], d: 6.6 mm, countersink_d: 12.6 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame stop = place(origin: [0, 38 mm, 55.7 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame sensor = place(origin: [0, 20 mm, 66.3 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [0, 0, 56 mm], z: [0, 0, 1], x: [1, 0, 0])
+}

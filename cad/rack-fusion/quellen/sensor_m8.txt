@@ -1,0 +1,12 @@
+partdown 3
+part "Induktivsensor M8x50" {
+  material "360 brass"
+  color "#c8a951"
+  bought
+  sketch s on xy { outline = circle(d: 7.9 mm) }
+  body = extrude(s, 50 mm, down: true)
+  sketch f on xy { outline = circle(d: 7 mm) }
+  face = extrude(f, 0.2 mm)
+  color face "#2c6fb7"
+  frame seat = place(body.start, at: [0, 0])
+}

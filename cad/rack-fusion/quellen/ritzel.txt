@@ -1,0 +1,16 @@
+partdown 3
+part "GT2-Riemenscheibe 16 Zähne, Bohrung 5 mm" {
+  material "6061-T6"
+  color "#c9ced3"
+  bought
+  // rough: 13 mm flanges, 16 long, from shop tables
+  sketch t_plan on yz(-12.6 mm) { t = circle(d: 9.678 mm) - repeat(circle(d: 1.2 mm), at: [[4.69 mm, 0.00 mm], [4.33 mm, 1.79 mm], [3.32 mm, 3.32 mm], [1.79 mm, 4.33 mm], [0.00 mm, 4.69 mm], [-1.79 mm, 4.33 mm], [-3.32 mm, 3.32 mm], [-4.33 mm, 1.79 mm], [-4.69 mm, 0.00 mm], [-4.33 mm, -1.79 mm], [-3.32 mm, -3.32 mm], [-1.79 mm, -4.33 mm], [-0.00 mm, -4.69 mm], [1.79 mm, -4.33 mm], [3.32 mm, -3.32 mm], [4.33 mm, -1.79 mm]]) }
+  t = extrude(t_plan, 7.2 mm)
+  sketch a_plan on yz(-13.5 mm) { a = circle(d: 13 mm) }
+  a = extrude(a_plan, 1.1 mm)
+  sketch b_plan on yz(-5.6 mm) { b = circle(d: 13 mm) }
+  b = extrude(b_plan, 8.1 mm)
+  sketch bore_plan on yz(5 mm) { bore = circle(d: 5.05 mm) }
+  bore = cut(bore_plan)
+  frame seat = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

@@ -1,0 +1,10 @@
+partdown 3
+part "Winkel QSML-M5-4" {
+  material "PA12"
+  color "#2f6fb0"
+  bought
+  // rough: sizes from the catalogue drawing of similar elbows, hose points down
+  ring = tube(along: [[0, 19.3 mm, 100 mm], [0, 27 mm, 100 mm]], d: 8 mm)
+  leg = tube(along: [[0, 27 mm, 103.5 mm], [0, 27 mm, 86 mm]], d: 8 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

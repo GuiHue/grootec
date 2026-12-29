@@ -1,0 +1,15 @@
+partdown 3
+part "NEMA 17, Creality 42-40" {
+  material "1018 steel"
+  color "#30343a"
+  bought
+  // rough: usual NEMA 17 sizes. x as in the rack, mounting face at x = -20, 34 mm long motors fit too
+  param length = 40 mm in 20..48 mm "Baulänge"
+  sketch body_plan on yz(-20 mm - length) { body = rect(42.3 mm, 42.3 mm, corner: 4 mm) }
+  body = extrude(body_plan, length)
+  sketch boss_plan on yz(-20 mm) { boss = circle(d: 22 mm) }
+  boss = extrude(boss_plan, 2 mm)
+  sketch shaft_plan on yz(-18 mm) { shaft = circle(d: 5 mm) }
+  shaft = extrude(shaft_plan, 22 mm)
+  frame seat = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

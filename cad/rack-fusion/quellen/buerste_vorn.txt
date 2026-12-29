@@ -1,0 +1,19 @@
+partdown 3
+part "Bürstenleiste vorn" {
+  material "Nylon-Borsten" (density: 600 kg/m3)
+  color "#2b3036"
+  bought
+  // Comb: 3 mm short of every tool, longer between them
+  param length = 576 mm in 430..700 mm "Länge"
+  param n: count = 8 in 7..9 "Anzahl Werkzeuge"
+  param pitch = 77 mm in 77..100 mm "Teilung"
+  sketch h on yz(-length / 2) { holder = polygon([[-117.29 mm, -34.50 mm], [-116.21 mm, -29.50 mm], [-111.26 mm, -29.50 mm], [-112.34 mm, -34.50 mm]]) }
+  holder = extrude(h, length)
+  sketch b on xy(-33 mm) {
+    all = rect(length, 26 mm, center: [0, -103.5 mm])
+    ways = repeat(circle(r: 26 mm), at: row(from: [-(n - 1) * pitch / 2, -73.5 mm], to: [(n - 1) * pitch / 2, -73.5 mm], count: n))
+    comb = all - ways
+  }
+  bristles = extrude(b, 1.5 mm)
+  frame hub = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

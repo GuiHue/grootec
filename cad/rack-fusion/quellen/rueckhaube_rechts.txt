@@ -1,0 +1,33 @@
+partdown 3
+part "Rückhaube rechts, gedruckt" {
+  material "PETG"
+  color "#3f4a54"
+  made by print(walls: 5, infill: 100)
+  or made by print(process: "SLS"), material "PA12"
+  // Printed in place of the bent sheet: same outline, 2 mm wall, stands on its end face. x as in the rack, y = 0 is the profile's middle
+  sketch wall_s on yz(164.00 mm) { p = polygon([[20.60 mm, 98.00 mm], [30.00 mm, 92.00 mm], [50.00 mm, 54.00 mm], [98.00 mm, 45.50 mm], [101.00 mm, 1.50 mm], [99.00 mm, 1.36 mm], [96.11 mm, 43.80 mm], [48.69 mm, 52.20 mm], [28.48 mm, 90.60 mm], [19.52 mm, 96.31 mm]]) }
+  wall = extrude(wall_s, 138.00 mm)
+  // Thin end: the middle cover laps over it on the foot, one pair of screws holds both
+  sketch lap_s on yz(155.00 mm) { p = polygon([[20.06 mm, 97.16 mm], [29.24 mm, 91.30 mm], [49.34 mm, 53.10 mm], [97.06 mm, 44.65 mm], [100.00 mm, 1.43 mm], [99.00 mm, 1.36 mm], [96.11 mm, 43.80 mm], [48.69 mm, 52.20 mm], [28.48 mm, 90.60 mm], [19.52 mm, 96.31 mm]]) }
+  lap = extrude(lap_s, 9.20 mm)
+  // Slots for the feet's ears and the hood's arm
+  sketch ear_r_s on xy(110 mm) { r = polygon([[206.4 mm, 10 mm], [214.6 mm, 10 mm], [214.6 mm, 37 mm], [206.4 mm, 37 mm]]) }
+  ear_r = cut(ear_r_s, depth: 40 mm)
+  sketch ear_b_s on xy(110 mm) { r = polygon([[154 mm, 10 mm], [164.6 mm, 10 mm], [164.6 mm, 37 mm], [154 mm, 37 mm]]) }
+  ear_b = cut(ear_b_s, depth: 40 mm)
+  sketch arm_way_s on xy(110 mm) { r = polygon([[226 mm, 15 mm], [240 mm, 15 mm], [240 mm, 47 mm], [226 mm, 47 mm]]) }
+  arm_way = cut(arm_way_s, depth: 110 mm)
+  sketch pad_way_s on xy(62 mm) { r = polygon([[227.5 mm, 52.5 mm], [238.5 mm, 52.5 mm], [238.5 mm, 63.5 mm], [227.5 mm, 63.5 mm]]) }
+  pad_way = cut(pad_way_s, depth: 14 mm)
+  // Only for the blow-off: slots for the elbows
+  sketch el_0_s on xy(110 mm) { r = polygon([[195.25 mm, 10 mm], [205.75 mm, 10 mm], [205.75 mm, 34 mm], [195.25 mm, 34 mm]]) }
+  el_0 = cut(el_0_s, depth: 40 mm)
+  sketch el_1_s on xy(110 mm) { r = polygon([[272.25 mm, 10 mm], [282.75 mm, 10 mm], [282.75 mm, 34 mm], [272.25 mm, 34 mm]]) }
+  el_1 = cut(el_1_s, depth: 40 mm)
+  s0_0 = cut(along: [[159.60 mm, 39.88 mm, 75.37 mm], [159.60 mm, 35.00 mm, 72.80 mm]], d: 3.4 mm)
+  s0_1 = cut(along: [[159.60 mm, 101.35 mm, 25.84 mm], [159.60 mm, 95.00 mm, 25.40 mm]], d: 3.4 mm)
+  s1_0 = cut(along: [[297.00 mm, 39.88 mm, 75.37 mm], [297.00 mm, 35.00 mm, 72.80 mm]], d: 3.4 mm)
+  s1_1 = cut(along: [[297.00 mm, 101.35 mm, 25.84 mm], [297.00 mm, 95.00 mm, 25.40 mm]], d: 3.4 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [302 mm, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

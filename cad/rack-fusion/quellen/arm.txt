@@ -1,0 +1,61 @@
+partdown 3
+part "Arm mit Riemenscheibe" {
+  material "PETG"
+  color "#e07b39"
+  made by print(walls: 6, infill: 100)
+  // Origin = shaft axis, y to the back, z up, drawn with the cover closed. The front ends above the brush strip
+  sketch web_plan on yz(-3.5 mm) {
+    hub = circle(r: 13 mm)
+    front = polygon([[-116.04 mm, -28.50 mm], [-97.41 mm, 57.50 mm], [-84.41 mm, 57.50 mm], [-104.04 mm, -28.50 mm]])
+    roof = polygon([[-97.41 mm, 57.50 mm], [-42.00 mm, 57.50 mm], [-42.00 mm, 46.00 mm], [-99.90 mm, 46.00 mm]])
+    up = polygon([[-12.50 mm, 3.00 mm], [4.00 mm, 12.40 mm], [-42.00 mm, 57.50 mm], [-62.00 mm, 57.50 mm]])
+    low = polygon([[0.00 mm, -9.00 mm], [0.00 mm, 7.00 mm], [-106.35 mm, 7.00 mm], [-109.82 mm, -9.00 mm]])
+    web = hub + front + roof + up + low
+  }
+  web = extrude(web_plan, 7 mm)
+  // Pads carry the sheets, the narrow rib behind closes the gap between two rear sheets
+  sketch pad_plan on yz(-10 mm) { pads = polygon([[-117.47 mm, -28.78 mm], [-98.46 mm, 58.90 mm], [-95.24 mm, 54.90 mm], [-113.56 mm, -29.63 mm]]) + polygon([[-98.46 mm, 58.90 mm], [-42.00 mm, 58.90 mm], [-42.00 mm, 54.50 mm], [-95.24 mm, 54.90 mm]]) }
+  pads = extrude(pad_plan, 20 mm)
+  sketch web_up_s on yz(-3.50 mm) { p = polygon([[-117.47 mm, -28.78 mm], [-98.46 mm, 58.90 mm], [-42.00 mm, 58.90 mm], [-42.00 mm, 54.00 mm], [-95.00 mm, 54.00 mm], [-112.00 mm, -28.50 mm]]) }
+  web_up = extrude(web_up_s, 7.00 mm)
+  sketch back_flange_s on yz(-10.00 mm) { p = polygon([[-41.22 mm, 58.90 mm], [-39.22 mm, 58.90 mm], [-24.76 mm, 11.78 mm], [-27.82 mm, 10.84 mm], [-41.41 mm, 55.13 mm]]) }
+  back_flange = extrude(back_flange_s, 13.50 mm)
+  sketch back_rib_s on yz(-3.30 mm) { p = polygon([[-38.12 mm, 59.04 mm], [-23.71 mm, 12.10 mm], [-26.58 mm, 11.22 mm], [-40.98 mm, 58.16 mm]]) }
+  back_rib = extrude(back_rib_s, 6.60 mm)
+  bb0 = tube(along: [[-7.00 mm, -31.25 mm, 32.91 mm], [-7.00 mm, -37.84 mm, 30.89 mm]], d: 7.8 mm)
+  // Belt pulley GT2, 64 teeth, 6 mm belt. It turns in the 10.9 mm gap between places 4 and 5
+  sketch neck_plan on yz { neck = circle(r: 16 mm) }
+  neck = extrude(neck_plan, 10.6 mm)
+  sketch rim_plan on yz(11.4 mm) { rim = circle(d: 40.236 mm) - repeat(circle(d: 1.2 mm), at: [[19.97 mm, 0.00 mm], [19.87 mm, 1.96 mm], [19.58 mm, 3.90 mm], [19.11 mm, 5.80 mm], [18.45 mm, 7.64 mm], [17.61 mm, 9.41 mm], [16.60 mm, 11.09 mm], [15.44 mm, 12.67 mm], [14.12 mm, 14.12 mm], [12.67 mm, 15.44 mm], [11.09 mm, 16.60 mm], [9.41 mm, 17.61 mm], [7.64 mm, 18.45 mm], [5.80 mm, 19.11 mm], [3.90 mm, 19.58 mm], [1.96 mm, 19.87 mm], [0.00 mm, 19.97 mm], [-1.96 mm, 19.87 mm], [-3.90 mm, 19.58 mm], [-5.80 mm, 19.11 mm], [-7.64 mm, 18.45 mm], [-9.41 mm, 17.61 mm], [-11.09 mm, 16.60 mm], [-12.67 mm, 15.44 mm], [-14.12 mm, 14.12 mm], [-15.44 mm, 12.67 mm], [-16.60 mm, 11.09 mm], [-17.61 mm, 9.41 mm], [-18.45 mm, 7.64 mm], [-19.11 mm, 5.80 mm], [-19.58 mm, 3.90 mm], [-19.87 mm, 1.96 mm], [-19.97 mm, 0.00 mm], [-19.87 mm, -1.96 mm], [-19.58 mm, -3.90 mm], [-19.11 mm, -5.80 mm], [-18.45 mm, -7.64 mm], [-17.61 mm, -9.41 mm], [-16.60 mm, -11.09 mm], [-15.44 mm, -12.67 mm], [-14.12 mm, -14.12 mm], [-12.67 mm, -15.44 mm], [-11.09 mm, -16.60 mm], [-9.41 mm, -17.61 mm], [-7.64 mm, -18.45 mm], [-5.80 mm, -19.11 mm], [-3.90 mm, -19.58 mm], [-1.96 mm, -19.87 mm], [-0.00 mm, -19.97 mm], [1.96 mm, -19.87 mm], [3.90 mm, -19.58 mm], [5.80 mm, -19.11 mm], [7.64 mm, -18.45 mm], [9.41 mm, -17.61 mm], [11.09 mm, -16.60 mm], [12.67 mm, -15.44 mm], [14.12 mm, -14.12 mm], [15.44 mm, -12.67 mm], [16.60 mm, -11.09 mm], [17.61 mm, -9.41 mm], [18.45 mm, -7.64 mm], [19.11 mm, -5.80 mm], [19.58 mm, -3.90 mm], [19.87 mm, -1.96 mm]]) }
+  rim = extrude(rim_plan, 7.2 mm)
+  sketch flange_plan on yz(10.6 mm) { flange = circle(r: 21.4 mm) }
+  flange_1 = extrude(flange_plan, 1 mm)
+  sketch flange_plan_2 on yz(18.4 mm) { flange = circle(r: 21.4 mm) }
+  flange_2 = extrude(flange_plan_2, 1 mm)
+  // Bosses for the brass inserts, 2.5 mm of plastic around each
+  sketch boss_plan on yz(-4.5 mm) { boss = polygon([[-83.00 mm, 46.00 mm], [-73.00 mm, 46.00 mm], [-73.00 mm, 56.90 mm], [-83.00 mm, 56.90 mm]]) + polygon([[-68.00 mm, 46.00 mm], [-58.00 mm, 46.00 mm], [-58.00 mm, 56.90 mm], [-68.00 mm, 56.90 mm]]) + polygon([[-102.76 mm, 29.99 mm], [-100.64 mm, 39.76 mm], [-90.47 mm, 37.56 mm], [-92.59 mm, 27.78 mm]]) + polygon([[-114.67 mm, -25.01 mm], [-112.55 mm, -15.24 mm], [-102.39 mm, -17.44 mm], [-104.51 mm, -27.22 mm]]) }
+  boss = extrude(boss_plan, 9 mm)
+  sketch notch_front_s on yz(30 mm) { p = polygon([[-99.91 mm, 57.41 mm], [-99.35 mm, 60.00 mm], [-96.70 mm, 60.00 mm], [-96.70 mm, 59.05 mm], [-86.70 mm, 59.05 mm], [-86.70 mm, 56.55 mm], [-96.57 mm, 56.55 mm], [-98.66 mm, 46.91 mm], [-101.10 mm, 47.44 mm], [-98.98 mm, 57.21 mm]]) }
+  notch_front = cut(notch_front_s, depth: 41 mm)
+  sketch notch_back_s on yz(3.55 mm) { p = polygon([[-41.06 mm, 60.00 mm], [-38.41 mm, 60.00 mm], [-37.63 mm, 57.47 mm], [-38.54 mm, 57.19 mm], [-35.61 mm, 47.63 mm], [-38.00 mm, 46.89 mm], [-40.96 mm, 56.55 mm], [-51.06 mm, 56.55 mm], [-51.06 mm, 59.05 mm], [-41.06 mm, 59.05 mm]]) }
+  notch_back = cut(notch_back_s, depth: 41 mm)
+  ins_b0 = cut(along: [[-7.00 mm, -30.20 mm, 33.23 mm], [-7.00 mm, -37.08 mm, 31.12 mm]], d: 4.0 mm)
+  sketch bore_plan on yz(30 mm) { bore = circle(d: 12.1 mm) }
+  shaft_bore = cut(bore_plan)
+  // One M4x8 grub screw in a brass insert presses on the shaft's flat. The belt drives this arm directly, so the shaft only takes a small share here
+  grub_insert = cut(along: [[2.9 mm, 0, -17 mm], [2.9 mm, 0, -7.6 mm]], d: 5.6 mm)
+  grub_way = cut(along: [[2.9 mm, 0, -9 mm], [2.9 mm, 0, -4 mm]], d: 4.2 mm)
+  // M3 brass inserts pressed in from the inside, so the screw pulls them into the part
+  insert_1 = cut(along: [[0, -78.00 mm, 45.00 mm], [0, -78.00 mm, 52.00 mm]], d: 4.0 mm)
+  way_1 = cut(along: [[0, -78.00 mm, 46.00 mm], [0, -78.00 mm, 60.50 mm]], d: 3.4 mm)
+  insert_2 = cut(along: [[0, -63.00 mm, 45.00 mm], [0, -63.00 mm, 52.00 mm]], d: 4.0 mm)
+  way_2 = cut(along: [[0, -63.00 mm, 46.00 mm], [0, -63.00 mm, 60.50 mm]], d: 3.4 mm)
+  landing_3 = cut(along: [[0, -91.53 mm, 32.67 mm], [0, -87.62 mm, 31.82 mm]], d: 10.0 mm)
+  insert_3 = cut(along: [[0, -90.56 mm, 32.46 mm], [0, -97.40 mm, 33.94 mm]], d: 4.0 mm)
+  way_3 = cut(along: [[0, -91.53 mm, 32.67 mm], [0, -105.22 mm, 35.64 mm]], d: 3.4 mm)
+  landing_4 = cut(along: [[0, -103.45 mm, -22.33 mm], [0, -99.54 mm, -23.18 mm]], d: 10.0 mm)
+  insert_4 = cut(along: [[0, -102.47 mm, -22.54 mm], [0, -109.31 mm, -21.06 mm]], d: 4.0 mm)
+  way_4 = cut(along: [[0, -103.45 mm, -22.33 mm], [0, -117.13 mm, -19.36 mm]], d: 3.4 mm)
+  frame hub = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+  frame print_bed = place(origin: [-10 mm, 0, 0], z: [-1, 0, 0], x: [0, 1, 0])
+}
