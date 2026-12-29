@@ -1,0 +1,54 @@
+{
+ "method": 1,
+ "program": "x",
+ "range": "small",
+ "version": 2,
+ "file": "rec-x-xy-2-20261222-233634.csv",
+ "sha256": "f102eb6b70e8fd001af1210444d7b0cecc223d5bfa4f7958f0acd89912052f3b",
+ "duration_s": 105.0,
+ "notes": [],
+ "axes": {
+  "x": {
+   "lag_ms": 15.28,
+   "lcnc_lag_ms": 18.28,
+   "lag_by_speed": [
+    {
+     "speed": 3.3,
+     "lag_ms": 15.3
+    },
+    {
+     "speed": 37.5,
+     "lag_ms": 15.28
+    },
+    {
+     "speed": 50.0,
+     "lag_ms": 15.28
+    },
+    {
+     "speed": 75.0,
+     "lag_ms": 15.28
+    },
+    {
+     "speed": 112.5,
+     "lag_ms": 15.28
+    },
+    {
+     "speed": 150.0,
+     "lag_ms": 15.28
+    }
+   ],
+   "overshoot_um": 0.538,
+   "settle_ms": 28.0,
+   "vib_pct": 3.282,
+   "vib_hz": 14.73,
+   "peak_torque_pct": 90.1,
+   "rms_torque_pct": 25.93,
+   "friction_pct": 20.4,
+   "inertia_ratio": 38.1,
+   "inertia_se": 0.0805,
+   "inertia_ok": true
+  }
+ },
+ "gantry": null,
+ "contour": null
+}

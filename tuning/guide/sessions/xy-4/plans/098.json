@@ -1,0 +1,28 @@
+{
+ "reason": "Acceptance at three places, program validate (1 of 2). Shows whether the result holds in the whole work area and repeats.",
+ "changes": [],
+ "session": "xy-4",
+ "decision": "40e0fdbc0bafd20d6c0d2718a5a89d65bb9ff1cb0063a83a91449d8a268114f4",
+ "run": {
+  "program": "nc/guide_validate.ngc",
+  "program_sha256": "f88bb8c47654ea514ad1bf3d5aadc6068bbb321cfbbc9a7f6b01824c28fe3c99",
+  "axes": "X, Y1 + Y2",
+  "max_feed": "6000 mm/min",
+  "area_abs_mm": {
+   "x": [
+    90,
+    580
+   ],
+   "y": [
+    190,
+    1060
+   ],
+   "z": [
+    -0.5,
+    0.5
+   ]
+  },
+  "before": "Table clear, no tool in the spindle, Z at the top. E-stop in hand",
+  "after": "After a complete recording X and Y move at 100 mm/s to X10 Y10, for this the range from 5 mm applies"
+ }
+}

@@ -1,38 +1,40 @@
 from probe_basic.probe_basic import ProbeBasic
-from PyQt5 import QtCore # , QtGui, QtWidgets
+from qtpy import QtCore  # noqa: F401  (kept for translations in future tweaks)
+
 
 class CustomProbeBasic(ProbeBasic):
-    """Main window class for the ProbeBasic VCP.
+    """Main window class for the ProbeBasic VCP with groot specific tweaks.
 
+    Hooked in via lib/custom_config.yml:
 
-    save this file as custom_probebasic.py in you config directory
-    then your custom_config.yml add the provider: line below to the mainwidow: section
+        windows:
+          mainwindow:
+            provider: custom_probebasic:CustomProbeBasic
 
-    ```
-    windows:
-      mainwindow:
-        provider: custom_probebasic:CustomProbeBasic
-    ```       
-
+    Notes for current Probe Basic (2025+):
+      * The ATC tab is now removed by Probe Basic itself when [DISPLAY]ATC_TAB_DISPLAY = 0,
+        so it is not removed here any more.
+      * The old flood_button / mist_button widgets no longer exist in probe_basic.ui. Accessing
+        them raised AttributeError and stopped the GUI from starting. Every widget access is
+        therefore guarded, so a future UI change degrades to "tweak not applied" instead of a crash.
     """
 
     def __init__(self, *args, **kwargs):
         super(CustomProbeBasic, self).__init__(*args, **kwargs)
-        _translate = QtCore.QCoreApplication.translate
 
-        # Set Default tab
-        self.tabWidget.setCurrentIndex(0)
+        tabs = getattr(self, "tabWidget", None)
+        if tabs is not None:
+            tabs.setCurrentIndex(0)
 
+            # Hide the stock status tab (replaced by user_tabs/status_custom)
+            status_tab = getattr(self, "status_tab", None)
+            if status_tab is not None:
+                idx = tabs.indexOf(status_tab)
+                if idx >= 0:
+                    tabs.removeTab(idx)
 
-        atc_tab_index = self.tabWidget.indexOf(self.atc_tab)
-        self.tabWidget.removeTab(atc_tab_index)
-
-        status_tab_index = self.tabWidget.indexOf(self.status_tab)
-        self.tabWidget.removeTab(status_tab_index)
-
-
-        # rename the Flood button
-        self.flood_button.setText("MQL")
-
-        # rename the Mist button
-        self.mist_button.setText("Air")
+        # Coolant buttons are used for MQL (flood) and air (mist) on this machine.
+        for name, text in (("flood_button", "MQL"), ("mist_button", "Air")):
+            button = getattr(self, name, None)
+            if button is not None:
+                button.setText(text)

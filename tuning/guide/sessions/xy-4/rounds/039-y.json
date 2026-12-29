@@ -1,0 +1,265 @@
+{
+ "schema": 1,
+ "id": "groot-xy-4-039-b1ab7589",
+ "machine": "groot",
+ "kind": "tuning",
+ "session": "xy-4",
+ "set": "2dof",
+ "at": "2026-12-28T10:12:17+01:00",
+ "program": {
+  "name": "y",
+  "version": 2,
+  "sha256": "0da4817014657e93a94a3a7e797d69c6e4be3e2bbfd45bab88d1673c3851b82a"
+ },
+ "params": {
+  "x": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 38.2,
+   "P1.062": 8.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 73.0,
+   "P2.002": 0.0,
+   "P2.004": 295.0,
+   "P2.006": 47.0,
+   "P2.007": 0.0,
+   "P2.023": 546.0,
+   "P2.024": 40.0,
+   "P2.025": 3.0,
+   "P2.026": 0.0,
+   "P2.031": 26.0,
+   "P2.032": "0x0000",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 3.0,
+   "P2.053": 0.0,
+   "P2.089": 90.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1010",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  },
+  "y1": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 7.8,
+   "P1.062": 0.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 61.0,
+   "P2.002": 0.0,
+   "P2.004": 247.0,
+   "P2.006": 39.0,
+   "P2.007": 0.0,
+   "P2.023": 1000.0,
+   "P2.024": 0.0,
+   "P2.025": 3.1,
+   "P2.026": 0.0,
+   "P2.031": 19.0,
+   "P2.032": "0x0000",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 3.1,
+   "P2.053": 0.0,
+   "P2.089": 30.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1010",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  },
+  "y2": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 7.8,
+   "P1.062": 0.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 61.0,
+   "P2.002": 0.0,
+   "P2.004": 247.0,
+   "P2.006": 39.0,
+   "P2.007": 0.0,
+   "P2.023": 1000.0,
+   "P2.024": 0.0,
+   "P2.025": 3.1,
+   "P2.026": 0.0,
+   "P2.031": 19.0,
+   "P2.032": "0x0000",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 3.1,
+   "P2.053": 0.0,
+   "P2.089": 30.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1010",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  }
+ },
+ "metrics": {
+  "method": 1,
+  "program": "y",
+  "range": "small",
+  "version": 2,
+  "file": "rec-y-xy-4-20261228-101013.csv",
+  "sha256": "b1ab75893f32c2d56309fe66820e108ce893a80800fd9c203114a82ceb1843cb",
+  "duration_s": 114.2,
+  "notes": [],
+  "axes": {
+   "y1": {
+    "lag_ms": 35.28,
+    "lcnc_lag_ms": 38.28,
+    "lag_by_speed": [
+     {
+      "speed": 3.3,
+      "lag_ms": 35.33
+     },
+     {
+      "speed": 37.5,
+      "lag_ms": 35.28
+     },
+     {
+      "speed": 50.0,
+      "lag_ms": 35.28
+     },
+     {
+      "speed": 75.0,
+      "lag_ms": 35.28
+     },
+     {
+      "speed": 112.5,
+      "lag_ms": 35.28
+     },
+     {
+      "speed": 150.0,
+      "lag_ms": 35.28
+     }
+    ],
+    "overshoot_um": 6.192,
+    "settle_ms": 65.0,
+    "vib_pct": 0.7775,
+    "vib_hz": 55.73,
+    "peak_torque_pct": 39.0,
+    "rms_torque_pct": 19.32,
+    "friction_pct": 13.79,
+    "inertia_ratio": 7.497,
+    "inertia_se": 0.076,
+    "inertia_ok": true
+   },
+   "y2": {
+    "lag_ms": 35.27,
+    "lcnc_lag_ms": 38.27,
+    "lag_by_speed": [
+     {
+      "speed": 3.3,
+      "lag_ms": 35.49
+     },
+     {
+      "speed": 37.5,
+      "lag_ms": 35.28
+     },
+     {
+      "speed": 50.0,
+      "lag_ms": 35.28
+     },
+     {
+      "speed": 75.0,
+      "lag_ms": 35.27
+     },
+     {
+      "speed": 112.5,
+      "lag_ms": 35.27
+     },
+     {
+      "speed": 150.0,
+      "lag_ms": 35.27
+     }
+    ],
+    "overshoot_um": 5.354,
+    "settle_ms": 68.0,
+    "vib_pct": 0.5371,
+    "vib_hz": 11.35,
+    "peak_torque_pct": 45.3,
+    "rms_torque_pct": 21.01,
+    "friction_pct": 14.24,
+    "inertia_ratio": 8.071,
+    "inertia_se": 0.1133,
+    "inertia_ok": true
+   }
+  },
+  "gantry": {
+   "skew_um": 19.95,
+   "fight_pct": 21.11
+  },
+  "contour": null
+ },
+ "goals": [
+  {
+   "feed": 1500,
+   "name": "aluminium",
+   "um": 30
+  },
+  {
+   "feed": 6000,
+   "name": "wood, plastic",
+   "um": 100
+  }
+ ],
+ "noise": false,
+ "decision": {
+  "stage": "LEAD",
+  "title": "Y1 and Y2: P2.000 = 61",
+  "reason": "Claude: Finding: With the stiffer speed loop the worst overshoot is 8 um on both sides (13 and 14 um before), both settle inside 10 um after 62 and 66 ms (219 and 325 ms before), and the usual stop overshoots 5 to 7 um. The torque of Y1 near 110 Hz stayed at 0.32 %, below the limit of 0.41 % set before the run. Cause in the loop: Stage 2 is finished with reserve: the real speed bandwidth is about 39 Hz and there is no sign of its limit. What is left is a small rest after the stop. The position loop is now slow compared with the speed loop: P2.000 = 40, while P2.004 / 4 = 61. Why turn this: Stage 3: P2.000 goes to P2.004 / 4 = 61, the ratio from the manual. The calculated step would raise P2.004 to 308 as well and P2.089 to 60. P2.004 stays, because the margin of the coupled Y axis can't be measured and 39 Hz already reaches the lower end of the goal. P2.089 waits one run, so that the effect of P2.000 can be seen alone. What to see or hear afterwards: If right: lag 35.3 ms as before, overshoot no more than 8 um, the rest after the stop goes away faster. If wrong: more overshoot, restless stops or new noise; then P2.000 goes back to 40. Then P2.089 follows, which brings the lag down to that of X. Prediction: lag_y = 35.3, overshoot_y = 7.0, vib_y = 0.5. The fixed rules would: Y1 + Y2 P2.004 247 -> 296; Y1 + Y2 P2.006 39 -> 47; Y1 + Y2 P2.025 3.1 -> 2.6; Y1 + Y2 P2.049 3.1 -> 2.6.",
+  "changes": {
+   "y1": {
+    "P2.000": [
+     40,
+     61
+    ]
+   },
+   "y2": {
+    "P2.000": [
+     40,
+     61
+    ]
+   }
+  },
+  "predict": {
+   "lag_y": 35.3,
+   "overshoot_y": 7.0,
+   "vib_y": 0.5
+  }
+ },
+ "approval": {
+  "by": "Operator, approved in Claude Code",
+  "at": "2026-12-28T10:12:15+01:00",
+  "text": "Y1 and Y2: P2.000 = 61. Claude: Finding: With the stiffer speed loop the worst overshoot is 8 um on both sides (13 and 14 um before), both settle inside 10 um after 62 and 66 ms (219 and 325 ms before), and the usual stop overshoots 5 to 7 um. The torque of Y1 near 110 Hz stayed at 0.32 %, below the limit of 0.41 % set before the run. Cause in the loop: Stage 2 is finished with reserve: the real speed bandwidth is about 39 Hz and there is no sign of its limit. What is left is a small rest after the stop. The position loop is now slow compared with the speed loop: P2.000 = 40, while P2.004 / 4 = 61. Why turn this: Stage 3: P2.000 goes to P2.004 / 4 = 61, the ratio from the manual. The calculated step would raise P2.004 to 308 as well and P2.089 to 60. P2.004 stays, because the margin of the coupled Y axis can't be measured and 39 Hz already reaches the lower end of the goal. P2.089 waits one run, so that the effect of P2.000 can be seen alone. What to see or hear afterwards: If right: lag 35.3 ms as before, overshoot no more than 8 um, the rest after the stop goes away faster. If wrong: more overshoot, restless stops or new noise; then P2.000 goes back to 40. Then P2.089 follows, which brings the lag down to that of X. Prediction: lag_y = 35.3, overshoot_y = 7.0, vib_y = 0.5. The fixed rules would: Y1 + Y2 P2.004 247 -> 296; Y1 + Y2 P2.006 39 -> 47; Y1 + Y2 P2.025 3.1 -> 2.6; Y1 + Y2 P2.049 3.1 -> 2.6."
+ },
+ "plots": null,
+ "note": ""
+}

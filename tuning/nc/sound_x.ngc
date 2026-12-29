@@ -1,0 +1,114 @@
+( Sound recording of X, program 31 "sound_x", version 1. Written by sound/make_nc.py, don't edit it )
+( WHAT MOVES: first X to 336 and Y to 50, then only X between 236 and 436, up to 9000 mm/min. Machine coordinates. )
+( BEFORE: start run-xy.sh, Home All - Z goes up first -, check that Z is up. The whole table must be clear. Hand on the E-stop. Spindle, air and extraction off. )
+( FIRST TIME: run it once at 10 to 20 % feed override without recording and watch it to the end. )
+( RECORDING: sound/sound.sh run x  in a second terminal, then this program at exactly 100 % feed override. About 2.8 minutes. )
+( DEF axis=x name= from=236 to=436 feeds=1500,3000,4500,6000,7500,9000 strokes=3 pause=0.7 )
+
+G17 G21 G40 G49 G61 G80 G90 G94
+M68 E0 Q0          ( segment 0 = not measured )
+M68 E2 Q1          ( program version )
+M68 E1 Q31         ( program number )
+
+F3000
+G53 G1 X336 Y50
+G53 G1 X236
+
+( --- 1: standing still, motors on: the background --- )
+G4 P1
+M68 E0 Q1
+G4 P4
+M68 E0 Q0
+
+( --- 11: 1500 mm/min, 3 times there and back --- )
+F1500
+G4 P0.5
+M68 E0 Q11
+#<n> = 0
+o101 while [#<n> LT 3]
+  G53 G1 X436
+  G4 P0.7
+  G53 G1 X236
+  G4 P0.7
+  #<n> = [#<n> + 1]
+o101 endwhile
+M68 E0 Q0
+
+( --- 12: 3000 mm/min, 3 times there and back --- )
+F3000
+G4 P0.5
+M68 E0 Q12
+#<n> = 0
+o102 while [#<n> LT 3]
+  G53 G1 X436
+  G4 P0.7
+  G53 G1 X236
+  G4 P0.7
+  #<n> = [#<n> + 1]
+o102 endwhile
+M68 E0 Q0
+
+( --- 13: 4500 mm/min, 3 times there and back --- )
+F4500
+G4 P0.5
+M68 E0 Q13
+#<n> = 0
+o103 while [#<n> LT 3]
+  G53 G1 X436
+  G4 P0.7
+  G53 G1 X236
+  G4 P0.7
+  #<n> = [#<n> + 1]
+o103 endwhile
+M68 E0 Q0
+
+( --- 14: 6000 mm/min, 3 times there and back --- )
+F6000
+G4 P0.5
+M68 E0 Q14
+#<n> = 0
+o104 while [#<n> LT 3]
+  G53 G1 X436
+  G4 P0.7
+  G53 G1 X236
+  G4 P0.7
+  #<n> = [#<n> + 1]
+o104 endwhile
+M68 E0 Q0
+
+( --- 15: 7500 mm/min, 3 times there and back --- )
+F7500
+G4 P0.5
+M68 E0 Q15
+#<n> = 0
+o105 while [#<n> LT 3]
+  G53 G1 X436
+  G4 P0.7
+  G53 G1 X236
+  G4 P0.7
+  #<n> = [#<n> + 1]
+o105 endwhile
+M68 E0 Q0
+
+( --- 16: 9000 mm/min, 3 times there and back --- )
+F9000
+G4 P0.5
+M68 E0 Q16
+#<n> = 0
+o106 while [#<n> LT 3]
+  G53 G1 X436
+  G4 P0.7
+  G53 G1 X236
+  G4 P0.7
+  #<n> = [#<n> + 1]
+o106 endwhile
+M68 E0 Q0
+
+( --- 2: standing still once more --- )
+G4 P0.5
+M68 E0 Q2
+G4 P4
+
+M68 E0 Q0          ( tells record.sh that the program is finished )
+M68 E1 Q0
+M2

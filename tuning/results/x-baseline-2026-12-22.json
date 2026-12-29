@@ -1,0 +1,76 @@
+{
+ "method": 1,
+ "axis": "x",
+ "file": "2b39267f-capture-x-093224.csv",
+ "params": {
+  "P1.037": 37.7,
+  "P2.000": 56.0,
+  "P2.031": 25.0,
+  "P2.089": 56.0
+ },
+ "unit": "mm",
+ "notes": [],
+ "result": {
+  "rpm_scale": 0.9981591112862365,
+  "speeds": [
+   {
+    "speed": 33.3,
+    "n": 20,
+    "ferr": 0.5093124736458333,
+    "lag_ms": 15.279374209374996,
+    "lcnc_lag_ms": 18.27937414375001,
+    "direction_diff": 6.63172916666177e-05
+   }
+  ],
+  "stops": 20,
+  "overshoot": 0.00033400000000938235,
+  "settle_ms": 21.0,
+  "vibration": {
+   "hz": 186.64259927797835,
+   "pct": 0.4429716336838767,
+   "speed": 33.3333400000015
+  },
+  "max_accel": 500.0068000006422,
+  "peak_torque_pct": 48.3,
+  "rms_torque_pct": 11.984158715813493,
+  "friction_pct": 12.463144414980905,
+  "torque_fit_r2": 0.9898107739211451,
+  "inertia_pct_per_rad_s2": 0.08266772083439668,
+  "inertia_ratio": 36.90180702515661,
+  "inertia_ratio_se": 0.22870567828774627
+ },
+ "assessment": [
+  [
+   "OK",
+   "vibration 0.4 % (limit 3 %)"
+  ],
+  [
+   "OK",
+   "overshoot 0.3 um (limit 30 um)"
+  ],
+  [
+   "OK",
+   "settles inside the band"
+  ],
+  [
+   "OK",
+   "peak torque 48 % (limit 200 %)"
+  ],
+  [
+   "OK",
+   "LinuxCNC sees 3.0 ms more lag than the drive (0 to 4 is normal)"
+  ],
+  [
+   "OK",
+   "P1.037 = 37.7, measured 36.9"
+  ],
+  [
+   "OK",
+   "lag 15.28 ms, target 15.28 ms +-5 %"
+  ],
+  [
+   "OK",
+   "P2.089 = 56, limit 2 x P2.000 = 112"
+  ]
+ ]
+}

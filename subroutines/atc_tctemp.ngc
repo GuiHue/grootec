@@ -17,15 +17,15 @@ o<atc_tctemp> sub
 
 O10 IF [#<_task> EQ 0]
         (debug, M6: Task is Null)
-O10 return [999]
+o<atc_tctemp> return [999] ; preview / no task: report success without moving
 O10 ENDIF
 
 (print, M6: here2)
 ; checks if tool in the spindle is same as requested
 O20 IF [#<current_tool> EQ #<new_tool>] 
     (print, M6: No toolchange necessary: Old=New Tool)
-    o<atc_tctemp> endsub [1]
-    M2
+    ; was "endsub [1]" + M2 inside the IF; leaving a sub from inside a conditional is what "return" is for
+    o<atc_tctemp> return [1]
 O20 ENDIF
 
 

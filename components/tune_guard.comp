@@ -1,0 +1,140 @@
+component tune_guard "Stops the machine in real time when a servo axis rings, overloads, lags or leaves its area";
+
+description """
+Used by tuning/guard.hal while servo gains are being changed. Index 0 = X, 1 = Y1, 2 = Y2, z = Z.
+Checked whenever the machine is on, homing and jogging included:
+ code 1 torque:      above torque-max for torque-ms without a break
+ code 2 lag:         drive following error above ferr-base + ferr-time * speed (highest speed of the last moments)
+ code 3 oscillation: the torque swings to and fro by more than swing-pct on each side, swings times in a row, with less than
+                     swing-gap-ms between two swings. Acceleration steps make one or two swings, a ringing axis goes on.
+Only while 'armed' (a test run started by the script):
+ code 4 area:        an axis leaves min..max after it has been inside, or Z leaves +-z-window
+ code 5 heartbeat:   the script that started the run no longer answers
+On a trip 'ok' goes FALSE and stays so until a rising edge of 'reset' (E-stop reset in LinuxCNC).
+""";
+
+author "Guided tuning of the groot mill";
+license "GPL";
+option singleton yes;
+
+pin in bit machine_on;
+pin in bit reset;
+pin io bit armed "set by the script; cleared here on a trip, so that E-stop reset works again without it";
+pin in bit heartbeat "must change at least every heartbeat-ms while armed";
+
+pin in float torque_#[3] "% of rated torque";
+pin in float ferr_#[3] "following error of the drive, mm";
+pin in float vel_#[3] "commanded speed, mm/s";
+pin in float pos_#[3] "machine position, mm";
+pin in float pos_z;
+pin in float min_#[3] = -1e9;
+pin in float max_#[3] = 1e9;
+
+pin out bit ok = 1;
+pin out s32 code;
+pin out s32 joint = -1;
+pin out float value "what was measured at the trip";
+pin out s32 swing_count_#[3] "longest row of swings since the last reset";
+
+param rw float torque_max = 200;
+param rw s32 torque_ms = 20;
+param rw float ferr_base = 0.5;
+param rw float ferr_time = 0.04 "s, tighter than FERROR in tune-xy.ini (0.06 s, at least 2 mm)";
+param rw float swing_pct = 15;
+param rw s32 swings = 10;
+param rw s32 swing_gap_ms = 50;
+param rw float highpass_hz = 10;
+param rw float z_window = 0.5;
+param rw s32 heartbeat_ms = 2000;
+
+variable int over[3];
+variable int side[3];
+variable int row[3];
+variable int quiet[3];
+variable int inside[3];
+variable double low[3];
+variable double vpeak[3];
+variable int on_ms;
+variable int silent;
+variable int last_beat;
+variable int last_reset;
+
+function _;
+;;
+#include <rtapi_math.h>
+
+/* LinuxCNC 2.10 generates these setters itself, see groot_error.comp */
+#ifndef ok_set
+#define ok_set(v) (ok = (v))
+#define code_set(v) (code = (v))
+#define joint_set(v) (joint = (v))
+#define value_set(v) (value = (v))
+#define armed_set(v) (armed = (v))
+#endif
+#ifndef swing_count_set
+#define swing_count_set(i, v) (swing_count(i) = (v))
+#endif
+
+#define TRIP(c, j, v) do { if (!t_code) { t_code = (c); t_joint = (j); t_value = (v); } } while (0)
+
+FUNCTION(_) {
+    int i, t_code = 0, t_joint = -1;
+    double t_value = 0, ms = fperiod * 1000.0, k = 1.0 - exp(-6.2831853 * highpass_hz * fperiod);
+
+    if (reset && !last_reset) {
+        ok_set(1); code_set(0); joint_set(-1); value_set(0);
+        for (i = 0; i < 3; i++) swing_count_set(i, 0);
+        on_ms = 0;
+    }
+    last_reset = reset;
+
+    if (!machine_on) on_ms = 0;
+    else if (on_ms < 1000000) on_ms += ms + 0.5;
+
+    for (i = 0; i < 3; i++) {
+        double hp, v = fabs(vel(i));
+        if (on_ms < 100) {                       /* off, or just switched on: start clean */
+            low[i] = torque(i); over[i] = side[i] = row[i] = quiet[i] = 0; vpeak[i] = v;
+            continue;
+        }
+        over[i] = fabs(torque(i)) > torque_max ? over[i] + 1 : 0;
+        if (over[i] * ms >= torque_ms) TRIP(1, i, torque(i));
+
+        vpeak[i] = v > vpeak[i] ? v : vpeak[i] + (v - vpeak[i]) * fperiod / 0.1;
+        if (fabs(ferr(i)) > ferr_base + ferr_time * vpeak[i]) TRIP(2, i, ferr(i));
+
+        low[i] += k * (torque(i) - low[i]);
+        hp = torque(i) - low[i];
+        quiet[i]++;
+        if (fabs(hp) > swing_pct) {
+            int s = hp > 0 ? 1 : -1;
+            if (s != side[i]) { side[i] = s; row[i]++; }
+            quiet[i] = 0;
+            if (row[i] > swing_count(i)) swing_count_set(i, row[i]);
+        } else if (quiet[i] * ms > swing_gap_ms) { row[i] = 0; side[i] = 0; }
+        if (row[i] >= swings) TRIP(3, i, row[i]);
+    }
+
+    if (armed && machine_on) {
+        for (i = 0; i < 3; i++) {
+            int in = pos(i) >= min(i) && pos(i) <= max(i);
+            if (in) inside[i] = 1;
+            else if (inside[i]) TRIP(4, i, pos(i));
+        }
+        if (fabs(pos_z) > z_window) TRIP(4, 3, pos_z);
+        silent = heartbeat == last_beat ? silent + 1 : 0;
+        if (silent * ms > heartbeat_ms) TRIP(5, -1, silent * ms);
+    } else {
+        silent = 0;
+        for (i = 0; i < 3; i++) inside[i] = 0;
+    }
+    last_beat = heartbeat;
+
+    if (t_code && ok) {
+        static const char *what[] = {"", "torque too high", "following error too large", "oscillation", "outside the permitted area",
+                                     "the script that started the run stopped answering"};
+        static const char *name[] = {"X", "Y1", "Y2", "Z"};
+        rtapi_print_msg(RTAPI_MSG_ERR, "TUNING GUARD: %s %s. Machine off.\n", t_joint < 0 ? "" : name[t_joint], what[t_code]);
+        ok_set(0); armed_set(0); code_set(t_code); joint_set(t_joint); value_set(t_value);
+    }
+}

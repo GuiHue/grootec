@@ -1,0 +1,27 @@
+{
+ "reason": "Kontrolle nach dem Moduswechsel. Die Maschine muss sich genauso verhalten wie vorher.",
+ "changes": [],
+ "session": "xy-2",
+ "decision": "d72fdfd06035e5675e3275910fd219b70119dcd575919b925c816fd78f720b54",
+ "run": {
+  "program": "nc/guide_x.ngc",
+  "program_sha256": "a179f06a859a8b9ee253df3eba4f29f66ede863d2ab5a5fef19eb417f4ebe27f",
+  "axes": "X. Vorher fahren X und Y mit 50 mm/s in die Mitte",
+  "max_feed": "9000 mm/min",
+  "area_abs_mm": {
+   "x": [
+    226,
+    446
+   ],
+   "y": [
+    40,
+    60
+   ],
+   "z": [
+    -0.5,
+    0.5
+   ]
+  },
+  "before": "Tisch leer, kein Werkzeug in der Spindel, Z oben. Not-Aus in der Hand"
+ }
+}

@@ -111,13 +111,19 @@ setp scale.yjog.gain               0.0005
 setp scale.zjog.gain               0.0005
 setp scale.ajog.gain               0.0005
 
-net pdnt.axis.x.jog-counts  ilowpass.x.enc-smooth.in    whb.axis.x.jog-counts 
+# whb-wheel drops the clicks the pendant saved up in MPG mode, see components/whb_wheel.comp
+net pdnt.mpg-mode whb.halui.feed.selected-mpg-feed whb-wheel.mpg
+net pdnt.axis.x.jog-counts-raw  whb.axis.x.jog-counts  whb-wheel.counts-in-0
+net pdnt.axis.x.jog-counts  whb-wheel.counts-0  ilowpass.x.enc-smooth.in
 net ilowpass-enc-x ilowpass.x.enc-smooth.out axis.x.jog-counts
-net pdnt.axis.y.jog-counts  ilowpass.y.enc-smooth.in    whb.axis.y.jog-counts 
+net pdnt.axis.y.jog-counts-raw  whb.axis.y.jog-counts  whb-wheel.counts-in-1
+net pdnt.axis.y.jog-counts  whb-wheel.counts-1  ilowpass.y.enc-smooth.in
 net ilowpass-enc-y ilowpass.y.enc-smooth.out axis.y.jog-counts
-net pdnt.axis.z.jog-counts  ilowpass.z.enc-smooth.in    whb.axis.z.jog-counts 
+net pdnt.axis.z.jog-counts-raw  whb.axis.z.jog-counts  whb-wheel.counts-in-2
+net pdnt.axis.z.jog-counts  whb-wheel.counts-2  ilowpass.z.enc-smooth.in
 net ilowpass-enc-z ilowpass.z.enc-smooth.out axis.z.jog-counts
-net pdnt.axis.a.jog-counts  ilowpass.a.enc-smooth.in    whb.axis.a.jog-counts 
+net pdnt.axis.a.jog-counts-raw  whb.axis.a.jog-counts  whb-wheel.counts-in-3
+net pdnt.axis.a.jog-counts  whb-wheel.counts-3  ilowpass.a.enc-smooth.in
 net ilowpass-enc-a ilowpass.a.enc-smooth.out axis.a.jog-counts
 
 
@@ -201,16 +207,16 @@ net pdnt.spindle-speed-abs whb.halui.spindle-speed-cmd spindle.0.speed-out-abs #
 ##############################################################################
 ##########  Feed/Spindle  Override                                  ##########
 ##############################################################################
-# changed: not poverwriting scale from postgui for poti
+# The scale comes from the pendant again. It was left open for the panel poti, but that is not connected
+# (archive/lib/post_console.hal), so the scale was 0 and the four override keys did nothing.
 # BE AWARE: Using the feed +- und spindle +- buttons will overwrite the feedrate, poti only governs when used again. this can lead to jumps!
-#net pdnt.spindle-override.scale whb.halui.spindle-override.scale halui.spindle.0.override.scale # needed for both spindle+/- and spindleoverride+/- button
+net pdnt.spindle-override.scale whb.halui.spindle-override.scale halui.spindle.0.override.scale # needed for both spindle+/- and spindleoverride+/- button
 net pdnt.spindle.override.value halui.spindle.0.override.value whb.halui.spindle-override.value # GUI feed rate related signals
 net pdnt.spindle.override.increase whb.halui.spindle-override.increase halui.spindle.0.override.increase
 net pdnt.spindle.override.decrease whb.halui.spindle-override.decrease halui.spindle.0.override.decrease
 
 # GUI feed rate related signals can be used when program is running moving GUI slider
-# changed: Not using the scale override
-#net pdnt.feed-override.scale whb.halui.feed-override.scale halui.feed-override.scale # needed for both FeedOverride+/- and rotary knob button
+net pdnt.feed-override.scale whb.halui.feed-override.scale halui.feed-override.scale # needed for both FeedOverride+/- and rotary knob button
 # this pin must be connected so that mpg continuous mode has a multiplier
 net pdnt.max-velocity.value whb.halui.max-velocity.value halui.max-velocity.value # needed for Mpg mode : button feed position% * max-velocity = Mpg feedrate
 

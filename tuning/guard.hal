@@ -1,0 +1,23 @@
+# Real-time guard for the guided tuning (components/tune_guard.comp). Loaded by tune-xy.ini after tuning.hal.
+# A trip switches the machine off within one servo cycle through motion.enable, and through the E-stop chain so that
+# LinuxCNC shows it. Reset: E-stop reset (F1) in LinuxCNC. The drives do the rest: servo off, no controlled stop.
+loadrt  tune_guard
+addf    tune-guard              servo-thread
+
+net     tune-guard-on           motion.motion-enabled           => tune-guard.machine-on
+net     tune-guard-reset        iocontrol.0.user-request-enable => tune-guard.reset
+net     tune-guard-ok           tune-guard.ok                   => motion.enable groot-error.estop-pendant
+
+net     x-torque-pct            => tune-guard.torque-0
+net     y1-torque-pct           => tune-guard.torque-1
+net     y2-torque-pct           => tune-guard.torque-2
+net     x-ferr-drive            => tune-guard.ferr-0
+net     y1-ferr-drive           => tune-guard.ferr-1
+net     y2-ferr-drive           => tune-guard.ferr-2
+net     tune-guard-vel-x        joint.0.vel-cmd                 => tune-guard.vel-0
+net     tune-guard-vel-y1       joint.1.vel-cmd                 => tune-guard.vel-1
+net     tune-guard-vel-y2       joint.2.vel-cmd                 => tune-guard.vel-2
+net     tune-guard-pos-x        joint.0.pos-fb                  => tune-guard.pos-0
+net     tune-guard-pos-y1       joint.1.pos-fb                  => tune-guard.pos-1
+net     tune-guard-pos-y2       joint.2.pos-fb                  => tune-guard.pos-2
+net     tune-guard-pos-z        joint.3.pos-fb                  => tune-guard.pos-z

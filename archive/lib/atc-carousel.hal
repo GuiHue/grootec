@@ -1,0 +1,44 @@
+# ---------- CAROUSEL TOOL CHANGER  ----------
+
+# # Drive Setup
+# setp        [HMOT](CARD0).stepgen.05.dirsetup           [ATC]DIRSETUP
+# setp        [HMOT](CARD0).stepgen.05.dirhold            [ATC]DIRHOLD
+# setp        [HMOT](CARD0).stepgen.05.steplen            [ATC]STEPLEN
+# setp        [HMOT](CARD0).stepgen.05.stepspace          [ATC]STEPSPACE
+# setp        [HMOT](CARD0).stepgen.05.position-scale     [ATC]STEP_SCALE
+# setp        [HMOT](CARD0).stepgen.05.step_type          0
+# setp        [HMOT](CARD0).stepgen.05.control-type       1
+# setp        [HMOT](CARD0).stepgen.05.enable             1
+# setp        [HMOT](CARD0).stepgen.05.maxaccel           [ATC]STEPGEN_MAXACCEL
+# setp        [HMOT](CARD0).stepgen.05.maxvel             [ATC]STEPGEN_MAXVEL
+
+# setp        carousel.0.fwd-dc       [ATC]FWD_DC
+# setp        carousel.0.hold-dc      [ATC]HOLD_DC
+# setp        carousel.0.rev-dc       [ATC]REV_DC
+# setp        carousel.0.rev-pulse    [ATC]REV_PULSE
+# setp        carousel.0.align-dc    [ATC]ALIGN_DC
+# setp        carousel.0.decel-time    [ATC]DECEL_TIME
+
+# # Carousel Setup
+# # Signals
+# # Enable is required to turn the whole thing on
+# #net        carenable         carousel.0.enable 
+# # Index = home
+# net         DI-ATC-home    carousel.0.sense-0
+# # Pocket = pocket signal
+# net         DI-ATC-pocket    carousel.0.sense-1
+
+# # Setup Write Signales
+# net         carousel_enable     carousel.0.enable     
+# net         carousel_jog-fwd    carousel.0.jog-fwd
+# net         carousel_jog-rev    carousel.0.jog-rev
+# net         carousel_force-unhome carousel.0.unhome
+# net         carousel_motor-vel  carousel.0.motor-vel    [HMOT](CARD0).stepgen.05.velocity-cmd
+# net         carousel_pocket-number  carousel.0.pocket-number 
+# #conv-s32-float.atc-pocket.in
+# # Setup READ Signals
+# net         carousel_homed      carousel.0.homed
+# net         carousel_ready      carousel.0.ready
+# net         carousel_current-position carousel.0.current-position conv-s32-float.atc-pocket.in
+# # Trigger homing of atc with homing of machine
+# net         carousel_home-auto halui.mdi-command-17 joint.0.homed

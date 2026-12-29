@@ -1,0 +1,289 @@
+{
+ "schema": 1,
+ "id": "groot-xy-4-034-24e64bd6",
+ "machine": "groot",
+ "kind": "tuning",
+ "session": "xy-4",
+ "set": "2dof",
+ "at": "2026-12-28T10:06:22+01:00",
+ "program": {
+  "name": "y",
+  "version": 2,
+  "sha256": "0da4817014657e93a94a3a7e797d69c6e4be3e2bbfd45bab88d1673c3851b82a"
+ },
+ "params": {
+  "x": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 38.2,
+   "P1.062": 8.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 73.0,
+   "P2.002": 0.0,
+   "P2.004": 295.0,
+   "P2.006": 47.0,
+   "P2.007": 0.0,
+   "P2.023": 546.0,
+   "P2.024": 40.0,
+   "P2.025": 3.0,
+   "P2.026": 0.0,
+   "P2.031": 26.0,
+   "P2.032": "0x0000",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 3.0,
+   "P2.053": 0.0,
+   "P2.089": 90.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1010",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  },
+  "y1": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 7.8,
+   "P1.062": 0.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 40.0,
+   "P2.002": 0.0,
+   "P2.004": 247.0,
+   "P2.006": 39.0,
+   "P2.007": 0.0,
+   "P2.023": 1000.0,
+   "P2.024": 0.0,
+   "P2.025": 3.1,
+   "P2.026": 0.0,
+   "P2.031": 19.0,
+   "P2.032": "0x0000",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 3.1,
+   "P2.053": 0.0,
+   "P2.089": 30.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1010",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  },
+  "y2": {
+   "P1.008": 0.0,
+   "P1.036": 0.0,
+   "P1.037": 7.8,
+   "P1.062": 0.0,
+   "P1.063": 100.0,
+   "P1.068": 4.0,
+   "P2.000": 40.0,
+   "P2.002": 0.0,
+   "P2.004": 247.0,
+   "P2.006": 39.0,
+   "P2.007": 0.0,
+   "P2.023": 1000.0,
+   "P2.024": 0.0,
+   "P2.025": 3.1,
+   "P2.026": 0.0,
+   "P2.031": 19.0,
+   "P2.032": "0x0000",
+   "P2.043": 1000.0,
+   "P2.044": 0.0,
+   "P2.045": 1000.0,
+   "P2.046": 0.0,
+   "P2.047": "0x0000",
+   "P2.049": 3.1,
+   "P2.053": 0.0,
+   "P2.089": 30.0,
+   "P2.090": 0.85,
+   "P2.091": 100.0,
+   "P2.092": 100.0,
+   "P2.094": "0x1010",
+   "P2.098": 1000.0,
+   "P2.099": 0.0,
+   "P2.101": 1000.0,
+   "P2.102": 0.0,
+   "P3.018": "0x2000"
+  }
+ },
+ "metrics": {
+  "method": 1,
+  "program": "y",
+  "range": "small",
+  "version": 2,
+  "file": "rec-y-xy-4-20261228-100418.csv",
+  "sha256": "24e64bd613c146e9df2cfbe7f6249ba6a1989d569c5ca3841ff92f6eb9b48534",
+  "duration_s": 114.2,
+  "notes": [],
+  "axes": {
+   "y1": {
+    "lag_ms": 35.29,
+    "lcnc_lag_ms": 38.29,
+    "lag_by_speed": [
+     {
+      "speed": 3.3,
+      "lag_ms": 35.31
+     },
+     {
+      "speed": 37.5,
+      "lag_ms": 35.29
+     },
+     {
+      "speed": 50.0,
+      "lag_ms": 35.29
+     },
+     {
+      "speed": 75.0,
+      "lag_ms": 35.29
+     },
+     {
+      "speed": 112.5,
+      "lag_ms": 35.29
+     },
+     {
+      "speed": 150.0,
+      "lag_ms": 35.29
+     }
+    ],
+    "overshoot_um": 7.989,
+    "settle_ms": 62.0,
+    "vib_pct": 0.4866,
+    "vib_hz": 54.7,
+    "peak_torque_pct": 40.3,
+    "rms_torque_pct": 19.54,
+    "friction_pct": 13.82,
+    "inertia_ratio": 7.501,
+    "inertia_se": 0.0744,
+    "inertia_ok": true
+   },
+   "y2": {
+    "lag_ms": 35.27,
+    "lcnc_lag_ms": 38.27,
+    "lag_by_speed": [
+     {
+      "speed": 3.3,
+      "lag_ms": 35.42
+     },
+     {
+      "speed": 37.5,
+      "lag_ms": 35.27
+     },
+     {
+      "speed": 50.0,
+      "lag_ms": 35.27
+     },
+     {
+      "speed": 75.0,
+      "lag_ms": 35.27
+     },
+     {
+      "speed": 112.5,
+      "lag_ms": 35.27
+     },
+     {
+      "speed": 150.0,
+      "lag_ms": 35.27
+     }
+    ],
+    "overshoot_um": 7.791,
+    "settle_ms": 66.0,
+    "vib_pct": 0.4528,
+    "vib_hz": 10.32,
+    "peak_torque_pct": 45.8,
+    "rms_torque_pct": 21.21,
+    "friction_pct": 14.32,
+    "inertia_ratio": 8.028,
+    "inertia_se": 0.1138,
+    "inertia_ok": true
+   }
+  },
+  "gantry": {
+   "skew_um": 28.63,
+   "fight_pct": 21.36
+  },
+  "contour": null
+ },
+ "goals": [
+  {
+   "feed": 1500,
+   "name": "aluminium",
+   "um": 30
+  },
+  {
+   "feed": 6000,
+   "name": "wood, plastic",
+   "um": 100
+  }
+ ],
+ "noise": false,
+ "decision": {
+  "stage": "LEAD",
+  "title": "Y1 and Y2: P2.004 = 247, P2.006 = 39, P2.025 = 3.1, P2.049 = 3.1",
+  "reason": "Claude: Finding: The worst overshoot fell from 34 and 27 um to 13 and 14 um, both sides settle inside 10 um for the first time (219 and 325 ms), and the usual stop overshoots about 10 instead of 20 um. The unrest in the torque of Y1 between 90 and 250 Hz grew by 45 to 77 %, about as much as the gain (60 %), and is still small, at most 0.33 % at one frequency. Cause in the loop: Stage 2, the speed loop: the overshoot came from a loop that was too soft, and P2.000 = 40 fits it now. The rest that comes back slowly after the stop is friction that the integrator still has to remove. No line stands out as a resonance yet, but Y1 has a broad rise near 110 Hz. Why turn this: P2.004 rises by 25 % to a real bandwidth of about 39 Hz, the lower end of the wanted 40 to 50 Hz. P2.006 and the filters follow it. It is the calculated step without its P2.000 = 61 and P2.089 = 60: the speed loop is finished first, and one more look at Y1 near 110 Hz comes before the outer stages. What to see or hear afterwards: If right: overshoot near 10 um, settling faster than 219 and 325 ms, the lag stays at 35.3 ms. Sign of the limit: Y1 near 110 Hz above 0.41 %, which is more than the gain explains, ringing after the stop, or a new hum. Then the gain goes back and the stage ends. Prediction: lag_y = 35.3, overshoot_y = 10.0, vib_y = 0.6. The fixed rules would: Y1 + Y2 P2.004 198 -> 237; Y1 + Y2 P2.006 32 -> 38; Y1 + Y2 P2.025 3.9 -> 3.3; Y1 + Y2 P2.049 3.9 -> 3.3.",
+  "changes": {
+   "y1": {
+    "P2.004": [
+     198,
+     247
+    ],
+    "P2.006": [
+     32,
+     39
+    ],
+    "P2.025": [
+     3.9,
+     3.1
+    ],
+    "P2.049": [
+     3.9,
+     3.1
+    ]
+   },
+   "y2": {
+    "P2.004": [
+     198,
+     247
+    ],
+    "P2.006": [
+     32,
+     39
+    ],
+    "P2.025": [
+     3.9,
+     3.1
+    ],
+    "P2.049": [
+     3.9,
+     3.1
+    ]
+   }
+  },
+  "predict": {
+   "lag_y": 35.3,
+   "overshoot_y": 10.0,
+   "vib_y": 0.6
+  }
+ },
+ "approval": {
+  "by": "Operator, approved in Claude Code",
+  "at": "2026-12-28T10:06:20+01:00",
+  "text": "Y1 and Y2: P2.004 = 247, P2.006 = 39, P2.025 = 3.1, P2.049 = 3.1. Claude: Finding: The worst overshoot fell from 34 and 27 um to 13 and 14 um, both sides settle inside 10 um for the first time (219 and 325 ms), and the usual stop overshoots about 10 instead of 20 um. The unrest in the torque of Y1 between 90 and 250 Hz grew by 45 to 77 %, about as much as the gain (60 %), and is still small, at most 0.33 % at one frequency. Cause in the loop: Stage 2, the speed loop: the overshoot came from a loop that was too soft, and P2.000 = 40 fits it now. The rest that comes back slowly after the stop is friction that the integrator still has to remove. No line stands out as a resonance yet, but Y1 has a broad rise near 110 Hz. Why turn this: P2.004 rises by 25 % to a real bandwidth of about 39 Hz, the lower end of the wanted 40 to 50 Hz. P2.006 and the filters follow it. It is the calculated step without its P2.000 = 61 and P2.089 = 60: the speed loop is finished first, and one more look at Y1 near 110 Hz comes before the outer stages. What to see or hear afterwards: If right: overshoot near 10 um, settling faster than 219 and 325 ms, the lag stays at 35.3 ms. Sign of the limit: Y1 near 110 Hz above 0.41 %, which is more than the gain explains, ringing after the stop, or a new hum. Then the gain goes back and the stage ends. Prediction: lag_y = 35.3, overshoot_y = 10.0, vib_y = 0.6. The fixed rules would: Y1 + Y2 P2.004 198 -> 237; Y1 + Y2 P2.006 32 -> 38; Y1 + Y2 P2.025 3.9 -> 3.3; Y1 + Y2 P2.049 3.9 -> 3.3."
+ },
+ "plots": null,
+ "note": ""
+}

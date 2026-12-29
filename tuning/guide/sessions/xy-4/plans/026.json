@@ -1,0 +1,37 @@
+{
+ "reason": "Y1 and Y2: P2.004 = 198, P2.006 = 32, P2.025 = 3.9, P2.049 = 3.9. Claude: Finding: The worst overshoot fell from 41-47 to 34 um on Y1 and from 34-38 to 27 um on Y2, the sides drift 45 instead of 65-87 um apart, and the stops now repeat well. But the usual stop after a long move overshoots more: about 20 um instead of about 10, and it comes back slowly within 0.4 s. Cause in the loop: Stage 2, the speed loop. It is stiffer but still slow, about 20 Hz. P2.000 = 40 is above P2.004 / 4 = 31, so the position loop is too fast for the speed loop, which gives overshoot. Other candidate: the integrator P2.006, because the return is slow; not separated yet. Why turn this: P2.004 rises by 60 % to a real bandwidth of about 31 Hz, then P2.000 = 40 fits below P2.004 / 4 = 49. P2.006 and the filters follow the bandwidth. This is the calculated step without its P2.000 = 49 and P2.089 = 59: the outer stages wait until the speed loop is finished, and only so its effect can be seen alone. P1.037 stays, 7.7 instead of 7.8 is within the scatter. What to see or hear afterwards: If right: the usual stop overshoots clearly less than 20 um and the lag stays at 35.3 ms. If the usual stop stays at 20 um or more, the integrator is the more likely cause. Sign of the limit: the weak line of Y1 near 77 Hz (now 0.15 %) grows by more than the gain, that is above 0.24 %, or a new hum, or ringing after the stop. Prediction: lag_y = 35.3, overshoot_y = 27.0, vib_y = 0.6. The fixed rules would: Y1 + Y2 P2.004 124 -> 148; Y1 + Y2 P2.006 26 -> 24; Y1 + Y2 P2.000 40 -> 37.",
+ "changes": [
+  "y1:P2.004=124:198",
+  "y1:P2.006=26:32",
+  "y1:P2.025=4.8:3.9",
+  "y1:P2.049=4.8:3.9",
+  "y2:P2.004=124:198",
+  "y2:P2.006=26:32",
+  "y2:P2.025=4.8:3.9",
+  "y2:P2.049=4.8:3.9"
+ ],
+ "session": "xy-4",
+ "decision": "bafcae7a752b3e99463f56c5446a5846074e519a84fd874452e7792d5919df12",
+ "run": {
+  "program": "nc/guide_y.ngc",
+  "program_sha256": "0da4817014657e93a94a3a7e797d69c6e4be3e2bbfd45bab88d1673c3851b82a",
+  "axes": "Y1 + Y2. Before that X and Y move at 50 mm/s to X336 Y627",
+  "max_feed": "9000 mm/min",
+  "area_abs_mm": {
+   "x": [
+    326,
+    346
+   ],
+   "y": [
+    517,
+    737
+   ],
+   "z": [
+    -0.5,
+    0.5
+   ]
+  },
+  "before": "Table clear, no tool in the spindle, Z at the top. E-stop in hand",
+  "after": "After a complete recording X and Y move at 100 mm/s to X10 Y10, for this the range from 5 mm applies"
+ }
+}

@@ -3,9 +3,9 @@
 # Main file shandles all thing srelated to probe basic
 
 source  lib/pendant_whb.hal
-source  lib/estop.hal
-#source  lib/post_console.hal
-#source  lib/mql.hal
+# lib/estop.hal is now a regular HALFILE (see [HAL] in grootec.ini)
+#source  archive/lib/post_console.hal   (archived, see archive/README.md)
+#source  archive/lib/mql.hal           (archived, see archive/README.md)
 
 
 
@@ -28,6 +28,9 @@ net tool-number             =>  qtpyvcp_manualtoolchange.number
 # *** Probe graphic simulation trigger push probe tip ***
 net probe-in  =>  qtpyvcp.probe-in.out
 net probe-in  <=  qtpyvcp.probe-led.on
+
+# Spindle RPM readout (same pin the Probe Basic sim config feeds). Actual speed from the MS300.
+net spindle-fb-rpm-abs      =>  qtpyvcp.spindle-encoder-rpm.in
 
 
 

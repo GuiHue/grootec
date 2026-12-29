@@ -27,10 +27,11 @@ setp    lcec.0.AI1.ain-1-scale          10
 net     DI-CNC-min-home-x               <= lcec.0.DI1.din-0-not
 
 # --- DI CNC-MIN-HOME-Y1 --- D1 PIN 2
-net     DI-CNC-min-home-y1              <= lcec.0.DI1.din-2-not
+# Y1/Y2 switches are wired crossed: Y1 switch arrives on din-3, Y2 on din-2 (verified 2026-12-21 by pressing each switch)
+net     DI-CNC-min-home-y1              <= lcec.0.DI1.din-3-not
 
 # --- DI CNC-MIN-HOME-Y2 --- D1 PIN 6 
-net     DI-CNC-min-home-y2              <= lcec.0.DI1.din-3-not
+net     DI-CNC-min-home-y2              <= lcec.0.DI1.din-2-not
 
 # --- DI CNC-MIN-HOME-Z --- D1 PIN 3
 net     DI-CNC-min-home-z               <= lcec.0.DI1.din-4-not

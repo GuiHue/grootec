@@ -1,0 +1,28 @@
+{
+ "reason": "Y1 + Y2 in the large range. Y1 + Y2 alone over 200 to 1050 mm, with the same values as in the middle. Shows whether the axis also stays calm on long travel and at a sustained 9 m/min.",
+ "changes": [],
+ "session": "xy-4",
+ "decision": "7fa81da0033ba4dc51535df5eeeb9b7c6ff395316d4594d8b3d00ac7a470fa64",
+ "run": {
+  "program": "nc/guide_y_large.ngc",
+  "program_sha256": "9128821cf488c8b7cca519b264cd089ca5ca5e12c8a8e71954260a4edca9f444",
+  "axes": "Y1 + Y2. Before that X and Y move at 50 mm/s to X336 Y627",
+  "max_feed": "9000 mm/min",
+  "area_abs_mm": {
+   "x": [
+    326,
+    346
+   ],
+   "y": [
+    190,
+    1060
+   ],
+   "z": [
+    -0.5,
+    0.5
+   ]
+  },
+  "before": "Table clear, no tool in the spindle, Z at the top. E-stop in hand",
+  "after": "After a complete recording X and Y move at 100 mm/s to X10 Y10, for this the range from 5 mm applies"
+ }
+}

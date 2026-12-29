@@ -1,0 +1,97 @@
+( Guided XY tuning, program 4 "validate", version 2 )
+( WHAT MOVES: X and Y together, lines and circles at three places of the table: )
+( X150 Y250, X336 Y627 and X520 Y1000, never more than 50 mm away from there, starting in the middle. Machine coordinates. )
+( BEFORE: start run-xy.sh, Home All - Z goes up first -, check that Z is up. The whole table must be clear: )
+(         no workpiece, clamps or tools anywhere X and Y can reach. Hand on the E-stop. )
+( FIRST TIME: run it once at 10 to 20 % feed override without recording and watch it to the end. )
+( MEASURING: ./record.sh validate  in a second terminal, then this program at exactly 100 % feed override. )
+( Don't edit it: recordings only compare if the program is the same. A change needs a new version number below. )
+
+( line through the centre, 100 mm long, there and back: centre x, centre y, angle, feed, segment )
+o<guide_line> sub
+  #<dx> = [50 * COS[#3]]
+  #<dy> = [50 * SIN[#3]]
+  F6000
+  G53 G1 X[#1 - #<dx>] Y[#2 - #<dy>]
+  F#4
+  G4 P0.5
+  M68 E0 Q#5
+  G53 G1 X[#1 + #<dx>] Y[#2 + #<dy>]
+  G4 P0.5
+  G53 G1 X[#1 - #<dx>] Y[#2 - #<dy>]
+  G4 P0.5
+  M68 E0 Q0
+o<guide_line> endsub
+
+( 3 full turns, first CCW as segment s, then CW as segment s + 1: centre x, centre y, radius, feed, s )
+( I and J are relative to the current point, so work offsets don't matter )
+o<guide_circle> sub
+  F6000
+  G53 G1 X[#1 + #3] Y#2
+  F#4
+  G4 P0.5
+  M68 E0 Q#5
+  G3 I[0 - #3] J0 P3
+  G4 P0.5
+  M68 E0 Q0
+  G4 P0.5
+  M68 E0 Q[#5 + 1]
+  G2 I[0 - #3] J0 P3
+  G4 P0.5
+  M68 E0 Q0
+o<guide_circle> endsub
+
+( all validation segments at one place: centre x, centre y, segment offset )
+o<guide_place> sub
+  F6000
+  G53 G1 X#1 Y#2
+  o<guide_line> call [#1] [#2] [45]  [6000] [#3 + 110]
+  o<guide_line> call [#1] [#2] [-45] [6000] [#3 + 111]
+  o<guide_line> call [#1] [#2] [45]  [1500] [#3 + 112]
+  o<guide_circle> call [#1] [#2] [25] [1500] [#3 + 203]
+  o<guide_circle> call [#1] [#2] [25] [6000] [#3 + 205]
+  o<guide_circle> call [#1] [#2] [50] [6000] [#3 + 207]
+o<guide_place> endsub
+
+G17 G21 G40 G49 G61 G80 G90 G91.1 G94
+( a rotated work coordinate system would also turn I and J, so refuse to run with one: G10 L2 P1 R0 clears G54 )
+o10 if [#[5210 + 20 * #5220] NE 0]
+  (ABORT, The active work coordinate system is rotated. Set its rotation to 0 first.)
+o10 endif
+
+M68 E0 Q0          ( segment 0 = not measured )
+M68 E2 Q2          ( program version )
+M68 E1 Q4          ( program number )
+
+F3000
+G53 G1 X336 Y627
+
+( --- not measured: small swings around the middle, getting wider and faster. If new gains ring, it shows here --- )
+G4 P0.5
+F600
+G53 G1 X334 Y625
+G53 G1 X338 Y629
+F1500
+G53 G1 X326 Y617
+G53 G1 X346 Y637
+F6000
+G53 G1 X306 Y657
+G53 G1 X366 Y597
+F3000
+G53 G1 X336 Y627
+
+o<guide_place> call [150] [250]  [1000]
+o<guide_place> call [336] [627]  [2000]
+o<guide_place> call [520] [1000] [3000]
+
+M68 E0 Q0          ( tells record.sh that the program is finished )
+M68 E1 Q0
+
+( --- not measured: close to the home switches, so that the next Home All is short. Only when guide/tune.py step says so: )
+( it sets the input once the recording is complete, and it keeps watching. Without it nothing moves here. --- )
+M66 P0 L3 Q20
+o900 if [#5399 EQ 1]
+  F6000
+  G53 G1 X10 Y10
+o900 endif
+M2

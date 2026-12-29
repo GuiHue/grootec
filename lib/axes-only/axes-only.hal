@@ -1,0 +1,64 @@
+# =====================================================================================
+#  groot - AXES-ONLY commissioning HAL (used by grootec-axes.ini, followed by lib/axis.hal)
+#  Motion + EtherCAT + home switches + external E-stop + bus watchdog. Nothing else.
+# =====================================================================================
+
+loadrt  [KINS]KINEMATICS
+loadrt  [EMCMOT]EMCMOT servo_period_nsec=[EMCMOT]SERVO_PERIOD num_joints=[KINS]JOINTS
+# Full bus description: all 16 slaves must be present, otherwise the watchdog below keeps E-stop active.
+# The VFD, IO terminals and EasyCAT go to OP but nothing in this config switches them on.
+loadusr -W lcec_conf lib/ethercat-conf.xml
+loadrt  lcec
+loadrt  groot_error
+# OR of machine-is-on and the AXIS panel "Alarm reset" button -> drive fault reset (see postgui.hal)
+loadrt  or2 names=drive-reset-or
+# Pendant (wired in pendant.hal)
+loadrt  whb_wheel
+loadrt  toggle names=pdnt-estop-toggle
+loadrt  not names=pdnt-estop-not
+loadrt  and2 names=pdnt-y-homed
+
+addf    lcec.read-all           servo-thread
+addf    whb-wheel               servo-thread
+addf    motion-command-handler  servo-thread
+addf    motion-controller       servo-thread
+addf    pdnt-y-homed            servo-thread
+addf    pdnt-estop-toggle       servo-thread
+addf    pdnt-estop-not          servo-thread
+addf    groot-error             servo-thread
+addf    drive-reset-or          servo-thread
+addf    lcec.write-all          servo-thread
+
+# ---------- home switches (= negative limits, see lib/axis.hal) ----------
+net     DI-CNC-min-home-x       <= lcec.0.DI1.din-0-not
+net     DI-CNC-min-home-y1      <= lcec.0.DI1.din-3-not
+net     DI-CNC-min-home-y2      <= lcec.0.DI1.din-2-not
+net     DI-CNC-min-home-z       <= lcec.0.DI1.din-4-not
+net     DI-CNC-min-home-a       <= lcec.0.DI1.din-1-not
+
+# ---------- machine on (lib/axis.hal uses it for the drive fault reset) ----------
+net     machine-is-on           <= halui.machine.is-on   => groot-error.emc-on
+
+# ---------- E-stop: external PILZ contact + EtherCAT watchdog ----------
+# DI-ESTOP-ext high = OK. groot_error drops emc-enable-out on a low input or a bus problem.
+net     DI-ESTOP-ext            <= lcec.0.DI2.din-2      => groot-error.estop-external groot-error.emc-enable-in
+net     emc-enable              <= groot-error.emc-enable-out => iocontrol.0.emc-enable-in
+
+setp    groot-error.ec-slaves   16
+net     ec-slaves-responding    <= lcec.slaves-responding => groot-error.ec-slaves-responding
+net     ec-link-up              <= lcec.link-up          => groot-error.ec-link-up
+net     ec-all-op               <= lcec.all-op           => groot-error.ec-all-op
+
+# Everything else in the error chain is held in its "OK" state (not present in this config)
+# estop-pendant: RESET key, connected in pendant.hal after the GUI is up
+setp    groot-error.estop-pendant    1
+setp    groot-error.air-ok           1
+setp    groot-error.tls-overtravel   1
+setp    groot-error.vfd-err          0
+setp    groot-error.spindle-temp-err 0
+setp    groot-error.emc-auto         0
+setp    groot-error.spindle-enable-in 0
+
+# ---------- tool change: none, just acknowledge ----------
+net     tool-prepare-loopback   iocontrol.0.tool-prepare => iocontrol.0.tool-prepared
+net     tool-change-loopback    iocontrol.0.tool-change  => iocontrol.0.tool-changed

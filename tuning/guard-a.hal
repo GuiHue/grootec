@@ -1,0 +1,15 @@
+# Real-time guard for the guided tuning of A (components/tune_guard.comp). Loaded by tune-a.ini after tuning.hal.
+# Same guard as in guard.hal, with A on its input 0. So LinuxCNC's own message says "X" when A trips; guide/tune.py says A.
+# Units are degrees here: a following error above 0.5 deg + 40 ms * speed trips it.
+# The inputs for Y1, Y2 and pos-z stay free: they read 0 and never trip. After a trip all servos are off.
+loadrt  tune_guard
+addf    tune-guard              servo-thread
+
+net     tune-guard-on           motion.motion-enabled           => tune-guard.machine-on
+net     tune-guard-reset        iocontrol.0.user-request-enable => tune-guard.reset
+net     tune-guard-ok           tune-guard.ok                   => motion.enable groot-error.estop-pendant
+
+net     a-torque-pct            => tune-guard.torque-0
+net     a-ferr-drive            => tune-guard.ferr-0
+net     tune-guard-vel-a        joint.4.vel-cmd                 => tune-guard.vel-0
+net     tune-guard-pos-a        joint.4.pos-fb                  => tune-guard.pos-0

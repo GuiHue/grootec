@@ -1,0 +1,31 @@
+{
+ "reason": "Y1 and Y2: P2.000 = 61. Claude: Finding: With the stiffer speed loop the worst overshoot is 8 um on both sides (13 and 14 um before), both settle inside 10 um after 62 and 66 ms (219 and 325 ms before), and the usual stop overshoots 5 to 7 um. The torque of Y1 near 110 Hz stayed at 0.32 %, below the limit of 0.41 % set before the run. Cause in the loop: Stage 2 is finished with reserve: the real speed bandwidth is about 39 Hz and there is no sign of its limit. What is left is a small rest after the stop. The position loop is now slow compared with the speed loop: P2.000 = 40, while P2.004 / 4 = 61. Why turn this: Stage 3: P2.000 goes to P2.004 / 4 = 61, the ratio from the manual. The calculated step would raise P2.004 to 308 as well and P2.089 to 60. P2.004 stays, because the margin of the coupled Y axis can't be measured and 39 Hz already reaches the lower end of the goal. P2.089 waits one run, so that the effect of P2.000 can be seen alone. What to see or hear afterwards: If right: lag 35.3 ms as before, overshoot no more than 8 um, the rest after the stop goes away faster. If wrong: more overshoot, restless stops or new noise; then P2.000 goes back to 40. Then P2.089 follows, which brings the lag down to that of X. Prediction: lag_y = 35.3, overshoot_y = 7.0, vib_y = 0.5. The fixed rules would: Y1 + Y2 P2.004 247 -> 296; Y1 + Y2 P2.006 39 -> 47; Y1 + Y2 P2.025 3.1 -> 2.6; Y1 + Y2 P2.049 3.1 -> 2.6.",
+ "changes": [
+  "y1:P2.000=40:61",
+  "y2:P2.000=40:61"
+ ],
+ "session": "xy-4",
+ "decision": "befd76730aa31ee0fd188ba91db62df2a1e9465cf05be1ee1ca03872a20344f0",
+ "run": {
+  "program": "nc/guide_y.ngc",
+  "program_sha256": "0da4817014657e93a94a3a7e797d69c6e4be3e2bbfd45bab88d1673c3851b82a",
+  "axes": "Y1 + Y2. Before that X and Y move at 50 mm/s to X336 Y627",
+  "max_feed": "9000 mm/min",
+  "area_abs_mm": {
+   "x": [
+    326,
+    346
+   ],
+   "y": [
+    517,
+    737
+   ],
+   "z": [
+    -0.5,
+    0.5
+   ]
+  },
+  "before": "Table clear, no tool in the spindle, Z at the top. E-stop in hand",
+  "after": "After a complete recording X and Y move at 100 mm/s to X10 Y10, for this the range from 5 mm applies"
+ }
+}

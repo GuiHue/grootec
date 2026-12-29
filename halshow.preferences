@@ -1,14 +1,15 @@
 # Halshow settings
 # This file is generated automatically.
-wm geometry . 1307x925+283+27
-placeFrames 0.23552123552123552
-set ::ratio 0.23552123552123552
+wm geometry . 967x475+343+302
+placeFrames 0.3
+set ::ratio 0.3
 set ::old_w_leftf 160
 set ::watchlist {
-    pin+lcec.0.spindle.act-current
-    pin+lcec.0.spindle.drive-temp
-    pin+lcec.0.spindle.vel-fb-rpm
-    pin+thermistor.0.temperature-c
+    sig+DI-CNC-min-home-x
+    sig+DI-CNC-min-home-y1
+    sig+DI-CNC-min-home-y2
+    sig+DI-CNC-min-home-z
+    sig+DI-CNC-min-home-a
 }
 set ::workmode watchhal
 set ::watchInterval 100

@@ -1,0 +1,30 @@
+{
+ "reason": "X: P2.004 = 295, P2.006 = 47. Claude: Befund: Der Nachlauf ist in allen Läufen 15,28 ms und passt zu P2.089 = 75. Die Spindelstörung mit 10 mm Teilung hinterlässt beim gleichmäßigen Fahren bis etwa 1,5 µm Fehler. Pfeifen wurde nicht erkannt, die Analyse zeigt 12,3 dB Reserve. Ursache im Regelkreis: Wie steif X gegen Störungen ist, bestimmt zuerst der Drehzahlregler. Er steht bei etwa 41 Hz Bandbreite, die Trägheit stimmt (gemessen 38,1, eingestellt 38,2). Warum hier drehen: Erst der innere Regler, danach Lage und Nachlauf. P2.004 um 15 % auf 295 (47 Hz), P2.006 dazu passend auf 47. Die festen Regeln würden 20 % gehen und die Filter ändern. Ich bleibe darunter, damit mehr Reserve bleibt und die Filter die Spitze bei 2,9 kHz weiter dämpfen. Danach zu sehen oder zu hören: Der Nachlauf bleibt gleich, denn den ändert dieser Schritt nicht. Der Fehler durch die Spindel sollte etwas kleiner werden. Zu hören sein sollte nichts Neues. Pfeifen oder mehr Rauschen am Motor zeigt, dass es zu viel ist. Vorhersage: lag_x = 15,3, overshoot_x = 0,7, vib_x = 3,4. Die festen Regeln würden: X P2.004 257 -> 308; X P2.006 41 -> 49; X P2.025 3.0 -> 2.5; X P2.049 3.0 -> 2.5.",
+ "changes": [
+  "x:P2.004=257:295",
+  "x:P2.006=41:47"
+ ],
+ "session": "xy-2",
+ "decision": "2e57d8fc6f0df6c5c5433820f92d1c761a2715979f275cd3c004ee86dc5506c7",
+ "run": {
+  "program": "nc/guide_x.ngc",
+  "program_sha256": "a179f06a859a8b9ee253df3eba4f29f66ede863d2ab5a5fef19eb417f4ebe27f",
+  "axes": "X. Vorher fahren X und Y mit 50 mm/s in die Mitte",
+  "max_feed": "9000 mm/min",
+  "area_abs_mm": {
+   "x": [
+    226,
+    446
+   ],
+   "y": [
+    40,
+    60
+   ],
+   "z": [
+    -0.5,
+    0.5
+   ]
+  },
+  "before": "Tisch leer, kein Werkzeug in der Spindel, Z oben. Not-Aus in der Hand"
+ }
+}
