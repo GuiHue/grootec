@@ -1,0 +1,8 @@
+partdown 3
+part "Passstift 5x20 gehärtet DIN 6325" {
+  material "1018 steel"
+  color "#9aa1a8"
+  bought
+  sketch s on yz(-10 mm) { pin = circle(d: 5 mm) }
+  pin = extrude(s, 20 mm)
+}

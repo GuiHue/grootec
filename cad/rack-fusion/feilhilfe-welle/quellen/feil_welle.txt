@@ -1,0 +1,15 @@
+partdown 3
+part "Welle 12 mm mit drei Abflachungen" {
+  material "1018 steel"
+  color "#d5d9dd"
+  bought
+  param length = 660 mm in 300..700 mm "Länge der Welle"
+  sketch s on yz(-330 mm) { rod = circle(d: 12 mm, center: [0, 6 mm]) }
+  shaft = extrude(s, length)
+  sketch flat_plan on yz(-309.2 mm) { f = rect(14 mm, 4 mm, center: [0, 13 mm]) }
+  flat_left = cut(flat_plan, depth: 20.8 mm)
+  sketch flat_mid_plan on yz(3.4 mm) { f = rect(14 mm, 4 mm, center: [0, 13 mm]) }
+  flat_mid = cut(flat_mid_plan, depth: 20.8 mm)
+  sketch flat_right_plan on yz(330 mm) { f = rect(14 mm, 4 mm, center: [0, 13 mm]) }
+  flat_right = cut(flat_right_plan, depth: 20.8 mm)
+}
