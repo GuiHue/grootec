@@ -12,8 +12,9 @@ tried. Nothing here is loaded by an ini file.
 ## Idea
 
 - **Green** = tool in place. The place sensor switches it on the board. It works without LinuxCNC.
-- **Red** = the one active place, set by `rack-chain.active` (1 to 8, 0 = none). An occupied active place shows both colours.
-- The 8 sensors and 8 red LEDs go through two shift registers: 3 outputs, 1 input.
+- **Red** = the one active place, set by `rack-chain.active` (1 to 9, 0 = none). An occupied active place shows both colours.
+- The 9 sensors and 9 red LEDs go through four shift registers (two 74HC595, two 74HC165): 3 outputs, 1 input. Place 9 uses
+  the first bit of the second pair; its seven spare inputs are tied to 0 V and must read 0, otherwise the link counts as broken.
 - The hood has its own wires and its own controller, see [RACK-HOOD.md](RACK-HOOD.md). A fault in the chain cannot report a wrong hood
   position.
 
@@ -39,16 +40,18 @@ does not cut the 24 V of DO1: the link would drop with it. The rack and the term
 
 ## Speed
 
-One bit takes 8 ms because of the 3 ms input filter of an EL1008. A frame takes 0.2 s and two frames must agree, so a sensor
-arrives after 0.4 to 0.6 s (simulated). Place sensors do not need more. **Never use them to stop an axis.**
+One bit takes 8 ms because of the 3 ms input filter of an EL1008. A frame has 40 bits (9 places, was 24 bits for 8) and takes 0.32 s, and two frames must agree, so a sensor
+arrives after 0.65 to 1.0 s (calculated for 9 places; the test was not rerun after the change, see below). Place sensors do not need more. **Never use them to stop an axis.**
 
 ## Rules for macros and HAL
 
 - `occupied-N` and `empty-N` are **both FALSE** without a link. Ask for the one that is needed, never for "not occupied".
 - A broken wire between a sensor and the board reads as *empty*, as with direct wiring. After putting a tool down, wait for
   *occupied*.
-- `link-ok` drops at most about 0.4 s after any of the four wires breaks, the return wire touches 24 V, or the rack loses its
-  supply (simulated, all seven faults with four sensor patterns).
+- `link-ok` drops at most about 0.7 s after any of the four wires breaks, the return wire touches 24 V, or the rack loses its
+  supply (simulated for 8 places, all seven faults with four sensor patterns).
+- **Not yet run for 9 places:** `components/test/test_rack_chain.py` was rewritten for 9 places and the 40 bit frame, but it
+  has not been executed since. Run it on a machine with LinuxCNC before the board is ordered.
 
 ## Why not a decoder (one of eight)
 

@@ -36,7 +36,7 @@ it, not before.
 | GPIO9 | free | reads J2 over a divider: HIGH = pull resistors at 24 V = NPN |
 | GPIO8 | free | output POL: HIGH = invert the place sensors (NPN xor normally closed) |
 
-J2 and J3 apply to all ten inductive inputs together (8 places, 2 hood switches), and each is set to what is printed on the
+J2 and J3 apply to all eleven inductive inputs together (9 places, 2 hood switches), and each is set to what is printed on the
 sensor: no thinking about levels. J2 switches the pull resistors in hardware. The firmware reads both jumpers and works out
 whether "actuated" is HIGH or LOW on the wire. For the places it tells the XOR gates in front of the shift register and the
 green LEDs through POL, so `rack_chain` always sees "tool is there" as 1; for the hood switches it inverts by itself. Until the
