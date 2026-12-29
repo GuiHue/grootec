@@ -200,7 +200,7 @@ part "Verschlussblock Messsensor" {
 }
 '''
 # ---- version 6: more room for board and wires, blow-off closed until it is fitted
-PCB=dict(w=94,d=82,holes=[(3.6,40),(90.4,40),(46.6,77.6)],dx=20.9,dz=6.3)   # x from the left edge, y from the front edge
+PCB=dict(w=94,d=82,holes=[(3.6,51.2),(90.4,31.7),(46.6,77.4)],dx=20.9,dz=6.3)   # x from the left edge, y from the front edge
 BX,BY=26.0,26.5; HO=[(BX+a,BY+b) for a,b in PCB['holes']]; DX,DZ=BX+PCB['dx'],10.1+PCB['dz']
 pts=lambda q:'['+', '.join(f'[{a:g} mm, {b:g} mm]' for a,b in q)+']'
 side='[[20 mm, 2 mm], [111 mm, 2 mm], [111 mm, 38.6 mm], [77.8 mm, 38.6 mm], [49.6 mm, 44.64 mm], [42.8 mm, 46.1 mm], [33 mm, 53.7 mm], [20 mm, 53.7 mm]]'
@@ -248,7 +248,7 @@ part "Platinenkasten, liegend" {{
   lid_inserts = cut(lid_insert_plan, depth: 7 mm)
   // D-Sub 15: shell and both screw locks pass the rear wall
   // rough: height of the plug's middle above the board, measure the bought one
-  sketch dsub_plan on xz(-108 mm) {{ dsub = rect(27 mm, 10 mm, center: [{DX:g} mm, {DZ:g} mm], corner: 2 mm) + circle(d: 3.3 mm, center: [{DX-16.65:g} mm, {DZ:g} mm]) + circle(d: 3.3 mm, center: [{DX+16.65:g} mm, {DZ:g} mm]) }}
+  sketch dsub_plan on xz(-108 mm) {{ dsub = rect(27 mm, 11.6 mm, center: [{DX:g} mm, {DZ:g} mm], corner: 2 mm) + rect(3.4 mm, 5.4 mm, center: [{DX-16.65:g} mm, {DZ:g} mm], corner: 1.6 mm) + rect(3.4 mm, 5.4 mm, center: [{DX+16.65:g} mm, {DZ:g} mm], corner: 1.6 mm) }}
   dsub = cut(dsub_plan, depth: 4 mm)
   // Cable of the lying sensor leaves here, the lid holds it down. It does not go through the board
   sketch laser_plan on xz(-108 mm) {{ laser = rect(5.4 mm, 10 mm, center: [86 mm, 34.6 mm]) }}
@@ -296,15 +296,17 @@ part "Rack-Platine, 9 Plätze, liegend" {{
   // rough: outline and terminals of the 9 place board, parts on top
   sketch board_plan on xy(8.5 mm) {{ board = rect({PCB['w']} mm, {PCB['d']} mm, center: [{BX+PCB['w']/2:g} mm, {BY+PCB['d']/2:g} mm], corner: 1 mm) - {' - '.join(f'circle(d: 3.2 mm, center: [{a:g} mm, {b:g} mm])' for a,b in HO)} }}
   board = extrude(board_plan, 1.6 mm)
-  sketch term_plan on xy(10.1 mm) {{ rows = rect(86 mm, 7.3 mm, center: [73 mm, 50.2 mm]) + rect(80 mm, 7.3 mm, center: [73 mm, 68 mm]) }}
+  sketch term_plan on xy(10.1 mm) {{ rows = rect(86 mm, 7.3 mm, center: [73 mm, 50.2 mm]) + rect(78.8 mm, 7.3 mm, center: [78.1 mm, 66.2 mm]) }}
   terminals = extrude(term_plan, 8.6 mm)
-  sketch dsub_plan on xy(10.1 mm) {{ body = rect(39.2 mm, 13.8 mm, center: [{DX:g} mm, {BY+PCB['d']-7.1:g} mm]) }}
+  sketch dsub_plan on xy(10.1 mm) {{ body = rect(39.2 mm, 15 mm, center: [{DX:g} mm, {BY+PCB['d']-7.5:g} mm]) }}
   dsub = extrude(dsub_plan, 12.5 mm)
   sketch shell_plan on xz(-114.5 mm) {{ shell = rect(25.3 mm, 8.4 mm, center: [{DX:g} mm, {DZ:g} mm], corner: 2 mm) }}
   shell = extrude(shell_plan, 6 mm)
   // rough: driver module on sockets with heat sink, 28 mm
-  sketch driver_plan on xy(10.1 mm) {{ driver = rect(15.7 mm, 17.8 mm, center: [107.85 mm, 88 mm]) }}
+  sketch driver_plan on xy(10.1 mm) {{ driver = rect(15.7 mm, 17.8 mm, center: [107.85 mm, 85.2 mm]) }}
   driver = extrude(driver_plan, 28 mm)
+  sketch tall_plan on xy(10.1 mm) {{ tall = rect(12 mm, 8 mm, center: [102 mm, 101.5 mm]) + rect(8.6 mm, 8.5 mm, center: [115.3 mm, 101.75 mm]) }}
+  tall = extrude(tall_plan, 12 mm)
 }}
 '''
 T['stecker_hinten']=T['stecker_hinten'].replace('-146.6 mm','-159.5 mm').replace('-183.8 mm','-196.7 mm').replace('[46.9 mm, 16.4 mm]',f'[{DX:g} mm, {DZ:g} mm]')

@@ -4,15 +4,17 @@ part "Rack-Platine, 9 Plätze, liegend" {
   color "#2f7d4f"
   bought
   // rough: outline and terminals of the 9 place board, parts on top
-  sketch board_plan on xy(8.5 mm) { board = rect(94 mm, 82 mm, center: [73 mm, 67.5 mm], corner: 1 mm) - circle(d: 3.2 mm, center: [29.6 mm, 66.5 mm]) - circle(d: 3.2 mm, center: [116.4 mm, 66.5 mm]) - circle(d: 3.2 mm, center: [72.6 mm, 104.1 mm]) }
+  sketch board_plan on xy(8.5 mm) { board = rect(94 mm, 82 mm, center: [73 mm, 67.5 mm], corner: 1 mm) - circle(d: 3.2 mm, center: [29.6 mm, 77.7 mm]) - circle(d: 3.2 mm, center: [116.4 mm, 58.2 mm]) - circle(d: 3.2 mm, center: [72.6 mm, 103.9 mm]) }
   board = extrude(board_plan, 1.6 mm)
-  sketch term_plan on xy(10.1 mm) { rows = rect(86 mm, 7.3 mm, center: [73 mm, 50.2 mm]) + rect(80 mm, 7.3 mm, center: [73 mm, 68 mm]) }
+  sketch term_plan on xy(10.1 mm) { rows = rect(86 mm, 7.3 mm, center: [73 mm, 50.2 mm]) + rect(78.8 mm, 7.3 mm, center: [78.1 mm, 66.2 mm]) }
   terminals = extrude(term_plan, 8.6 mm)
-  sketch dsub_plan on xy(10.1 mm) { body = rect(39.2 mm, 13.8 mm, center: [46.9 mm, 101.4 mm]) }
+  sketch dsub_plan on xy(10.1 mm) { body = rect(39.2 mm, 15 mm, center: [46.9 mm, 101 mm]) }
   dsub = extrude(dsub_plan, 12.5 mm)
   sketch shell_plan on xz(-114.5 mm) { shell = rect(25.3 mm, 8.4 mm, center: [46.9 mm, 16.4 mm], corner: 2 mm) }
   shell = extrude(shell_plan, 6 mm)
   // rough: driver module on sockets with heat sink, 28 mm
-  sketch driver_plan on xy(10.1 mm) { driver = rect(15.7 mm, 17.8 mm, center: [107.85 mm, 88 mm]) }
+  sketch driver_plan on xy(10.1 mm) { driver = rect(15.7 mm, 17.8 mm, center: [107.85 mm, 85.2 mm]) }
   driver = extrude(driver_plan, 28 mm)
+  sketch tall_plan on xy(10.1 mm) { tall = rect(12 mm, 8 mm, center: [102 mm, 101.5 mm]) + rect(8.6 mm, 8.5 mm, center: [115.3 mm, 101.75 mm]) }
+  tall = extrude(tall_plan, 12 mm)
 }

@@ -19,7 +19,7 @@ part "Platinenkasten, liegend" {
   sketch side_r_plan on yz(120.4 mm) { side = polygon([[20 mm, 2 mm], [111 mm, 2 mm], [111 mm, 38.6 mm], [77.8 mm, 38.6 mm], [49.6 mm, 44.64 mm], [42.8 mm, 46.1 mm], [33 mm, 53.7 mm], [20 mm, 53.7 mm]]) }
   side_r = extrude(side_r_plan, 1.6 mm)
   // Board on posts with M3 inserts, 3.5 mm above the floor for the solder pins
-  sketch post_plan on xy(2 mm) { posts = repeat(circle(d: 7 mm), at: [[29.6 mm, 66.5 mm], [116.4 mm, 66.5 mm], [72.6 mm, 104.1 mm]]) }
+  sketch post_plan on xy(2 mm) { posts = repeat(circle(d: 7 mm), at: [[29.6 mm, 77.7 mm], [116.4 mm, 58.2 mm], [72.6 mm, 103.9 mm]]) }
   posts = extrude(post_plan, 6.5 mm)
   // Two bosses for the lid's screws
   sketch boss_plan on xz(-33 mm) { bosses = circle(d: 8 mm, center: [30.5 mm, 59.5 mm]) + circle(d: 8 mm, center: [115.5 mm, 59.5 mm]) }
@@ -36,13 +36,13 @@ part "Platinenkasten, liegend" {
   // M6 countersunk into both rear grooves. Lower pair: ball-end key over the rear wall, before the board goes in
   sketch m6_plan on xz(-20 mm) { m6 = repeat(circle(d: 6.6 mm), at: [[60 mm, 20 mm], [92 mm, 20 mm], [64 mm, 60 mm], [89 mm, 60 mm]]) }
   screws = cut(m6_plan, depth: 5 mm)
-  sketch insert_plan on xy(8.5 mm) { pcb = repeat(circle(d: 4 mm), at: [[29.6 mm, 66.5 mm], [116.4 mm, 66.5 mm], [72.6 mm, 104.1 mm]]) }
+  sketch insert_plan on xy(8.5 mm) { pcb = repeat(circle(d: 4 mm), at: [[29.6 mm, 77.7 mm], [116.4 mm, 58.2 mm], [72.6 mm, 103.9 mm]]) }
   pcb_inserts = cut(insert_plan, depth: 6 mm)
   sketch lid_insert_plan on xz(-26 mm) { lid = circle(d: 4 mm, center: [30.5 mm, 59.5 mm]) + circle(d: 4 mm, center: [115.5 mm, 59.5 mm]) }
   lid_inserts = cut(lid_insert_plan, depth: 7 mm)
   // D-Sub 15: shell and both screw locks pass the rear wall
   // rough: height of the plug's middle above the board, measure the bought one
-  sketch dsub_plan on xz(-108 mm) { dsub = rect(27 mm, 10 mm, center: [46.9 mm, 16.4 mm], corner: 2 mm) + circle(d: 3.3 mm, center: [30.25 mm, 16.4 mm]) + circle(d: 3.3 mm, center: [63.55 mm, 16.4 mm]) }
+  sketch dsub_plan on xz(-108 mm) { dsub = rect(27 mm, 11.6 mm, center: [46.9 mm, 16.4 mm], corner: 2 mm) + rect(3.4 mm, 5.4 mm, center: [30.25 mm, 16.4 mm], corner: 1.6 mm) + rect(3.4 mm, 5.4 mm, center: [63.55 mm, 16.4 mm], corner: 1.6 mm) }
   dsub = cut(dsub_plan, depth: 4 mm)
   // Cable of the lying sensor leaves here, the lid holds it down. It does not go through the board
   sketch laser_plan on xz(-108 mm) { laser = rect(5.4 mm, 10 mm, center: [86 mm, 34.6 mm]) }
