@@ -22,6 +22,13 @@ pin in bit air_ok;
 pin in u32 vfd_error_code;
 pin in bit tls_overtravel;
 
+pin in bit air_trip_enable = 1 "0: air_ok is only shown, it does not stop the machine";
+pin in bit spindle_temp_trip_enable = 1 "0: spindle_temp_err is only shown, it does not stop the machine";
+pin out u32 trip_code """What switched the machine off last. Set by the first cause, kept after the
+machine is off, cleared when it is switched on again. 0 none, 1 E-stop pendant, 2 E-stop safety relay,
+3 spindle drive, 4 spindle temperature, 5 air pressure, 6 tool setter overtravel, 7 EtherCAT slaves
+missing, 8 EtherCAT link, 9 EtherCAT not in OP.""";
+
 pin in bit axis_fault_a;
 pin in bit axis_fault_x;
 pin in bit axis_fault_y2;
@@ -51,8 +58,16 @@ function _;
 #ifndef spindle_fault_out_set
 #define spindle_fault_out_set(v) (spindle_fault_out = (v))
 #endif
+#ifndef trip_code_set
+#define trip_code_set(v) (trip_code = (v))
+#endif
+
+/* remember the first cause only */
+#define TRIP(n) do { if (!data.trip) data.trip = (n); } while (0)
 
 typedef struct {
+  int last_emc_on;
+  int trip;
   int last_estop_pendant;
   int last_estop_external;
   int last_vfd_err;
@@ -74,6 +89,8 @@ typedef struct {
 } groot_err_data;
 
 EXTRA_SETUP() {
+  data.last_emc_on = 0;
+  data.trip = 0;
   data.last_estop_pendant = 0;
   data.last_estop_external = 0;
   data.last_vfd_err = 0;
@@ -98,6 +115,10 @@ FUNCTION(_) {
   int enable_out = emc_enable_in;
   int fault_out = 0;
 
+//  a new switch-on clears the stored cause
+  if (emc_on && !data.last_emc_on) data.trip = 0;
+  data.last_emc_on = emc_on;
+
 //  check if emc is on
   if (!emc_on) {
     data.last_estop_pendant = 0;
@@ -118,11 +139,13 @@ FUNCTION(_) {
 
     emc_enable_out_set(enable_out);
     spindle_fault_out_set(fault_out);
+    trip_code_set(data.trip);
     return;
   }
   
 
   if (!estop_pendant) {
+    TRIP(1);
        enable_out = 0;
     if (data.last_estop_pendant) {
       rtapi_print_msg(RTAPI_MSG_ERR, "E-Stop pendant!\n");
@@ -131,6 +154,7 @@ FUNCTION(_) {
   data.last_estop_pendant = estop_pendant;
 
   if (!estop_external) {
+    TRIP(2);
     if (data.last_estop_external) {
       
       rtapi_print_msg(RTAPI_MSG_ERR, "Hardware E-Stop safety relay triggered!\n");
@@ -139,6 +163,7 @@ FUNCTION(_) {
   data.last_estop_external = estop_external;
 
   if (vfd_err && vfd_error_code != VFD_ERROR_STO) {
+    TRIP(3);
     enable_out = 0;
     fault_out = 1;
     if (!data.last_vfd_err) {
@@ -147,21 +172,23 @@ FUNCTION(_) {
   }
   data.last_vfd_err = vfd_err;
 
-  if (spindle_temp_err) {
+  if (spindle_temp_err && spindle_temp_trip_enable) {
+    TRIP(4);
     enable_out = 0;
     if (!data.last_spindle_temp_err) {
       rtapi_print_msg(RTAPI_MSG_ERR, "Spindle overtemp error!\n");
     }
   }
-  data.last_spindle_temp_err = spindle_temp_err;
+  data.last_spindle_temp_err = spindle_temp_err && spindle_temp_trip_enable;
 
-  if (!air_ok) {
+  if (!air_ok && air_trip_enable) {
+    TRIP(5);
     enable_out = 0;
     if (data.last_air_ok) {
       rtapi_print_msg(RTAPI_MSG_ERR, "Air failure (pressure below treshold)!\n");
     }
   }
-  data.last_air_ok = air_ok;
+  data.last_air_ok = air_ok || !air_trip_enable;
 
   // if (axis_fault_a) {
   //   enable_out = 0;
@@ -205,6 +232,7 @@ FUNCTION(_) {
 
 
   if (!tls_overtravel) {
+    TRIP(6);
     enable_out = 0;
     if (data.last_tls_overtravel) {
       rtapi_print_msg(RTAPI_MSG_ERR, "Tool Lenght Sensor Overtravel!\n");
@@ -224,6 +252,7 @@ FUNCTION(_) {
 
   ec_slaves_responding_ok = (ec_slaves_responding == ec_slaves);
   if (!ec_slaves_responding_ok) {
+    TRIP(7);
     enable_out = 0;
     if (data.last_ec_slaves_responding_ok) {
       rtapi_print_msg(RTAPI_MSG_ERR, "EtherCAT: Not all %d slaves responding!\n", ec_slaves);
@@ -232,6 +261,7 @@ FUNCTION(_) {
   data.last_ec_slaves_responding_ok = ec_slaves_responding_ok;
 
   if (!ec_link_up) {
+    TRIP(8);
     enable_out = 0;
     if (data.last_ec_link_up) {
       rtapi_print_msg(RTAPI_MSG_ERR, "EtherCAT: Link down!\n");
@@ -240,6 +270,7 @@ FUNCTION(_) {
   data.last_ec_link_up = ec_link_up;
 
   if (!ec_all_op) {
+    TRIP(9);
     enable_out = 0;
     if (data.last_ec_all_op) {
       rtapi_print_msg(RTAPI_MSG_ERR, "EtherCAT: Not all slaves in OP mode!\n");
@@ -249,4 +280,5 @@ FUNCTION(_) {
 
   emc_enable_out_set(enable_out);
   spindle_fault_out_set(fault_out);
+  trip_code_set(data.trip);
 }

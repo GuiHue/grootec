@@ -1,6 +1,8 @@
 # example of a machine specific settings
 windows:
   mainwindow:
+    # groot tweaks in custom_probebasic.py (got lost when this file was replaced on Dec 21)
+    provider: custom_probebasic:CustomProbeBasic
     kwargs:
       confirm_exit: false
 
