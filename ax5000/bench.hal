@@ -1,0 +1,49 @@
+# AX5000 bench test: one axis, velocity command to the drive, position loop here.
+loadrt [KINS]KINEMATICS
+loadrt [EMCMOT]EMCMOT servo_period_nsec=[EMCMOT]SERVO_PERIOD num_joints=[KINS]JOINTS
+loadusr -W lcec_conf [AX]XML
+loadrt lcec
+loadrt pid names=a-pid
+loadrt and2 names=estop-and
+loadrt estop_latch names=estop
+
+addf lcec.read-all          servo-thread
+addf motion-command-handler servo-thread
+addf motion-controller      servo-thread
+addf a-pid.do-pid-calcs     servo-thread
+addf estop-and              servo-thread
+addf estop                  servo-thread
+addf lcec.write-all         servo-thread
+
+# scale: motor turns per degree. The driver reads counts per turn (S-0-0079) from the drive itself.
+setp [AX](PIN).srv-scale    [AX]SCALE
+
+setp a-pid.Pgain            [AX]P
+setp a-pid.FF1              [AX]FF1
+setp a-pid.maxoutput        [AX]MAX_OUTPUT
+
+net a-pos-cmd   joint.0.motor-pos-cmd       => a-pid.command
+net a-vel-cmd   joint.0.vel-cmd             => a-pid.command-deriv
+net a-pos-fb    [AX](PIN).enc-pos-abs       => a-pid.feedback joint.0.motor-pos-fb
+net a-vel-out   a-pid.output                => [AX](PIN).srv-velo-cmd
+
+# the loop closes only once the drive reports enabled (brake release takes about 0.1 s)
+net a-enable    joint.0.amp-enable-out      => [AX](PIN).srv-enable
+net a-enabled   [AX](PIN).srv-enabled       => a-pid.enable
+net a-fault     [AX](PIN).srv-fault         => joint.0.amp-fault-in
+
+# for halshow/halscope
+net a-torque    [AX](PIN).srv-torque-fb-pct
+net a-diag      [AX](PIN).srv-diag
+net a-status    [AX](PIN).srv-status
+
+# Software stop only: E-stop button in the GUI and "drive not in OP". The real E-stop must cut the mains
+# contactor or the drive's STO input, it must NOT rely on this.
+net user-estop  iocontrol.0.user-enable-out      => estop-and.in0
+net ax-oper     lcec.0.ax.slave-oper             => estop-and.in1
+net estop-ok    estop-and.out                    => estop.ok-in
+net estop-reset iocontrol.0.user-request-enable  => estop.reset
+net estop-out   estop.ok-out                     => iocontrol.0.emc-enable-in
+
+net tool-prep   iocontrol.0.tool-prepare => iocontrol.0.tool-prepared
+net tool-chg    iocontrol.0.tool-change  => iocontrol.0.tool-changed

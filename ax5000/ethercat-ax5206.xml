@@ -1,0 +1,16 @@
+<masters>
+  <!-- Bench test: the AX5206 is the ONLY slave on this bus. Not for the mill (its config expects 16 slaves).
+       Timing as in the AX5106 setup that runs on the LinuxCNC forum (topic 53274): 250 us SYNC0, 1 ms cycle.
+       sync1Cycle must be appTimePeriod - sync0Cycle. -->
+  <master idx="0" appTimePeriod="1000000" refClockSyncCycles="-1">
+    <slave idx="0" type="AX5206" name="ax">
+      <!-- Motor, feedback and controller data, sent to the drive at every bus start (SoE, PREOP).
+           Written by startup.py. Missing or incomplete file = LinuxCNC does not start, on purpose.
+           Do not use <idnConfig> here instead: the lcec parser (1.49) rejects it. -->
+      <initCmds filename="ax-startup.xml"/>
+      <dcConf assignActivate="730" sync0Cycle="250000" sync0Shift="0" sync1Cycle="750000" sync1Shift="0"/>
+      <!-- adds the diagnostic number S-0-0390 to the cyclic data: pin srv-diag. startup.py matches the AT list. -->
+      <modParam name="enableDiag" value="true"/>
+    </slave>
+  </master>
+</masters>

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<!-- PLACEHOLDERS, no real value in here. Every <Data> is TODO until the motor data are entered.
+     Easier than filling this in: use the startup list exported from TwinCAT as input for startup.py.
+     By hand: replace TODO with the raw value, hex, low byte first (3200 = 800c0000 with 4 bytes).
+     Entries the TwinCAT list does not have can be deleted; startup.py says which ones are required. -->
+<EtherCATMailbox><SoE><InitCmds>
+  <InitCmd><Transition>IP</Transition><Comment>Feature flags</Comment><DriveNo>0</DriveNo><IDN>32778</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Nominal mains voltage, 0.1 V</Comment><DriveNo>0</DriveNo><IDN>32969</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Mains voltage positive tolerance range</Comment><DriveNo>0</DriveNo><IDN>32970</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Mains voltage negative tolerance range</Comment><DriveNo>0</DriveNo><IDN>32971</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Power management control word</Comment><DriveNo>0</DriveNo><IDN>32972</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Max DC link voltage, 0.1 V</Comment><DriveNo>0</DriveNo><IDN>32984</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Configured safety option</Comment><DriveNo>0</DriveNo><IDN>34768</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Configured drive type</Comment><DriveNo>0</DriveNo><IDN>32822</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Configured motor type</Comment><DriveNo>0</DriveNo><IDN>32821</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Motor construction type</Comment><DriveNo>0</DriveNo><IDN>32818</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Number of pole pairs</Comment><DriveNo>0</DriveNo><IDN>32819</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Motor peak current, mA</Comment><DriveNo>0</DriveNo><IDN>109</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Motor continuous stall current, mA</Comment><DriveNo>0</DriveNo><IDN>111</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Motor rated current, mA</Comment><DriveNo>0</DriveNo><IDN>196</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Maximum motor speed, rpm</Comment><DriveNo>0</DriveNo><IDN>113</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Motor EMF, 0.1 mV/rpm</Comment><DriveNo>0</DriveNo><IDN>32823</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Electrical commutation offset, 0.01 deg</Comment><DriveNo>0</DriveNo><IDN>32825</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Electric motor model (R and L phase to phase)</Comment><DriveNo>0</DriveNo><IDN>32834</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Motor winding dielectric strength, 0.1 V</Comment><DriveNo>0</DriveNo><IDN>32835</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Motor continuous stall torque</Comment><DriveNo>0</DriveNo><IDN>32838</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Motor peak torque</Comment><DriveNo>0</DriveNo><IDN>32841</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Mechanical motor data (inertia)</Comment><DriveNo>0</DriveNo><IDN>32839</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Thermal motor model</Comment><DriveNo>0</DriveNo><IDN>32830</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Motor data constraints</Comment><DriveNo>0</DriveNo><IDN>32857</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Motor temperature sensor type</Comment><DriveNo>0</DriveNo><IDN>32829</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Motor temperature sensor characteristic</Comment><DriveNo>0</DriveNo><IDN>32844</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Motor warning temperature</Comment><DriveNo>0</DriveNo><IDN>201</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Motor shut down temperature</Comment><DriveNo>0</DriveNo><IDN>204</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Motor brake</Comment><DriveNo>0</DriveNo><IDN>32828</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Motor brake data</Comment><DriveNo>0</DriveNo><IDN>32840</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Drive on delay time</Comment><DriveNo>0</DriveNo><IDN>206</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Drive off delay time</Comment><DriveNo>0</DriveNo><IDN>207</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Configured channel peak current, mA</Comment><DriveNo>0</DriveNo><IDN>32860</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Configured channel current, mA</Comment><DriveNo>0</DriveNo><IDN>32861</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Current ctrl cycle time</Comment><DriveNo>0</DriveNo><IDN>32770</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Current controller settings</Comment><DriveNo>0</DriveNo><IDN>33219</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Current loop proportional gain 1</Comment><DriveNo>0</DriveNo><IDN>106</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Current loop integral action time 1</Comment><DriveNo>0</DriveNo><IDN>107</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Feedback 1 type (HIPERFACE encoder, 228 bytes)</Comment><DriveNo>0</DriveNo><IDN>32918</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Velocity filter low pass time constant</Comment><DriveNo>0</DriveNo><IDN>33279</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Velocity loop proportional gain</Comment><DriveNo>0</DriveNo><IDN>100</IDN><Data>TODO</Data></InitCmd>
+  <InitCmd><Transition>PS</Transition><Comment>Velocity loop integral action time</Comment><DriveNo>0</DriveNo><IDN>101</IDN><Data>TODO</Data></InitCmd>
+</InitCmds></SoE></EtherCATMailbox>
