@@ -99,6 +99,12 @@ The TMC2209 sits on a plug-in module (StepStick format, 2 x 8 pins). Seen from t
 3. Motor current is 1.0 A rms (`RUN` in `main.cpp`). For a motor rated lower, set it lower.
 4. Swing the hood by hand: "is open" and "is closed" must come at the ends.
 5. Hood closed, command "open". Error 3 at once means the wrong direction: swap the wires A1 and A2, without power.
+6. **Before the gantry passes over the rack:** command "close", wait until the motor is off, and check by hand that the hood
+   lies on its closed stop. The switches trip about 1 to 3 degrees before the stops; the motor stops there and gravity must
+   do the rest (calculated: about 0.5 Nm against 0.2 to 0.3 Nm of detent torque and friction, brushes not included, nothing
+   measured). 3 degrees short lift the front roof edge by about 5 mm, and only 6.5 mm are free under the gantry. If the hood
+   hangs, do not run the gantry over it: the firmware then needs an overtravel with low current and a fixed step count.
+   Driving into the stop at 1 A is not released (the 6 mm belt is the weak point).
 
 ## Build and test
 
