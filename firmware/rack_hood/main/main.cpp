@@ -24,6 +24,8 @@ constexpr gpio_num_t IN_OPEN = REV_C ? GPIO_NUM_38 : GPIO_NUM_4, IN_CLOSE = REV_
 constexpr gpio_num_t SW_OPEN = GPIO_NUM_6, SW_CLOSED = GPIO_NUM_7;
 constexpr gpio_num_t SENSOR_NC = GPIO_NUM_18;   // Rev C only, jumper J3: HIGH = the sensors are normally closed
 constexpr gpio_num_t SENSOR_NPN = GPIO_NUM_9;   // Rev C only, jumper J2 over a divider: HIGH = pull resistors at 24 V = NPN
+constexpr gpio_num_t HOOD_NC = GPIO_NUM_10;     // 9 place board only, jumper J4: HIGH = the two hood switches are normally closed
+constexpr bool HOOD_JUMPER = true;              // true: 9 place board (hood switches fixed PNP, own jumper J4). false: J2 and J3 apply to them too
 constexpr gpio_num_t SENSOR_POL = GPIO_NUM_8;   // Rev C only, output: HIGH = invert the place sensors
 constexpr gpio_num_t OUT_OPEN = GPIO_NUM_15, OUT_CLOSED = GPIO_NUM_16, OUT_OK = GPIO_NUM_17, LED = GPIO_NUM_21;
 constexpr gpio_num_t STEP = GPIO_NUM_1, DIR = GPIO_NUM_2, MOTOR_OFF = GPIO_NUM_42;
@@ -87,6 +89,8 @@ extern "C" void app_main() {
     // no jumper on J3 reads as normally open; J2 comes over a divider, a pull would shift it
     gpio_set_direction(SENSOR_NC, GPIO_MODE_INPUT);
     gpio_set_pull_mode(SENSOR_NC, GPIO_PULLDOWN_ONLY);
+    gpio_set_direction(HOOD_NC, GPIO_MODE_INPUT);   // no jumper on J4 reads as normally open
+    gpio_set_pull_mode(HOOD_NC, GPIO_PULLDOWN_ONLY);
     gpio_set_direction(SENSOR_NPN, GPIO_MODE_INPUT);
     gpio_set_pull_mode(SENSOR_NPN, REV_C ? GPIO_FLOATING : GPIO_PULLDOWN_ONLY);
     if (REV_C) output(SENSOR_POL, 0);
@@ -119,7 +123,8 @@ extern "C" void app_main() {
         const bool inverted = sensor_inverted(gpio_get_level(SENSOR_NPN), gpio_get_level(SENSOR_NC));
         if (REV_C) gpio_set_level(SENSOR_POL, inverted);
         const HoodInputs in = read_inputs(gpio_get_level(IN_OPEN), gpio_get_level(IN_CLOSE), gpio_get_level(SW_OPEN),
-                                          gpio_get_level(SW_CLOSED), inverted, REV_C, driver_ok);
+                                          gpio_get_level(SW_CLOSED), HOOD_JUMPER ? gpio_get_level(HOOD_NC) : inverted, REV_C,
+                                          driver_ok);
         const HoodOutputs out = hood.update(in);
         gpio_set_level(OUT_OPEN, out.open);
         gpio_set_level(OUT_CLOSED, out.closed);

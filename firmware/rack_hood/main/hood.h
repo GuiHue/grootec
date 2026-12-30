@@ -35,12 +35,12 @@ struct HoodOutputs { bool open, closed, ok, motor_on; };
 // therefore wire HIGH for PNP normally open and NPN normally closed, and wire LOW for the other two.
 inline bool sensor_inverted(bool npn, bool normally_closed) { return npn != normally_closed; }
 
-// Pin levels to inputs. Rev C: HIGH = 24 V on the wire; with inverted sensors (see above) an end switch is on when its wire
-// is LOW. Rev A and B: every input is inverted on the board.
-inline HoodInputs read_inputs(bool pin_open, bool pin_close, bool pin_sw_open, bool pin_sw_closed, bool inverted, bool rev_c,
+// Pin levels to inputs. Rev C: HIGH = 24 V on the wire; with inverted end switches an end switch is on when its wire
+// is LOW. On the 9 place board the end switches are always PNP and have their own jumper J4, so inverted = normally closed. Rev A and B: every input is inverted on the board.
+inline HoodInputs read_inputs(bool pin_open, bool pin_close, bool pin_sw_open, bool pin_sw_closed, bool switches_inverted, bool rev_c,
                               bool driver_ok) {
     if (!rev_c) return {!pin_open, !pin_close, !pin_sw_open, !pin_sw_closed, driver_ok};
-    return {pin_open, pin_close, pin_sw_open != inverted, pin_sw_closed != inverted, driver_ok};
+    return {pin_open, pin_close, pin_sw_open != switches_inverted, pin_sw_closed != switches_inverted, driver_ok};
 }
 
 // Runs in the timer interrupt. Position counts up towards "open".

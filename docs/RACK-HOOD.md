@@ -36,7 +36,12 @@ it, not before.
 | GPIO9 | free | reads J2 over a divider: HIGH = pull resistors at 24 V = NPN |
 | GPIO8 | free | output POL: HIGH = invert the place sensors (NPN xor normally closed) |
 
-J2 and J3 apply to all eleven inductive inputs together (9 places, 2 hood switches), and each is set to what is printed on the
+On the 9 place board the two hood switches are always PNP and have their own jumper J4 "Haube Schliesser | Oeffner"
+(GPIO10, HIGH = normally closed, no jumper = normally open; `HOOD_JUMPER` in main.cpp). With normally closed switches
+(Omron TL-W3MB2) a broken wire reads as "actuated"; the firmware reports an error once both switches are on for 50 ms, so a
+break at the far switch shows at once and a break at the near switch when the hood arrives at the other end.
+
+J2 and J3 apply to the nine place inputs together (on the 8 place board also to the 2 hood switches), and each is set to what is printed on the
 sensor: no thinking about levels. J2 switches the pull resistors in hardware. The firmware reads both jumpers and works out
 whether "actuated" is HIGH or LOW on the wire. For the places it tells the XOR gates in front of the shift register and the
 green LEDs through POL, so `rack_chain` always sees "tool is there" as 1; for the hood switches it inverts by itself. Until the
