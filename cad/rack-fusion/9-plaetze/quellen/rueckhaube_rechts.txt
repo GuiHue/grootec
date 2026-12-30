@@ -15,7 +15,7 @@ part "Rückhaube rechts, gedruckt" {
   ear_r = cut(ear_r_s, depth: 40 mm)
   sketch ear_b_s on xy(110 mm) { r = polygon([[154 mm, 10 mm], [164.6 mm, 10 mm], [164.6 mm, 37 mm], [154 mm, 37 mm]]) }
   ear_b = cut(ear_b_s, depth: 40 mm)
-  sketch arm_way_s on xy(110 mm) { r = polygon([[325.00 mm, 15 mm], [339.00 mm, 15 mm], [339.00 mm, 47 mm], [325.00 mm, 47 mm]]) }
+  sketch arm_way_s on xy(110 mm) { r = polygon([[325.00 mm, 15 mm], [339.00 mm, 15 mm], [339.00 mm, 50 mm], [325.00 mm, 50 mm]]) }
   arm_way = cut(arm_way_s, depth: 110 mm)
   sketch pad_way_s on xy(62 mm) { r = polygon([[326.50 mm, 52.5 mm], [337.50 mm, 52.5 mm], [337.50 mm, 63.5 mm], [326.50 mm, 63.5 mm]]) }
   pad_way = cut(pad_way_s, depth: 14 mm)

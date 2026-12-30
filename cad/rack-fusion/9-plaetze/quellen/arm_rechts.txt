@@ -28,7 +28,7 @@ part "Arm rechts" {
   sketch boss_plan on yz(-4.5 mm) { boss = polygon([[-83.00 mm, 46.00 mm], [-73.00 mm, 46.00 mm], [-73.00 mm, 56.90 mm], [-83.00 mm, 56.90 mm]]) + polygon([[-68.00 mm, 46.00 mm], [-58.00 mm, 46.00 mm], [-58.00 mm, 56.90 mm], [-68.00 mm, 56.90 mm]]) + polygon([[-102.76 mm, 29.99 mm], [-100.64 mm, 39.76 mm], [-90.47 mm, 37.56 mm], [-92.59 mm, 27.78 mm]]) + polygon([[-114.67 mm, -25.01 mm], [-112.55 mm, -15.24 mm], [-102.39 mm, -17.44 mm], [-104.51 mm, -27.22 mm]]) }
   boss = extrude(boss_plan, 9 mm)
   // Steel screws M4x12 in brass inserts switch the two sensors: lower one for closed (left arm), upper one for open (right arm)
-  sketch flag_offen_plan on yz(-4.4 mm) { flag = polygon([[-20.01 mm, 44.57 mm], [-28.77 mm, 45.40 mm], [-29.57 mm, 36.93 mm], [-21.37 mm, 30.14 mm]]) }
+  sketch flag_offen_plan on yz(-4.4 mm) { flag = polygon([[-25.39 mm, 37.55 mm], [-23.45 mm, 58.15 mm], [-32.41 mm, 59.00 mm], [-33.79 mm, 44.36 mm]]) }
   flag_offen = extrude(flag_offen_plan, 8.8 mm)
   // Clamp on the outer side: the shaft lies in this half shell, an aluminium plate presses on the shaft's flat from below. No hole through the shaft
   sketch clamp_plan on yz(3 mm) { block = polygon([[-13.4 mm, -4 mm], [13.4 mm, -4 mm], [13.4 mm, 7.4 mm], [11.4 mm, 9.4 mm], [-11.4 mm, 9.4 mm], [-13.4 mm, 7.4 mm]]) }
@@ -54,8 +54,8 @@ part "Arm rechts" {
   landing_4 = cut(along: [[0, -103.45 mm, -22.33 mm], [0, -99.54 mm, -23.18 mm]], d: 10.0 mm)
   insert_4 = cut(along: [[0, -102.47 mm, -22.54 mm], [0, -109.31 mm, -21.06 mm]], d: 4.0 mm)
   way_4 = cut(along: [[0, -103.45 mm, -22.33 mm], [0, -117.13 mm, -19.36 mm]], d: 3.4 mm)
-  insert_offen = cut(along: [[0, -24.343 mm, 45.483 mm], [0.00 mm, -25.51 mm, 33.04 mm]], d: 5.6 mm)
-  frame offen = place(origin: [0, -24.390 mm, 44.985 mm], z: [0, 0.09376, 0.99559], x: [1, 0, 0])
+  insert_offen = cut(along: [[0, -23.546 mm, 53.945 mm], [0, -36.489 mm, 55.164 mm]], d: 5.6 mm)
+  frame offen = place(origin: [0, -23.844 mm, 53.973 mm], z: [0, 0.99559, -0.09376], x: [1, 0, 0])
   frame hub = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
   frame print_bed = place(origin: [-10 mm, 0, 0], z: [-1, 0, 0], x: [0, 1, 0])
   // Two M3 screws across the web carry the plug of the lying sensor

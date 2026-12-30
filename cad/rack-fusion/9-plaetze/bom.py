@@ -25,7 +25,7 @@ for r in [['Linsenschraube M3x8',14,'Haubenbleche an Endwände und hinten',''],[
  ['Linsenschraube M4x12',2,'Gabellichtschranke auf Unterlage',''],['Linsenschraube M4x12, Stahl',2,'Schaltschrauben für Haube auf und zu',''],['Senkschraube M4x10',2,'Unterlage auf Profil',''],
  ['Linsenschraube M6x16 mit Scheibe',10,'Kabelkanäle 8 und Wangen 2 auf Profil',''],['Linsenschraube M6x16',4,'Platinenkasten auf Profil',''],['Linsenschraube M6x16',7,'Lagerplatte 2, Motorhalter 3, Sensorhalter 2',''],
  ['Linsenschraube M6x20 mit Scheibe',8,'Füße an Profil',''],['Linsenschraube M6x20 mit Scheibe',4,'Füße auf den Tisch, Langloch',''],
- ['Madenschraube M3x6',2,'Sensoren in den Haltern Haube auf und zu',''],['Madenschraube M4x6',1,'Arm mit Riemenscheibe auf der Welle',''],
+ ['Madenschraube M3x6',2,'Omron-Schalter in den Haltern Haube auf und zu',''],['Madenschraube M4x6',1,'Arm mit Riemenscheibe auf der Welle',''],
  ['Nutenstein Nut 8, M6',47,'18 Greifer, 8 Kanäle, 4 Kasten, 7 Halter und Lager, 2 Wangen, 8 Füße',''],['Nutenstein Nut 8, M4',2,'Unterlage auf Profil',''],['Doppelseitiges Klebeband oder Kontaktkleber',1,'Eckleisten vollflächig an die Haubenbleche','']]:
     R.append(['Normteil',r[0],'',r[1],'','','','',r[2],r[3]])
 w=csv.writer(open(sys.argv[2],'w',encoding='utf-8-sig',newline=''),delimiter=';'); w.writerow(['Art','Teil','Schlüssel im Modell','Stück','Material im Modell','Maße mm','Volumen cm3','Masse massiv g','Druck / Verwendung','Option']); w.writerows(R)

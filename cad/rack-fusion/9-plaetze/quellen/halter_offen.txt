@@ -19,16 +19,19 @@ part "Sensorhalter Haube offen" {
   slope = cut(slope_plan, depth: 20 mm)
   sketch room_plan on xy(44 mm) { room = rect(12.8 mm, 15.6 mm, center: [0, 19.8 mm]) }
   room = cut(room_plan, depth: 40 mm)
-  sketch bore_plan on xy(56 mm) { bore = circle(d: 8.2 mm, center: [0, 20 mm]) }
-  bore = cut(bore_plan, depth: 20 mm)
   // Cable goes straight on into the duct
   sketch port_plan on xz(-8 mm) { port = rect(8 mm, 8 mm, center: [0, 39 mm], corner: 2 mm) }
   port = cut(port_plan, depth: 5 mm)
-  grub_way = cut(along: [[10 mm, 20 mm, 50 mm], [0, 20 mm, 50 mm]], d: 3.2 mm)
-  grub_insert = cut(along: [[10 mm, 20 mm, 50 mm], [4.5 mm, 20 mm, 50 mm]], d: 4 mm)
+  // Back wall and pocket for the Omron TL-W3MB2, it slides up and down
+  sketch tall_plan on xy(50.6 mm) { tall = rect(14 mm, 6 mm, center: [0, 8.1 mm]) + rect(1.9 mm, 6 mm, center: [6.05 mm, 13 mm]) + rect(1.9 mm, 6 mm, center: [-6.05 mm, 13 mm]) }
+  tall = extrude(tall_plan, 17 mm)
+  sketch pocket_plan on xy(100 mm) { pocket = rect(10.3 mm, 6.35 mm, center: [0, 14.075 mm]) }
+  pocket = cut(pocket_plan, depth: 62 mm)
+  // M3 insert behind a way through the stop's post, the grub screw presses the sensor's cable end against the back
+  grub_way = cut(along: [[0, 43 mm, 51 mm], [0, 23.6 mm, 51 mm]], d: 5.4 mm)
+  grub_insert = cut(along: [[0, 43 mm, 51 mm], [0, 16 mm, 51 mm]], d: 4 mm)
   m6 = hole(plate.back, at: [[15.8 mm, 5 mm, 20 mm]], d: 6.6 mm)
   frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
   frame stop = place(origin: [0, 38 mm, 55.7 mm], z: [0, 0, 1], x: [1, 0, 0])
-  frame sensor = place(origin: [0, 20 mm, 66.3 mm], z: [0, 0, 1], x: [1, 0, 0])
   frame print_bed = place(origin: [0, 0, 56 mm], z: [0, 0, 1], x: [1, 0, 0])
 }

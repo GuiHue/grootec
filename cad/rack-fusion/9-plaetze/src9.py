@@ -346,6 +346,76 @@ r('platinenkasten','pcb_inserts = cut(insert_plan, depth: 6 mm)','pcb_inserts = 
 # flats as long as the filing jig cuts them
 T['welle'],n=re.subn(r'depth: 13\.\d* mm','depth: 20.8 mm',T['welle']); assert n==3
 r('welle','flat_left_plan on yz(-297.2 mm)','flat_left_plan on yz(-290.2 mm)'); r('welle','flat_mid_plan on yz(18.5 mm)','flat_mid_plan on yz(22.4 mm)')
+# ---- hood switches: Omron TL-W3MB2 (Guido, Dec 30) upright in a pocket, height set by a grub screw, because the data sheet gives no switching point
+T['sensor_omron']='''partdown 3
+part "Näherungsschalter Omron TL-W3MB2" {
+  material "ABS"
+  color "#3b3f45"
+  bought
+  // rough: 27x10x6 body from the data sheet, sensing face y = 0, upper end z = 0. Where along the face it switches is unknown (5 to 13.5 from the end assumed)
+  sketch b on xy(-27 mm) { body = rect(10 mm, 6 mm, center: [0, 3 mm]) }
+  body = extrude(b, 27 mm)
+  sketch c on xy(-42 mm) { cable = circle(d: 2.9 mm, center: [0, 3 mm]) }
+  cable = extrude(c, 15.5 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
+'''
+T['halter_zu']='''partdown 3
+part "Sensorhalter Haube zu" {
+  material "PETG"
+  color "#e07b39"
+  made by print(walls: 5, infill: 60)
+  // Rides on the profile in the gap between places 1 and 2. y = 0 is the profile's middle, z = 0 the table
+  sketch tongue_plan on xz(25 mm) { tongue = rect(16 mm, 24 mm, center: [0, 20 mm], corner: 2 mm) }
+  tongue = extrude(tongue_plan, 5 mm, down: true)
+  sketch box_plan on xy(28 mm) { box = rect(16 mm, 16.6 mm, center: [0, -28.3 mm]) }
+  box = extrude(box_plan, 46 mm)
+  // Front part around the sensor, open below
+  sketch front_plan on xy(44 mm) { front = rect(16 mm, 17 mm, center: [0, -42 mm]) }
+  front = extrude(front_plan, 29.5 mm)
+  sketch back_plan on xy(73 mm) { back = rect(10 mm, 3.4 mm, center: [0, -35.6 mm]) }
+  back = extrude(back_plan, 14 mm)
+  sketch bridge_plan on yz(-2.7 mm) { bridge = polygon([[-34.5 mm, 73 mm], [-34.5 mm, 86 mm], [22.6 mm, 86 mm], [25.4 mm, 83 mm], [25.4 mm, 47 mm], [20.1 mm, 47 mm], [20.1 mm, 80.1 mm], [-20.1 mm, 80.1 mm], [-20.1 mm, 73 mm]]) }
+  bridge = extrude(bridge_plan, 5.4 mm)
+  // End stop: the closed hood's arm rests here, 2 mm rubber on top
+  sketch stop_plan on xy(84 mm) { stop = rect(4.2 mm, 11 mm, center: [-0.2 mm, -16.5 mm]) }
+  stop_post = extrude(stop_plan, 18.6 mm)
+  // Room for the cable's loop, open below so drops run out
+  sketch room_plan on xy(62 mm) { room = rect(11.2 mm, 14.2 mm, center: [0, -27.1 mm]) }
+  room = cut(room_plan, depth: 40 mm)
+  sketch way_plan on yz(1.9 mm) { way = polygon([[-24.2 mm, 60 mm], [-24.2 mm, 84.6 mm], [22 mm, 84.6 mm], [24 mm, 82.4 mm], [24 mm, 46 mm], [20 mm, 46 mm], [20 mm, 80.1 mm], [-20 mm, 80.1 mm], [-20 mm, 60 mm]]) }
+  way = cut(way_plan, depth: 3.8 mm)
+  // Pocket for the Omron TL-W3MB2, it slides up and down. The window lets the cable through to the room
+  sketch pocket_plan on xy(100 mm) { pocket = rect(10.3 mm, 6.35 mm, center: [0, -40.475 mm]) }
+  pocket = cut(pocket_plan, depth: 57 mm)
+  sketch window_plan on xy(56 mm) { window = rect(8 mm, 10 mm, center: [0, -36 mm]) }
+  window = cut(window_plan, depth: 20 mm)
+  // M3 insert and grub screw press the sensor's cable end against the back
+  grub_insert = cut(along: [[0, -51 mm, 69 mm], [0, -42 mm, 69 mm]], d: 4 mm)
+  m6 = hole(tongue.front, at: [[0, -30 mm, 20 mm]], d: 6.6 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame stop = place(origin: [-0.2 mm, -16.5 mm, 102.6 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [-8 mm, 0, 0], z: [-1, 0, 0], x: [0, 1, 0])
+}
+'''
+q=T['halter_offen']; i,j=q.index('  sketch bore_plan'),q.index('  // Cable goes straight on'); q=q[:i]+q[j:]
+i,j=q.index('  grub_way'),q.index('  m6 ='); q=q[:i]+'''  // Back wall and pocket for the Omron TL-W3MB2, it slides up and down
+  sketch tall_plan on xy(50.6 mm) { tall = rect(14 mm, 6 mm, center: [0, 8.1 mm]) + rect(1.9 mm, 6 mm, center: [6.05 mm, 13 mm]) + rect(1.9 mm, 6 mm, center: [-6.05 mm, 13 mm]) }
+  tall = extrude(tall_plan, 17 mm)
+  sketch pocket_plan on xy(100 mm) { pocket = rect(10.3 mm, 6.35 mm, center: [0, 14.075 mm]) }
+  pocket = cut(pocket_plan, depth: 62 mm)
+  // M3 insert behind a way through the stop's post, the grub screw presses the sensor's cable end against the back
+  grub_way = cut(along: [[0, 43 mm, 51 mm], [0, 23.6 mm, 51 mm]], d: 5.4 mm)
+  grub_insert = cut(along: [[0, 43 mm, 51 mm], [0, 16 mm, 51 mm]], d: 4 mm)
+'''+q[j:]
+T['halter_offen']=re.sub(r'  frame sensor = .*\n','',q)
+r('arm_links','rect(9 mm, 20 mm, center: [-41.5 mm, -6.8 mm])','rect(10 mm, 30.7 mm, center: [-63.2 mm, -22.35 mm])')
+T['arm_links']=re.sub(r'  insert_zu = .*\n','  insert_zu = cut(along: [[1.9 mm, -58 mm, -33.5 mm], [1.9 mm, -69 mm, -33.5 mm]], d: 5.6 mm)\n',T['arm_links'])
+r('arm_links','origin: [1.9 mm, -41.5 mm, -16.8 mm], z: [0, 0, -1]','origin: [1.9 mm, -58.2 mm, -33.5 mm], z: [0, 1, 0]')
+T['arm_rechts']=re.sub(r'flag = polygon\(.*?\]\]\)','flag = polygon([[-25.39 mm, 37.55 mm], [-23.45 mm, 58.15 mm], [-32.41 mm, 59.00 mm], [-33.79 mm, 44.36 mm]])',T['arm_rechts'],1)
+T['arm_rechts']=re.sub(r'  insert_offen = .*\n','  insert_offen = cut(along: [[0, -23.546 mm, 53.945 mm], [0, -36.489 mm, 55.164 mm]], d: 5.6 mm)\n',T['arm_rechts'])
+T['arm_rechts']=re.sub(r'(  frame offen = place\(origin: )\[.*?\], z: \[.*?\]',r'\1[0, -23.844 mm, 53.973 mm], z: [0, 0.99559, -0.09376]',T['arm_rechts'])
+r('rueckhaube_rechts','[339.00 mm, 47 mm], [325.00 mm, 47 mm]','[339.00 mm, 50 mm], [325.00 mm, 50 mm]')
 json=None
 for k,v in T.items(): open(f'{B}/{k}.txt','w').write(v)
 print(len(T))

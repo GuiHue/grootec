@@ -8,11 +8,14 @@ part "Sensorhalter Haube zu" {
   tongue = extrude(tongue_plan, 5 mm, down: true)
   sketch box_plan on xy(28 mm) { box = rect(16 mm, 16.6 mm, center: [0, -28.3 mm]) }
   box = extrude(box_plan, 46 mm)
-  sketch lock_plan on xy(62 mm) { lock = rect(9 mm, 8 mm, center: [0, -36.6 mm]) }
-  lock = extrude(lock_plan, 12 mm)
-  sketch bridge_plan on yz(-2.7 mm) { bridge = polygon([[-25.6 mm, 73 mm], [-25.6 mm, 86 mm], [22.6 mm, 86 mm], [25.4 mm, 83 mm], [25.4 mm, 47 mm], [20.1 mm, 47 mm], [20.1 mm, 80.1 mm], [-20.1 mm, 80.1 mm], [-20.1 mm, 73 mm]]) }
+  // Front part around the sensor, open below
+  sketch front_plan on xy(44 mm) { front = rect(16 mm, 17 mm, center: [0, -42 mm]) }
+  front = extrude(front_plan, 29.5 mm)
+  sketch back_plan on xy(73 mm) { back = rect(10 mm, 3.4 mm, center: [0, -35.6 mm]) }
+  back = extrude(back_plan, 14 mm)
+  sketch bridge_plan on yz(-2.7 mm) { bridge = polygon([[-34.5 mm, 73 mm], [-34.5 mm, 86 mm], [22.6 mm, 86 mm], [25.4 mm, 83 mm], [25.4 mm, 47 mm], [20.1 mm, 47 mm], [20.1 mm, 80.1 mm], [-20.1 mm, 80.1 mm], [-20.1 mm, 73 mm]]) }
   bridge = extrude(bridge_plan, 5.4 mm)
-  // End stop: the closed hood's arm rests here about 1 degree behind the switching point, 2 mm rubber on top
+  // End stop: the closed hood's arm rests here, 2 mm rubber on top
   sketch stop_plan on xy(84 mm) { stop = rect(4.2 mm, 11 mm, center: [-0.2 mm, -16.5 mm]) }
   stop_post = extrude(stop_plan, 18.6 mm)
   // Room for the cable's loop, open below so drops run out
@@ -20,14 +23,15 @@ part "Sensorhalter Haube zu" {
   room = cut(room_plan, depth: 40 mm)
   sketch way_plan on yz(1.9 mm) { way = polygon([[-24.2 mm, 60 mm], [-24.2 mm, 84.6 mm], [22 mm, 84.6 mm], [24 mm, 82.4 mm], [24 mm, 46 mm], [20 mm, 46 mm], [20 mm, 80.1 mm], [-20 mm, 80.1 mm], [-20 mm, 60 mm]]) }
   way = cut(way_plan, depth: 3.8 mm)
-  sketch bore_plan on xy(74 mm) { bore = circle(d: 8.2 mm, center: [0, -30 mm]) }
-  bore = cut(bore_plan, depth: 20 mm)
-  // M3 insert and grub screw hold the sensor, its height sets the switching point
-  grub_way = cut(along: [[0, -41 mm, 68 mm], [0, -30 mm, 68 mm]], d: 3.2 mm)
-  grub_insert = cut(along: [[0, -41 mm, 68 mm], [0, -34.9 mm, 68 mm]], d: 4 mm)
+  // Pocket for the Omron TL-W3MB2, it slides up and down. The window lets the cable through to the room
+  sketch pocket_plan on xy(100 mm) { pocket = rect(10.3 mm, 6.35 mm, center: [0, -40.475 mm]) }
+  pocket = cut(pocket_plan, depth: 57 mm)
+  sketch window_plan on xy(56 mm) { window = rect(8 mm, 10 mm, center: [0, -36 mm]) }
+  window = cut(window_plan, depth: 20 mm)
+  // M3 insert and grub screw press the sensor's cable end against the back
+  grub_insert = cut(along: [[0, -51 mm, 69 mm], [0, -42 mm, 69 mm]], d: 4 mm)
   m6 = hole(tongue.front, at: [[0, -30 mm, 20 mm]], d: 6.6 mm)
   frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
   frame stop = place(origin: [-0.2 mm, -16.5 mm, 102.6 mm], z: [0, 0, 1], x: [1, 0, 0])
-  frame sensor = place(origin: [0, -30 mm, 92 mm], z: [0, 0, 1], x: [1, 0, 0])
   frame print_bed = place(origin: [-8 mm, 0, 0], z: [-1, 0, 0], x: [0, 1, 0])
 }

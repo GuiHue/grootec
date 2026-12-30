@@ -1,0 +1,12 @@
+partdown 3
+part "Näherungsschalter Omron TL-W3MB2" {
+  material "ABS"
+  color "#3b3f45"
+  bought
+  // rough: 27x10x6 body from the data sheet, sensing face y = 0, upper end z = 0. Where along the face it switches is unknown (5 to 13.5 from the end assumed)
+  sketch b on xy(-27 mm) { body = rect(10 mm, 6 mm, center: [0, 3 mm]) }
+  body = extrude(b, 27 mm)
+  sketch c on xy(-42 mm) { cable = circle(d: 2.9 mm, center: [0, 3 mm]) }
+  cable = extrude(c, 15.5 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
