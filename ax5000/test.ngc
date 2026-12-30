@@ -1,0 +1,8 @@
+(AX5000 bench test: a slow quarter turn forth and back, then small steps)
+G90 G21 G94 G61
+G1 A90 F300
+G1 A0
+G1 A1 F60
+G4 P0.5
+G1 A0
+M2
