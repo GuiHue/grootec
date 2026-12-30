@@ -4,7 +4,8 @@ Smallest LinuxCNC config that can turn the CHA-32A-50 on a Beckhoff AX5206: the 
 (gear 50). The mill's config is not touched and must not run at the same time.
 
 **State:** runs in LinuxCNC 2.9.10 with the real lcec driver and a *simulated* drive. Never run on hardware.
-The parameters are Guido's own TwinCAT exports from August 2025 (GuiHue/linuxcnctests, `TC3tests`), which turned the motor in TwinCAT.
+The parameters are Guido's own TwinCAT exports from August 2025 (GuiHue/linuxcnctests, `TC3tests`). Guido says the motor turned in
+TwinCAT; which of the six exports that was is not recorded.
 
 | Start | Drive | Export |
 |---|---|---|
