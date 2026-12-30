@@ -34,7 +34,6 @@ net a-fault     [AX](PIN).srv-fault         => joint.0.amp-fault-in
 
 # for halshow/halscope
 net a-torque    [AX](PIN).srv-torque-fb-pct
-net a-diag      [AX](PIN).srv-diag
 net a-status    [AX](PIN).srv-status
 
 # Software stop only: E-stop button in the GUI and "drive not in OP". The real E-stop must cut the mains
