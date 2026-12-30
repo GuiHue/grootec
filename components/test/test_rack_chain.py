@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests components/rack_chain.comp against a model of the rack's board, about 1 minute. No machine needed.
+"""Tests components/rack_chain.comp against a model of the rack's board, about 2 minutes. No machine needed.
 
     sudo halcompile --install components/rack_chain.comp
     sudo halcompile --install components/test/rack_board_sim.comp
@@ -30,16 +30,16 @@ def board(name, value):
 
 
 def bits(name):
-    return sum(bool(rack(f"{name}-{i}")) << i for i in range(8))
+    return sum(bool(rack(f"{name}-{i}")) << i for i in range(9))
 
 
 def sensors(places):
-    for i in range(8):
+    for i in range(9):
         board(f"sensor-{i}", places >> i & 1)
 
 
 def shows(places):
-    return rack("link-ok") and bits("occupied") == places and bits("empty") == places ^ 0xFF
+    return rack("link-ok") and bits("occupied") == places and bits("empty") == places ^ 0x1FF
 
 
 def nothing():
@@ -65,48 +65,48 @@ def tests():
     hal.set_p("rack-chain.enable", "0")
     time.sleep(0.1)
     check("terminals not in OP: no link, no place reported", nothing())
-    sensors(0x81)
+    sensors(0x181)
     hal.set_p("rack-chain.enable", "1")
-    t = until(lambda: shows(0x81), 3)
+    t = until(lambda: shows(0x181), 4)
     check("start", t is not None, f"after {t:.2f} s" if t else "")
 
     worst = 0
-    for places in [1 << i for i in range(8)] + [0xFF, 0x5A, 0xA5, 0x00]:
+    for places in [1 << i for i in range(9)] + [0x1FF, 0x15A, 0x0A5, 0x000]:
         sensors(places)
-        t = until(lambda: shows(places), 2)
-        check(f"sensors {places:08b}", t is not None)
+        t = until(lambda: shows(places), 3)
+        check(f"sensors {places:09b}", t is not None)
         worst = max(worst, t or 9)
-    check("a sensor arrives within 0.7 s", worst < 0.7, f"slowest {worst:.2f} s")
+    check("a sensor arrives within 1.1 s", worst < 1.1, f"slowest {worst:.2f} s")
 
-    for active, red in [(i + 1, 1 << i) for i in range(8)] + [(0, 0), (9, 0), (-1, 0)]:
+    for active, red in [(i + 1, 1 << i) for i in range(9)] + [(0, 0), (10, 0), (-1, 0)]:
         hal.set_p("rack-chain.active", str(active))
-        check(f"active {active}: red {red:08b}", until(lambda: hal.get_value("rack-board-sim.red") == red, 1) is not None)
+        check(f"active {active}: red {red:09b}", until(lambda: hal.get_value("rack-board-sim.red") == red, 2) is not None)
     hal.set_p("rack-chain.active", "3")
 
-    for places in (0x00, 0xFF, 0x5A, 0xA5):
+    for places in (0x000, 0x1FF, 0x15A, 0x0A5):
         sensors(places)
-        until(lambda: shows(places), 2)
-        for fault in ("cut-clock", "cut-data", "cut-latch", "cut-back", "short-back", "no-power", "latch-stuck-high"):
+        until(lambda: shows(places), 3)
+        for fault in ("cut-clock", "cut-data", "cut-latch", "cut-back", "short-back", "no-power", "latch-stuck-high", "spare-high"):
             board(fault, 1)
-            t = until(nothing, 2)
-            quiet = t is not None and until(lambda: not nothing(), 0.8) is None
-            check(f"sensors {places:08b}, {fault}: link lost and stays lost", quiet, f"after {t:.2f} s" if t else "")
+            t = until(nothing, 3)
+            quiet = t is not None and until(lambda: not nothing(), 1.2) is None
+            check(f"sensors {places:09b}, {fault}: link lost and stays lost", quiet, f"after {t:.2f} s" if t else "")
             board(fault, 0)
-            if until(lambda: shows(places), 3) is None:
+            if until(lambda: shows(places), 4) is None:
                 check("mended", False)
 
-    sensors(0xA5)
-    until(lambda: shows(0xA5), 2)
+    sensors(0x0A5)
+    until(lambda: shows(0x0A5), 3)
     board("noise", 20)
     good, bad, wrong, end = rack("frames"), rack("bad-frames"), 0, time.monotonic() + 12
     while time.monotonic() < end:
-        wrong += bits("occupied") & 0x5A != 0 or bits("empty") & 0xA5 != 0
+        wrong += bits("occupied") & 0x15A != 0 or bits("empty") & 0x0A5 != 0
         time.sleep(0.002)
     check("false clock edges, 2 per second, for 12 s: never a wrong place", wrong == 0,
           f"{rack('frames') - good} good frames, {rack('bad-frames') - bad} thrown away")
     board("noise", 0)
     time.sleep(1)       # the frame that was disturbed last still ends as a bad one
-    check("clean again", until(lambda: shows(0xA5), 3) is not None)
+    check("clean again", until(lambda: shows(0x0A5), 4) is not None)
 
     losses, bad = rack("link-losses"), rack("bad-frames")
     time.sleep(5)

@@ -1,18 +1,19 @@
 component rack_chain "Tool rack on four digital channels: shift registers on the rack's board, clocked by HAL";
 
 description """
-Three outputs (clock, data, latch) and one input (back) carry 8 place sensors and 8 red LEDs.
+Three outputs (clock, data, latch) and one input (back) carry 9 place sensors and 9 red LEDs.
 
-On the board: data -> 74HC595 (red LEDs) -> 74HC165 (sensors) -> back. All signals 24 V, HIGH = 1.
-One frame is a LOW pulse on 'latch' and 24 clocks. The pulse loads the sensors and shows the LED bits of the last frame.
+On the board: data -> two 74HC595 (red LEDs) -> two 74HC165 (sensors) -> back. All signals 24 V, HIGH = 1.
+One frame is a LOW pulse on 'latch' and 40 clocks. The pulse loads the sensors and shows the LED bits of the last frame.
 
-    sent:      marker (8)     filler (8)         red LEDs (8), place 8 first
-    received:  sensors (8),   red LEDs of the    marker of this frame (8)
-               place 8 first  last frame (8)
+    sent:      marker (8)      filler (16)         red LEDs (16): 7 spare, place 9 ... place 1
+    received:  sensors (16):   red LEDs of the     marker of this frame (8)
+               place 8 ... 1,  last frame (16)
+               place 9, 7 spare inputs (tied LOW on the board)
 
 A frame counts only if the LED bits and the marker come back. The marker changes in every frame, so a broken wire, a
 stuck chip, a lost or extra clock and missing 24 V are all noticed. A latch that does not load shows as the filler
-in the place of the sensors, and the filler is inverted from frame to frame.
+in the place of the sensors, and the filler is inverted from frame to frame. A spare input that reads HIGH is a fault too.
 
 Without a link 'occupied-N' and 'empty-N' are BOTH FALSE. Never conclude 'empty' from 'not occupied'.
 A broken wire between a sensor and the board reads as 'empty', as with direct wiring.
@@ -29,9 +30,9 @@ pin out bit clock;
 pin out bit data;
 pin out bit latch;
 
-pin in s32 active "place with the red LED, 1 to 8, 0 = none";
-pin out bit occupied_#[8] "link up and the sensor of place #+1 sees a tool";
-pin out bit empty_#[8] "link up and the sensor of place #+1 sees no tool";
+pin in s32 active "place with the red LED, 1 to 9, 0 = none";
+pin out bit occupied_#[9] "link up and the sensor of place #+1 sees a tool";
+pin out bit empty_#[9] "link up and the sensor of place #+1 sees no tool";
 pin out bit link_ok = 0;
 
 pin out u32 frames "good frames";
@@ -44,8 +45,8 @@ param rw u32 max_bad = 2 "link-ok goes FALSE after this many bad frames in a row
 
 variable int step = -1;
 variable int wait_ns;
-variable rtapi_u32 out;
-variable rtapi_u32 in;
+variable rtapi_u64 out;
+variable rtapi_u64 in;
 variable int red_now;
 variable int red_before = -1;
 variable int count;
@@ -57,10 +58,11 @@ variable int last_places = -1;
 function _ fp;
 ;;
 
-#define BITS 24
+#define BITS 40
+#define PLACES 9
 
 FUNCTION(_) {
-    int i, places, red, marker, ok;
+    int i, places, raw, red, marker, ok;
 
     if (!enable) {
         clock = 0;
@@ -72,7 +74,7 @@ FUNCTION(_) {
         filler_hits = 0;
         if (link_ok) link_losses++;
         link_ok = 0;
-        for (i = 0; i < 8; i++) occupied(i) = empty(i) = 0;
+        for (i = 0; i < PLACES; i++) occupied(i) = empty(i) = 0;
         return;
     }
 
@@ -90,9 +92,9 @@ FUNCTION(_) {
     if (step == 0) {
         latch = 1;
         count = (count + 1) & 0x0F;
-        red_now = active >= 1 && active <= 8 ? 1 << (active - 1) : 0;
+        red_now = active >= 1 && active <= PLACES ? 1 << (active - 1) : 0;
         marker = count << 4 | (~count & 0x0F);
-        out = marker << 16 | (count & 1 ? 0x5A : 0xA5) << 8 | red_now;
+        out = (rtapi_u64)marker << 32 | (rtapi_u64)(count & 1 ? 0x5AA5 : 0xA55A) << 16 | red_now;
         in = 0;
         wait_ns = high_ms * 1000000;
         step = 1;
@@ -115,12 +117,13 @@ FUNCTION(_) {
     }
 
     // ---- frame complete ----
-    places = in >> 16 & 0xFF;
-    red = in >> 8 & 0xFF;
-    ok = (in & 0xFF) == (out >> 16 & 0xFF) && (red_before < 0 || red == red_before);
-    filler_hits = places == filler_before ? filler_hits + 1 : 0;
+    raw = in >> 24 & 0xFFFF;                             // places 8..1, place 9, seven spare inputs
+    places = (raw >> 8) | (raw >> 7 & 1) << 8;
+    red = in >> 8 & 0xFFFF;
+    ok = (in & 0xFF) == (out >> 32 & 0xFF) && (red_before < 0 || red == red_before) && !(raw & 0x7F);
+    filler_hits = raw == filler_before ? filler_hits + 1 : 0;
     if (filler_hits >= 2) ok = 0;
-    filler_before = out >> 8 & 0xFF;
+    filler_before = out >> 16 & 0xFFFF;
     red_before = red_now;
 
     if (ok) {
@@ -128,7 +131,7 @@ FUNCTION(_) {
         bad_row = 0;
         if (last_places >= 0) {
             // a place changes only when two frames in a row agree on it
-            for (i = 0; i < 8; i++) {
+            for (i = 0; i < PLACES; i++) {
                 if (((places ^ last_places) >> i) & 1) continue;
                 occupied(i) = (places >> i) & 1;
                 empty(i) = !occupied(i);
@@ -143,7 +146,7 @@ FUNCTION(_) {
         if (bad_row >= (int)max_bad || filler_hits >= 2) {
             if (link_ok) link_losses++;
             link_ok = 0;
-            for (i = 0; i < 8; i++) occupied(i) = empty(i) = 0;
+            for (i = 0; i < PLACES; i++) occupied(i) = empty(i) = 0;
         }
     }
     step = -1;

@@ -42,6 +42,8 @@ net     DI-RACK-occupied-7      <= rack-chain.occupied-6
 net     DI-RACK-empty-7         <= rack-chain.empty-6
 net     DI-RACK-occupied-8      <= rack-chain.occupied-7
 net     DI-RACK-empty-8         <= rack-chain.empty-7
+net     DI-RACK-occupied-9      <= rack-chain.occupied-8
+net     DI-RACK-empty-9         <= rack-chain.empty-8
 
 # --- red LED: the one place the machine works on, 1 to 8, 0 = none. The macros set it later. ---
 net     DO-RACK-active-place    => rack-chain.active

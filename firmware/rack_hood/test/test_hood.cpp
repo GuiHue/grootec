@@ -73,6 +73,16 @@ struct Sim {
 };
 
 int main() {
+    {
+        const auto no = read_inputs(1, 0, 1, 0, false, true, true), nc = read_inputs(0, 1, 1, 0, true, true, true);
+        const auto cut = read_inputs(0, 0, 0, 0, true, true, true), old = read_inputs(0, 1, 0, 1, false, false, true);
+        check(no.cmd_open && !no.cmd_close && no.sw_open && !no.sw_closed, "Rev C, sensors not inverted: HIGH is on");
+        check(!nc.cmd_open && nc.cmd_close && !nc.sw_open && nc.sw_closed, "Rev C, sensors inverted: LOW is on, commands unchanged");
+        check(cut.sw_open && cut.sw_closed, "Rev C, sensors inverted, both wires dead: both switches on (error 2 follows)");
+        check(old.cmd_open && !old.cmd_close && old.sw_open && !old.sw_closed, "Rev A and B: LOW is on");
+        check(!sensor_inverted(false, false) && sensor_inverted(false, true), "PNP: normally open direct, normally closed inverted");
+        check(sensor_inverted(true, false) && !sensor_inverted(true, true), "NPN: normally open inverted, normally closed direct");
+    }
     char note[160];
     {
         Sim s; s.ms(1000);

@@ -14,9 +14,19 @@
 
 static const char *TAG = "hood";
 
-// Inputs pass a Schmitt trigger that inverts: LOW = 24 V on the wire
-constexpr gpio_num_t IN_OPEN = GPIO_NUM_4, IN_CLOSE = GPIO_NUM_5, SW_OPEN = GPIO_NUM_6, SW_CLOSED = GPIO_NUM_7;
-// OPEN and CLOSED also need the end switch: a gate on the board combines both
+// Board revision. Rev C (true): inputs come over dividers, HIGH = 24 V on the wire. The jumpers J2 (NPN | PNP) and J3
+// (normally closed | normally open) are read here, and SENSOR_POL tells the XOR gates in front of the place inputs and the
+// green LEDs whether to invert. Rev A and B (false): inputs pass a Schmitt trigger that inverts, and a gate on the board combines
+// OPEN and CLOSED with the end switch.
+constexpr bool REV_C = true;
+// Rev C takes the two commands at the top edge of the module, next to their filters
+constexpr gpio_num_t IN_OPEN = REV_C ? GPIO_NUM_38 : GPIO_NUM_4, IN_CLOSE = REV_C ? GPIO_NUM_39 : GPIO_NUM_5;
+constexpr gpio_num_t SW_OPEN = GPIO_NUM_6, SW_CLOSED = GPIO_NUM_7;
+constexpr gpio_num_t SENSOR_NC = GPIO_NUM_18;   // Rev C only, jumper J3: HIGH = the sensors are normally closed
+constexpr gpio_num_t SENSOR_NPN = GPIO_NUM_9;   // Rev C only, jumper J2 over a divider: HIGH = pull resistors at 24 V = NPN
+constexpr gpio_num_t HOOD_NC = GPIO_NUM_10;     // 9 place board only, jumper J4: HIGH = the two hood switches are normally closed
+constexpr bool HOOD_JUMPER = true;              // true: 9 place board (hood switches fixed PNP, own jumper J4). false: J2 and J3 apply to them too
+constexpr gpio_num_t SENSOR_POL = GPIO_NUM_8;   // Rev C only, output: HIGH = invert the place sensors
 constexpr gpio_num_t OUT_OPEN = GPIO_NUM_15, OUT_CLOSED = GPIO_NUM_16, OUT_OK = GPIO_NUM_17, LED = GPIO_NUM_21;
 constexpr gpio_num_t STEP = GPIO_NUM_1, DIR = GPIO_NUM_2, MOTOR_OFF = GPIO_NUM_42;
 constexpr int TMC_TX = 41, TMC_RX = 40;
@@ -73,8 +83,17 @@ extern "C" void app_main() {
     for (auto p : {OUT_OPEN, OUT_CLOSED, OUT_OK, LED, STEP, DIR}) output(p, 0);
     for (auto p : {IN_OPEN, IN_CLOSE, SW_OPEN, SW_CLOSED}) {
         gpio_set_direction(p, GPIO_MODE_INPUT);
-        gpio_set_pull_mode(p, GPIO_PULLUP_ONLY);  // nothing connected reads as off
+        // Rev A, B: nothing connected reads as off. Rev C: the dividers on the board set the level, a pull would shift it
+        gpio_set_pull_mode(p, REV_C ? GPIO_FLOATING : GPIO_PULLUP_ONLY);
     }
+    // no jumper on J3 reads as normally open; J2 comes over a divider, a pull would shift it
+    gpio_set_direction(SENSOR_NC, GPIO_MODE_INPUT);
+    gpio_set_pull_mode(SENSOR_NC, GPIO_PULLDOWN_ONLY);
+    gpio_set_direction(HOOD_NC, GPIO_MODE_INPUT);   // no jumper on J4 reads as normally open
+    gpio_set_pull_mode(HOOD_NC, GPIO_PULLDOWN_ONLY);
+    gpio_set_direction(SENSOR_NPN, GPIO_MODE_INPUT);
+    gpio_set_pull_mode(SENSOR_NPN, REV_C ? GPIO_FLOATING : GPIO_PULLDOWN_ONLY);
+    if (REV_C) output(SENSOR_POL, 0);
 
     gptimer_handle_t timer;
     gptimer_config_t tc = {};
@@ -101,8 +120,11 @@ extern "C" void app_main() {
     HoodError last_error = HOOD_OK;
     TickType_t wake = xTaskGetTickCount();
     for (int ms = 0;; ms = ms < 599999 ? ms + 1 : 0) {
-        const HoodInputs in = {!gpio_get_level(IN_OPEN), !gpio_get_level(IN_CLOSE), !gpio_get_level(SW_OPEN),
-                               !gpio_get_level(SW_CLOSED), driver_ok};
+        const bool inverted = sensor_inverted(gpio_get_level(SENSOR_NPN), gpio_get_level(SENSOR_NC));
+        if (REV_C) gpio_set_level(SENSOR_POL, inverted);
+        const HoodInputs in = read_inputs(gpio_get_level(IN_OPEN), gpio_get_level(IN_CLOSE), gpio_get_level(SW_OPEN),
+                                          gpio_get_level(SW_CLOSED), HOOD_JUMPER ? gpio_get_level(HOOD_NC) : inverted, REV_C,
+                                          driver_ok);
         const HoodOutputs out = hood.update(in);
         gpio_set_level(OUT_OPEN, out.open);
         gpio_set_level(OUT_CLOSED, out.closed);

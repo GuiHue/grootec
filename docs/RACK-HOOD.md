@@ -18,8 +18,38 @@ an emulator. No board, motor or switch has been tried.
 | is open, is closed (from the rack) | Hood stands still, controller agrees, **and the end switch is on**. |
 | ok (from the rack) | HIGH = no error. A broken wire, no supply or a dead ESP32 reads as an error. |
 
-A gate on the board (74LVC1G08) combines the controller's signal with the end switch. A software fault can therefore not report
-"open" while the switch is off. A switch that is stuck on is found by the firmware when the hood leaves it, not before.
+Board Rev A and B: a gate on the board (74LVC1G08) combines the controller's signal with the end switch, so a software fault
+cannot report "open" while the switch is off. Board Rev C has no such gate (decided Dec 27, 2026, to make room): there only the
+firmware ties "is open" and "is closed" to the end switch. A switch that is stuck on is found by the firmware when the hood leaves
+it, not before.
+
+## Board revisions and sensors
+
+`REV_C` in `main.cpp` selects the board. One binary does not fit both.
+
+| | Rev A, B | Rev C |
+|---|---|---|
+| Inputs at the ESP32 | inverted by a Schmitt trigger, LOW = 24 V on the wire | dividers, HIGH = 24 V on the wire, no pull in the chip |
+| Sensor kind | PNP, normally open, fixed | plug-in jumpers on the front: J2 "NPN \| PNP", J3 "Öffner \| Schließer" (normally closed \| normally open) |
+| Commands open, close | GPIO4, GPIO5 | GPIO38, GPIO39 |
+| GPIO18 | free | reads J3: HIGH = normally closed. No jumper reads as normally open |
+| GPIO9 | free | reads J2 over a divider: HIGH = pull resistors at 24 V = NPN |
+| GPIO8 | free | output POL: HIGH = invert the place sensors (NPN xor normally closed) |
+
+On the 9 place board the two hood switches are always PNP and have their own jumper J4 "Haube Schliesser | Oeffner"
+(GPIO10, HIGH = normally closed, no jumper = normally open; `HOOD_JUMPER` in main.cpp). With normally closed switches
+(Omron TL-W3MB2) a broken wire reads as "actuated"; the firmware reports an error once both switches are on for 50 ms, so a
+break at the far switch shows at once and a break at the near switch when the hood arrives at the other end.
+
+J2 and J3 apply to the nine place inputs together (on the 8 place board also to the 2 hood switches), and each is set to what is printed on the
+sensor: no thinking about levels. J2 switches the pull resistors in hardware. The firmware reads both jumpers and works out
+whether "actuated" is HIGH or LOW on the wire. For the places it tells the XOR gates in front of the shift register and the
+green LEDs through POL, so `rack_chain` always sees "tool is there" as 1; for the hood switches it inverts by itself. Until the
+firmware runs, a resistor holds POL low (PNP normally open). Without a jumper on J2 the inputs float and nothing is valid.
+
+With normally closed sensors (PNP or NPN) a broken wire or a sensor without supply reads as "on": a place then reports a tool that is not there,
+and a hood switch reports its end. Both hood switches dead give error 2; one dead switch is found when the hood should leave it
+(error 3) or reports the end too early. With normally open sensors a broken wire reads as "off" (error 4 at the hood).
 
 **This is not a safety function.** LinuxCNC must check "is open" before the spindle moves over the rack, and "ok" as well.
 
@@ -69,6 +99,12 @@ The TMC2209 sits on a plug-in module (StepStick format, 2 x 8 pins). Seen from t
 3. Motor current is 1.0 A rms (`RUN` in `main.cpp`). For a motor rated lower, set it lower.
 4. Swing the hood by hand: "is open" and "is closed" must come at the ends.
 5. Hood closed, command "open". Error 3 at once means the wrong direction: swap the wires A1 and A2, without power.
+6. **Before the gantry passes over the rack:** command "close", wait until the motor is off, and check by hand that the hood
+   lies on its closed stop. The switches trip about 1 to 3 degrees before the stops; the motor stops there and gravity must
+   do the rest (calculated: about 0.5 Nm against 0.2 to 0.3 Nm of detent torque and friction, brushes not included, nothing
+   measured). 3 degrees short lift the front roof edge by about 5 mm, and only 6.5 mm are free under the gantry. If the hood
+   hangs, do not run the gantry over it: the firmware then needs an overtravel with low current and a fixed step count.
+   Driving into the stop at 1 A is not released (the 6 mm belt is the weak point).
 
 ## Build and test
 
