@@ -26,6 +26,9 @@ constexpr gpio_num_t SENSOR_NC = GPIO_NUM_18;   // Rev C only, jumper J3: HIGH =
 constexpr gpio_num_t SENSOR_NPN = GPIO_NUM_9;   // Rev C only, jumper J2 over a divider: HIGH = pull resistors at 24 V = NPN
 constexpr gpio_num_t HOOD_NC = GPIO_NUM_10;     // 9 place board only, jumper J4: HIGH = the two hood switches are normally closed
 constexpr bool HOOD_JUMPER = true;              // true: 9 place board (hood switches fixed PNP, own jumper J4). false: J2 and J3 apply to them too
+// 9 place board: kind of the two hood switches, Omron TL-W3MB2 = normally closed. Fixed here on purpose. J4 is only compared with it:
+// if J4 set the kind, a missing jumper would report "open" while the hood is closed, without an error.
+constexpr bool HOOD_SWITCHES_NC = true;
 constexpr gpio_num_t SENSOR_POL = GPIO_NUM_8;   // Rev C only, output: HIGH = invert the place sensors
 constexpr gpio_num_t OUT_OPEN = GPIO_NUM_15, OUT_CLOSED = GPIO_NUM_16, OUT_OK = GPIO_NUM_17, LED = GPIO_NUM_21;
 constexpr gpio_num_t STEP = GPIO_NUM_1, DIR = GPIO_NUM_2, MOTOR_OFF = GPIO_NUM_42;
@@ -74,7 +77,7 @@ static void output(gpio_num_t pin, int level) {
 }
 
 static bool led(int ms, HoodError error, bool moving) {
-    if (error) return ms % 2000 < error * 300 && ms % 300 < 150;  // counts the error number
+    if (error) return ms % 3000 < error * 300 && ms % 300 < 150;  // counts the error number
     return moving ? ms % 200 < 100 : true;
 }
 
@@ -89,7 +92,7 @@ extern "C" void app_main() {
     // no jumper on J3 reads as normally open; J2 comes over a divider, a pull would shift it
     gpio_set_direction(SENSOR_NC, GPIO_MODE_INPUT);
     gpio_set_pull_mode(SENSOR_NC, GPIO_PULLDOWN_ONLY);
-    gpio_set_direction(HOOD_NC, GPIO_MODE_INPUT);   // no jumper on J4 reads as normally open
+    gpio_set_direction(HOOD_NC, GPIO_MODE_INPUT);   // no jumper on J4 reads LOW = does not match = error 7
     gpio_set_pull_mode(HOOD_NC, GPIO_PULLDOWN_ONLY);
     gpio_set_direction(SENSOR_NPN, GPIO_MODE_INPUT);
     gpio_set_pull_mode(SENSOR_NPN, REV_C ? GPIO_FLOATING : GPIO_PULLDOWN_ONLY);
@@ -123,8 +126,8 @@ extern "C" void app_main() {
         const bool inverted = sensor_inverted(gpio_get_level(SENSOR_NPN), gpio_get_level(SENSOR_NC));
         if (REV_C) gpio_set_level(SENSOR_POL, inverted);
         const HoodInputs in = read_inputs(gpio_get_level(IN_OPEN), gpio_get_level(IN_CLOSE), gpio_get_level(SW_OPEN),
-                                          gpio_get_level(SW_CLOSED), HOOD_JUMPER ? gpio_get_level(HOOD_NC) : inverted, REV_C,
-                                          driver_ok);
+                                          gpio_get_level(SW_CLOSED), HOOD_JUMPER ? HOOD_SWITCHES_NC : inverted, REV_C,
+                                          driver_ok, !HOOD_JUMPER || gpio_get_level(HOOD_NC) == HOOD_SWITCHES_NC);
         const HoodOutputs out = hood.update(in);
         gpio_set_level(OUT_OPEN, out.open);
         gpio_set_level(OUT_CLOSED, out.closed);

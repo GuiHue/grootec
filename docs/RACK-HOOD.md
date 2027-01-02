@@ -37,7 +37,10 @@ it, not before.
 | GPIO8 | free | output POL: HIGH = invert the place sensors (NPN xor normally closed) |
 
 On the 9 place board the two hood switches are always PNP and have their own jumper J4 "Haube Schliesser | Oeffner"
-(GPIO10, HIGH = normally closed, no jumper = normally open; `HOOD_JUMPER` in main.cpp). With normally closed switches
+(GPIO10, HIGH = normally closed; `HOOD_JUMPER` in main.cpp). J4 does not choose the kind: that is fixed in the firmware
+(`HOOD_SWITCHES_NC`, normally closed), and J4 is only compared with it. A missing or wrong jumper gives error 7. Until Jan 2, 2027
+the jumper chose the kind, and a missing one reported "open" with the hood closed and no error. For other switches change
+`HOOD_SWITCHES_NC` and J4 together. With normally closed switches
 (Omron TL-W3MB2) a broken wire reads as "actuated"; the firmware reports an error once both switches are on for 50 ms, so a
 break at the far switch shows at once and a break at the near switch when the hood arrives at the other end.
 
@@ -75,6 +78,7 @@ hood again.
 | 4 | end switch did not come: blocked, steps lost or cable broken |
 | 5 | driver too hot, short circuit, or no answer (module missing, wrong type, UART on pin 5) |
 | 6 | hood does not stay at its end switch |
+| 7 | jumper J4 is missing or does not match the switches set in the firmware (9 place board) |
 
 A blocked hood is noticed only when the switch is late. Until then the motor pushes with its full torque, at most about 5 s.
 
