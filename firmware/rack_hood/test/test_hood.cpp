@@ -132,6 +132,7 @@ int main() {
     fault("motor turns the wrong way", HOOD_ERR_NOT_RELEASED, [](Sim &s) { s.reversed = true; }, [](Sim &s) { s.reversed = false; });
     fault("both switches on", HOOD_ERR_SWITCHES, [](Sim &s) { s.stuck_open = true; }, [](Sim &s) { s.stuck_open = false; });
     fault("driver fault", HOOD_ERR_DRIVER, [](Sim &s) { s.in.driver_ok = false; }, [](Sim &s) { s.in.driver_ok = true; });
+    fault("jumper J4 missing or wrong", HOOD_ERR_JUMPER, [](Sim &s) { s.in.jumper_ok = false; }, [](Sim &s) { s.in.jumper_ok = true; });
     fault("motor unplugged", HOOD_ERR_NOT_RELEASED, [](Sim &s) { s.motor_torque = 0; }, [](Sim &s) { s.motor_torque = 0.17; });
     {
         Sim s; s.ms(100); s.reversed = true; s.cmd(1); int n = 0; while (s.out.ok && n < 9000) { s.ms(1); n++; }
@@ -145,6 +146,17 @@ int main() {
     {
         Sim s; s.ms(100); s.stuck_open = true; s.ms(200);
         check(!s.out.open && !s.out.closed && !s.out.ok, "short on switch 'open' while closed: open is not reported");
+    }
+    for (bool open : {false, true}) {  // at rest, normally closed switches, jumper J4 pulled: no end may be reported, above all not the other one
+        StepGen g; Hood h(g); HoodOutputs o{}; bool swapped = false;
+        auto run = [&](bool jumper, int n) {
+            for (int i = 0; i < n; i++) { o = h.update(read_inputs(false, false, !open, open, true, true, true, jumper)); swapped |= open ? o.closed : o.open; }
+        };
+        run(true, 200); bool right = open ? o.open && !o.closed : o.closed && !o.open;
+        run(false, 30); bool bounce = o.ok; run(true, 50);
+        run(false, 200); bool off = !o.ok && !o.open && !o.closed && !o.motor_on;
+        run(true, 500); bool back = o.ok && (open ? o.open : o.closed);
+        check(right && bounce && off && back && !swapped, "J4 pulled at rest: error, never the wrong end", open ? "(hood open)" : "(hood closed)");
     }
     for (double torque : {0.26, 0.17, 0.12, 0.09}) {
         Sim s; s.motor_torque = torque; s.ms(100); s.cmd(1); int n = s.until_open(15000);

@@ -13,7 +13,7 @@ struct HoodConfig {
     int creep_steps = 250;
     int overrun = 600;       // steps past the expected end without the switch: error
     int release = 400;       // the start switch must be off after this many steps
-    int cmd_ms = 20, switch_ms = 5, both_switches_ms = 50, reset_ms = 200, settle_ms = 300;
+    int cmd_ms = 20, switch_ms = 5, both_switches_ms = 50, jumper_ms = 50, reset_ms = 200, settle_ms = 300;
     int retries = 3;         // hood drifted off its end switch after the motor was switched off
 };
 
@@ -25,9 +25,10 @@ enum HoodError : uint8_t {  // number of blinks of the LED
     HOOD_ERR_NOT_REACHED = 4,   // end switch did not come: blocked, steps lost, or cable broken
     HOOD_ERR_DRIVER = 5,        // motor driver reports a fault or does not answer
     HOOD_ERR_DRIFT = 6,         // hood does not stay at its end switch
+    HOOD_ERR_JUMPER = 7,        // jumper J4 is missing or does not match the switches the firmware is built for
 };
 
-struct HoodInputs { bool cmd_open, cmd_close, sw_open, sw_closed, driver_ok; };
+struct HoodInputs { bool cmd_open, cmd_close, sw_open, sw_closed, driver_ok, jumper_ok = true; };
 struct HoodOutputs { bool open, closed, ok, motor_on; };
 
 // Rev C: the two plug-in jumpers of the board give the kind of the inductive sensors. A PNP sensor that is on puts 24 V on
@@ -36,11 +37,12 @@ struct HoodOutputs { bool open, closed, ok, motor_on; };
 inline bool sensor_inverted(bool npn, bool normally_closed) { return npn != normally_closed; }
 
 // Pin levels to inputs. Rev C: HIGH = 24 V on the wire; with inverted end switches an end switch is on when its wire
-// is LOW. On the 9 place board the end switches are always PNP and have their own jumper J4, so inverted = normally closed. Rev A and B: every input is inverted on the board.
+// is LOW. On the 9 place board the end switches are always PNP and their kind is fixed in main.cpp, never read from a jumper: with the
+// wrong kind "open" and "closed" change places without any error. Rev A and B: every input is inverted on the board.
 inline HoodInputs read_inputs(bool pin_open, bool pin_close, bool pin_sw_open, bool pin_sw_closed, bool switches_inverted, bool rev_c,
-                              bool driver_ok) {
-    if (!rev_c) return {!pin_open, !pin_close, !pin_sw_open, !pin_sw_closed, driver_ok};
-    return {pin_open, pin_close, pin_sw_open != switches_inverted, pin_sw_closed != switches_inverted, driver_ok};
+                              bool driver_ok, bool jumper_ok = true) {
+    if (!rev_c) return {!pin_open, !pin_close, !pin_sw_open, !pin_sw_closed, driver_ok, jumper_ok};
+    return {pin_open, pin_close, pin_sw_open != switches_inverted, pin_sw_closed != switches_inverted, driver_ok, jumper_ok};
 }
 
 // Runs in the timer interrupt. Position counts up towards "open".
@@ -82,12 +84,14 @@ public:
 
         both_ms = at_open && at_closed ? both_ms + 1 : 0;
         idle_ms = !open && !close ? idle_ms + 1 : 0;
+        jumper_bad_ms = raw.jumper_ok ? 0 : jumper_bad_ms < cfg.jumper_ms ? jumper_bad_ms + 1 : jumper_bad_ms;
 
         if (error != HOOD_OK) {
             // Reset: both commands off, cause gone
-            if (idle_ms >= cfg.reset_ms && both_ms == 0 && raw.driver_ok && v == 0) error = HOOD_OK;
+            if (idle_ms >= cfg.reset_ms && both_ms == 0 && jumper_bad_ms == 0 && raw.driver_ok && v == 0) error = HOOD_OK;
         } else if (!raw.driver_ok) fail(HOOD_ERR_DRIVER);
         else if (open && close) fail(HOOD_ERR_COMMANDS);
+        else if (jumper_bad_ms >= cfg.jumper_ms) fail(HOOD_ERR_JUMPER);
         else if (both_ms >= cfg.both_switches_ms) fail(HOOD_ERR_SWITCHES);
 
         if (error == HOOD_ERR_DRIVER) { v = 0; dir = 0; on = false; known = false; }
@@ -168,7 +172,7 @@ private:
     HoodConfig cfg;
     Debounce cmd_open, cmd_close, sw_open, sw_closed;
     int v = 0, dir = 0, rest = 0, settle = 0, drifts = 0;
-    int last_end = 0, both_ms = 0, idle_ms = 0;
+    int last_end = 0, both_ms = 0, idle_ms = 0, jumper_bad_ms = 0;
     int32_t start = 0;
     bool on = false;
 };
